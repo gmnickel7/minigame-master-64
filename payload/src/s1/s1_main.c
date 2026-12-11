@@ -143,6 +143,42 @@ static int s1_guest_setup(void) {
     return 1;
 }
 
+/* Debug builds only (see switcher_debug.c): run a command an emulator test
+ * left in the switcher state.  The top of the game-state loop is a quiet
+ * point of the game thread: the previous screen has been torn down and the
+ * next one has not been loaded. */
+static void s1_debug_trigger(void) {
+    volatile ControlBlock *cb = gControlBlock;
+    volatile SwitcherState *st = gSwitcherState;
+    u32 cmd = st->debug_cmd;
+    u32 i;
+
+    if (cmd == 0 || (cmd & DEBUG_CMD_FAKE_RETURN)) {
+        return;
+    }
+    st->debug_cmd = 0;
+    if (cmd & (DEBUG_CMD_COLD_BOOT | DEBUG_CMD_MODE_ENTRY)) {
+        cb->role = (cmd & DEBUG_CMD_MODE_ENTRY) ? CB_ROLE_MODE_ENTRY : CB_ROLE_HOST_BOOT;
+        cb->host_engine = ENGINE_S1;
+        switcher_cold_boot(cmd & 3);
+    }
+    cb->host_engine = ENGINE_S1;
+    cb->target_engine = ENGINE_S2;
+    cb->native_id = (u8)((cmd & DEBUG_CMD_CASE_MASK) - 1);
+    cb->game = cb->native_id;
+    for (i = 0; i < 4; i++) {
+        cb->port[i] = st->debug_ports[i];
+        cb->winner[i] = 0;
+        cb->placing[i] = 0;
+        cb->score[i] = 0;
+    }
+    cb->difficulty = (u8)st->debug_diff;
+    cb->mode = 0;
+    cb->rng_seed = 0;
+    cb->status = CB_STATUS_IDLE;
+    st->debug_result = switcher_guest_call();
+}
+
 /* Replaces `jal Game_DoCopyProtection` at the top of the game-state loop.
  * Returns the state to dispatch. */
 s32 s1_state_hook(s32 state) {
@@ -160,14 +196,20 @@ s32 s1_state_hook(s32 state) {
          * again: the game cannot have finished normally. */
         s1_guest_finish(-1, s1_phase == PHASE_PLAYING ? CB_STATUS_ABORTED : CB_STATUS_ERROR);
     }
-    if (cb->magic == CB_MAGIC && (cb->build_flags & CB_BUILD_DEBUG)) {
-        volatile SwitcherState *st = gSwitcherState;
-        u32 cmd = st->debug_cmd;
-        if (cmd & DEBUG_CMD_COLD_BOOT) {
-            st->debug_cmd = 0;
-            cb->role = CB_ROLE_HOST_BOOT;
-            switcher_cold_boot(cmd & 3);
+    if (cb->magic == CB_MAGIC && cb->role == CB_ROLE_MODE_ENTRY && cb->target_engine == ENGINE_S1) {
+        /* A whole mode of this game was asked for: the Kids Club, with its
+         * own game-select screen.  When the player leaves it, go back to the
+         * engine that asked. */
+        if (gS1Vars->mode_boot != cb->switch_count) {
+            gS1Vars->mode_boot = cb->switch_count;
+            gCurrentGameState = S1_STATE_KIDS_CLUB;
+            return Game_DoCopyProtection(S1_STATE_KIDS_CLUB);
         }
+        cb->role = CB_ROLE_HOST_BOOT;
+        switcher_cold_boot(cb->host_engine == ENGINE_S1 ? ENGINE_S2 : cb->host_engine);
+    }
+    if (cb->magic == CB_MAGIC && (cb->build_flags & CB_BUILD_DEBUG)) {
+        s1_debug_trigger();
     }
     return Game_DoCopyProtection(state);
 }

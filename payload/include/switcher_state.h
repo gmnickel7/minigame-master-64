@@ -71,11 +71,16 @@
 #define QUIET_AI_TIMEOUT  0x4   /* audio DAC still busy after the wait         */
 
 /* Debug trigger commands (ST_DEBUG_CMD), honoured only by debug builds. */
-#define DEBUG_CMD_CASE_MASK 0x0FF   /* 1..16: run this Stadium 1 launcher case
+#define DEBUG_CMD_CASE_MASK   0x0FF /* 1..16: run this Stadium 1 launcher case
                                        (Stadium 2 host), or Stadium 2 game
                                        id + 1 (Stadium 1 host), as a guest    */
-#define DEBUG_CMD_COLD_BOOT 0x100   /* | ENGINE_*: cold-boot that engine with
+#define DEBUG_CMD_COLD_BOOT   0x100 /* | ENGINE_*: cold-boot that engine with
                                        role CB_ROLE_HOST_BOOT                 */
+#define DEBUG_CMD_MODE_ENTRY  0x200 /* | ENGINE_*: cold-boot that engine with
+                                       role CB_ROLE_MODE_ENTRY                */
+#define DEBUG_CMD_FAKE_RETURN 0x400 /* Stadium 2 running as a guest without
+                                       its payload: report "port 1 won" and
+                                       return to the parked host              */
 
 /* ---- SwitcherConfig (SWITCHER_CONFIG, inside the blob) ---- */
 #define CFG_ENGINE_SIZE   0x20
