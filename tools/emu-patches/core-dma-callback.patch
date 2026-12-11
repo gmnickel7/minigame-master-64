@@ -1,0 +1,42 @@
+diff --git a/src/api/api_export.ver b/src/api/api_export.ver
+index 289adf2..9ff1a81 100644
+--- a/src/api/api_export.ver
++++ b/src/api/api_export.ver
+@@ -59,6 +59,7 @@ DebugMemWrite32;
+ DebugMemWrite64;
+ DebugMemWrite8;
+ DebugSetCallbacks;
++DebugSetDmaCallback;
+ DebugSetCoreCompare;
+ DebugSetRunState;
+ DebugStep;
+diff --git a/src/device/cart/cart_rom.c b/src/device/cart/cart_rom.c
+index 395b494..8b1c6a1 100644
+--- a/src/device/cart/cart_rom.c
++++ b/src/device/cart/cart_rom.c
+@@ -35,6 +35,12 @@
+ 
+ #define CART_ROM_ADDR_MASK UINT32_C(0xefffffff);
+ 
++/* test-harness hook: called for every cartridge -> RDRAM DMA */
++typedef void (*m64p_dma_cb)(uint32_t cart_addr, uint32_t dram_addr, uint32_t length,
++                            uint32_t pc, uint32_t ra, uint32_t sp);
++static m64p_dma_cb l_dma_cb = NULL;
++EXPORT void CALL DebugSetDmaCallback(m64p_dma_cb cb) { l_dma_cb = cb; }
++
+ 
+ void init_cart_rom(struct cart_rom* cart_rom,
+                    uint8_t* rom, size_t rom_size,
+@@ -104,6 +110,12 @@ unsigned int cart_rom_dma_write(void* opaque, uint8_t* dram, uint32_t dram_addr,
+ 
+     cart_addr &= CART_ROM_ADDR_MASK;
+ 
++    if (l_dma_cb != NULL) {
++        const int64_t* regs = r4300_regs(cart_rom->r4300);
++        l_dma_cb(cart_addr, dram_addr, length, *r4300_pc(cart_rom->r4300),
++                 (uint32_t)regs[31], (uint32_t)regs[29]);
++    }
++
+     if (cart_addr + length < cart_rom->rom_size)
+     {
+         for(i = 0; i < length && (dram_addr+i) < cart_rom->r4300->rdram->dram_size; ++i) {

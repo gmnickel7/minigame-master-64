@@ -1,0 +1,888 @@
+{
+ "_comment": "Stadium 1 v1.0 ROM extents needed to run the nine Kids Club mini-games as a guest. Offsets and sizes only. Static = from loader arguments and archive tables; observed = merged cart DMA trace over 9 games x 5000 frames plus the selector (4 human players, default difficulty).",
+ "rom_size": 33554432,
+ "tiers": {
+  "conservative": {
+   "bytes": 14421504,
+   "note": "everything listed, including all audio"
+  },
+  "recommended": {
+   "bytes": 7875968,
+   "note": "all but audio sub4; take sub4 pieces from the observed list, widened by later traces"
+  },
+  "without_selector": {
+   "bytes": 7527264,
+   "note": "if the host menu replaces fragment39 and its UI"
+  },
+  "observed": {
+   "bytes": 2922860,
+   "extents": 108,
+   "note": "lower bound; misses COM players, other difficulties, rare sounds"
+  }
+ },
+ "static_extents": [
+  {
+   "start": "0x0",
+   "end": "0x1000",
+   "size": 4096,
+   "what": "header + IPL3 + font block (identical in S2 for 0x40-0x1000; S1 header/CRC words differ)",
+   "tier": "required",
+   "how": "static; byte-compare"
+  },
+  {
+   "start": "0x1000",
+   "end": "0x7F980",
+   "size": 518528,
+   "what": "boot segment (code/data of the kernel)",
+   "tier": "required",
+   "how": "entry copy loop bounds"
+  },
+  {
+   "start": "0x107FA0",
+   "end": "0x118990",
+   "size": 68080,
+   "what": "fragment2 (Kids Club shared state/logic, module 0x878)",
+   "tier": "required",
+   "how": "launcher args"
+  },
+  {
+   "start": "0x118990",
+   "end": "0x11F560",
+   "size": 27600,
+   "what": "fragment3 (shared mini-game lib A)",
+   "tier": "required",
+   "how": "launcher args"
+  },
+  {
+   "start": "0x11F560",
+   "end": "0x120920",
+   "size": 5056,
+   "what": "fragment4 (shared lib B)",
+   "tier": "required",
+   "how": "launcher args"
+  },
+  {
+   "start": "0x120920",
+   "end": "0x120A10",
+   "size": 240,
+   "what": "fragment5 (shared lib C)",
+   "tier": "required",
+   "how": "launcher args"
+  },
+  {
+   "start": "0x120A10",
+   "end": "0x1278D0",
+   "size": 28352,
+   "what": "fragment6 Magikarp + trailing data",
+   "tier": "required",
+   "how": "launcher args"
+  },
+  {
+   "start": "0x1278D0",
+   "end": "0x12DF40",
+   "size": 26224,
+   "what": "fragment7 Clefairy Says",
+   "tier": "required",
+   "how": "launcher args"
+  },
+  {
+   "start": "0x12DF40",
+   "end": "0x1329E0",
+   "size": 19104,
+   "what": "fragment8 Run Rattata Run",
+   "tier": "required",
+   "how": "launcher args"
+  },
+  {
+   "start": "0x134680",
+   "end": "0x138F20",
+   "size": 18592,
+   "what": "fragment10 Snore War",
+   "tier": "required",
+   "how": "launcher args"
+  },
+  {
+   "start": "0x138F20",
+   "end": "0x142B10",
+   "size": 39920,
+   "what": "fragment11 Thundering Dynamo",
+   "tier": "required",
+   "how": "launcher args"
+  },
+  {
+   "start": "0x1442E0",
+   "end": "0x14CA50",
+   "size": 34672,
+   "what": "fragment14 Sushi-Go-Round",
+   "tier": "required",
+   "how": "launcher args"
+  },
+  {
+   "start": "0x1708B0",
+   "end": "0x17FB40",
+   "size": 62096,
+   "what": "fragment18 Ekans Hoop Hurl",
+   "tier": "required",
+   "how": "launcher args"
+  },
+  {
+   "start": "0x1802B0",
+   "end": "0x185A10",
+   "size": 22368,
+   "what": "fragment20 Rock Harden",
+   "tier": "required",
+   "how": "launcher args"
+  },
+  {
+   "start": "0x185A10",
+   "end": "0x191660",
+   "size": 48208,
+   "what": "fragment21 Dig! Dig! Dig!",
+   "tier": "required",
+   "how": "launcher args"
+  },
+  {
+   "start": "0x2552C0",
+   "end": "0x25A740",
+   "size": 21632,
+   "what": "fragment31 (loaded during mini-game flow)",
+   "tier": "required",
+   "how": "DMA trace + static"
+  },
+  {
+   "start": "0x261F70",
+   "end": "0x271260",
+   "size": 62192,
+   "what": "fragment34 (mini-game common UI/logic)",
+   "tier": "required",
+   "how": "launcher args"
+  },
+  {
+   "start": "0x27BCA0",
+   "end": "0x285DC0",
+   "size": 41248,
+   "what": "fragment39 (Kids Club selector / Who is the best)",
+   "tier": "selector-only",
+   "how": "launcher args"
+  },
+  {
+   "start": "0x3BA190",
+   "end": "0x3CB130",
+   "size": 69536,
+   "what": "fonts",
+   "tier": "required",
+   "how": "asset loader args"
+  },
+  {
+   "start": "0x3CB130",
+   "end": "0x45B580",
+   "size": 590928,
+   "what": "backgrounds archive (whole; traces touched TOC + ~0x3EAA60-0x3F63D0)",
+   "tier": "required-subset",
+   "how": "asset loader args + trace"
+  },
+  {
+   "start": "0x4BD6B0",
+   "end": "0x4BE810",
+   "size": 4448,
+   "what": "common_menu1_ui",
+   "tier": "required",
+   "how": "asset loader args"
+  },
+  {
+   "start": "0x5C7A70",
+   "end": "0x5C7AD0",
+   "size": 96,
+   "what": "tiny fragment loaded with the mini-game set",
+   "tier": "required",
+   "how": "trace"
+  },
+  {
+   "start": "0x5F6790",
+   "end": "0x5F92A0",
+   "size": 11024,
+   "what": "sushi_go_round assets",
+   "tier": "required",
+   "how": "asset loader args"
+  },
+  {
+   "start": "0x6230D0",
+   "end": "0x66E1D0",
+   "size": 307456,
+   "what": "kids_club_select_ui",
+   "tier": "selector-only",
+   "how": "asset loader args"
+  },
+  {
+   "start": "0x66FD80",
+   "end": "0x675FA0",
+   "size": 25120,
+   "what": "sushi sprites",
+   "tier": "required",
+   "how": "asset loader args"
+  },
+  {
+   "start": "0x675FA0",
+   "end": "0x696350",
+   "size": 132016,
+   "what": "kids_club_game_ui (segment 3 in every game)",
+   "tier": "required",
+   "how": "launcher args"
+  },
+  {
+   "start": "0x6C4CE0",
+   "end": "0x6C4E50",
+   "size": 368,
+   "what": "rattata flag",
+   "tier": "required",
+   "how": "asset loader args"
+  },
+  {
+   "start": "0x783760",
+   "end": "0x798CD0",
+   "size": 87408,
+   "what": "textdata",
+   "tier": "required",
+   "how": "asset loader args"
+  },
+  {
+   "start": "0x8CC000",
+   "end": "0x91DD40",
+   "size": 335168,
+   "what": "archive at 0x8CC000 (size 0x51D40)",
+   "tier": "required",
+   "how": "static + trace"
+  },
+  {
+   "start": "0x920000",
+   "end": "0x920D80",
+   "size": 3456,
+   "what": "model archive TOC (215 files)",
+   "tier": "required",
+   "how": "static"
+  },
+  {
+   "start": "0x14A51C0",
+   "end": "0x15BB7B0",
+   "size": 1140208,
+   "what": "model files with id >= 0x98 (mini-game models; traces touched 0x14CAE10-0x158D9E0)",
+   "tier": "required",
+   "how": "TOC walk"
+  },
+  {
+   "start": "0x15C0000",
+   "end": "0x15C0020",
+   "size": 32,
+   "what": "audio archive header",
+   "tier": "required",
+   "how": "static"
+  },
+  {
+   "start": "0x15C0020",
+   "end": "0x16F27E0",
+   "size": 1255360,
+   "what": "audio sub1 (traces touched 0x8DCD8 bytes)",
+   "tier": "required",
+   "how": "static"
+  },
+  {
+   "start": "0x16F27E0",
+   "end": "0x1978820",
+   "size": 2646080,
+   "what": "audio sub2 (traces touched 0x853D0 bytes)",
+   "tier": "required",
+   "how": "static"
+  },
+  {
+   "start": "0x1978820",
+   "end": "0x197C1E0",
+   "size": 14784,
+   "what": "audio sub3",
+   "tier": "required",
+   "how": "static"
+  },
+  {
+   "start": "0x197C1E0",
+   "end": "0x1FBA260",
+   "size": 6545536,
+   "what": "audio sub4 (6.2 MB, 0xA5-entry file; traces touched only 0x19D4 bytes)",
+   "tier": "conservative-only",
+   "how": "static"
+  },
+  {
+   "start": "0x1FBA260",
+   "end": "0x1FBB220",
+   "size": 4032,
+   "what": "audio sub5",
+   "tier": "required",
+   "how": "static"
+  },
+  {
+   "start": "0x1FBB220",
+   "end": "0x1FEC050",
+   "size": 200240,
+   "what": "audio sub6",
+   "tier": "required",
+   "how": "static"
+  }
+ ],
+ "observed_extents": [
+  {
+   "start": "0xB70",
+   "end": "0xC70",
+   "size": 256
+  },
+  {
+   "start": "0x107FA0",
+   "end": "0x1329E0",
+   "size": 174656
+  },
+  {
+   "start": "0x134680",
+   "end": "0x142B10",
+   "size": 58512
+  },
+  {
+   "start": "0x1442E0",
+   "end": "0x14CA50",
+   "size": 34672
+  },
+  {
+   "start": "0x1708B0",
+   "end": "0x17FB40",
+   "size": 62096
+  },
+  {
+   "start": "0x1802B0",
+   "end": "0x191660",
+   "size": 70576
+  },
+  {
+   "start": "0x2552C0",
+   "end": "0x25A740",
+   "size": 21632
+  },
+  {
+   "start": "0x261F70",
+   "end": "0x271260",
+   "size": 62192
+  },
+  {
+   "start": "0x27BCA0",
+   "end": "0x285DC0",
+   "size": 41248
+  },
+  {
+   "start": "0x3BA190",
+   "end": "0x3CB290",
+   "size": 69888
+  },
+  {
+   "start": "0x3EAA60",
+   "end": "0x3F63D0",
+   "size": 47472
+  },
+  {
+   "start": "0x4BD6B0",
+   "end": "0x4BE810",
+   "size": 4448
+  },
+  {
+   "start": "0x5C7A70",
+   "end": "0x5C7AD0",
+   "size": 96
+  },
+  {
+   "start": "0x5F6790",
+   "end": "0x5F92A0",
+   "size": 11024
+  },
+  {
+   "start": "0x6230D0",
+   "end": "0x66E1D0",
+   "size": 307456
+  },
+  {
+   "start": "0x66FD80",
+   "end": "0x696350",
+   "size": 157136
+  },
+  {
+   "start": "0x6C4CE0",
+   "end": "0x6C4E50",
+   "size": 368
+  },
+  {
+   "start": "0x783760",
+   "end": "0x783A50",
+   "size": 752
+  },
+  {
+   "start": "0x790560",
+   "end": "0x7905E0",
+   "size": 128
+  },
+  {
+   "start": "0x7919A0",
+   "end": "0x792460",
+   "size": 2752
+  },
+  {
+   "start": "0x8CC000",
+   "end": "0x8CC400",
+   "size": 1024
+  },
+  {
+   "start": "0x920000",
+   "end": "0x920D80",
+   "size": 3456
+  },
+  {
+   "start": "0x14CAE10",
+   "end": "0x14ED5A0",
+   "size": 141200
+  },
+  {
+   "start": "0x15079D0",
+   "end": "0x152BDA0",
+   "size": 148432
+  },
+  {
+   "start": "0x152FC30",
+   "end": "0x1555ED0",
+   "size": 156320
+  },
+  {
+   "start": "0x155B3D0",
+   "end": "0x158D9E0",
+   "size": 206352
+  },
+  {
+   "start": "0x15C0000",
+   "end": "0x15C001C",
+   "size": 28
+  },
+  {
+   "start": "0x15C0020",
+   "end": "0x15C015C",
+   "size": 316
+  },
+  {
+   "start": "0x15C0160",
+   "end": "0x15C3EB0",
+   "size": 15696
+  },
+  {
+   "start": "0x15C3EC0",
+   "end": "0x15C7CF8",
+   "size": 15928
+  },
+  {
+   "start": "0x15C8E40",
+   "end": "0x15CDE92",
+   "size": 20562
+  },
+  {
+   "start": "0x15CE040",
+   "end": "0x15D33BC",
+   "size": 21372
+  },
+  {
+   "start": "0x15D5AD0",
+   "end": "0x15E1D5C",
+   "size": 49804
+  },
+  {
+   "start": "0x15E6F30",
+   "end": "0x15EAD4C",
+   "size": 15900
+  },
+  {
+   "start": "0x15EB610",
+   "end": "0x15F13EA",
+   "size": 24026
+  },
+  {
+   "start": "0x15F1A40",
+   "end": "0x15F5FAC",
+   "size": 17772
+  },
+  {
+   "start": "0x15F6060",
+   "end": "0x15F72EE",
+   "size": 4750
+  },
+  {
+   "start": "0x15FE250",
+   "end": "0x1602050",
+   "size": 15872
+  },
+  {
+   "start": "0x1602420",
+   "end": "0x1604F12",
+   "size": 10994
+  },
+  {
+   "start": "0x16066E0",
+   "end": "0x1608A18",
+   "size": 9016
+  },
+  {
+   "start": "0x1609E40",
+   "end": "0x1611A58",
+   "size": 31768
+  },
+  {
+   "start": "0x1611D80",
+   "end": "0x1612D10",
+   "size": 3984
+  },
+  {
+   "start": "0x161AD30",
+   "end": "0x161C410",
+   "size": 5856
+  },
+  {
+   "start": "0x161E130",
+   "end": "0x162175A",
+   "size": 13866
+  },
+  {
+   "start": "0x1621E50",
+   "end": "0x16242E6",
+   "size": 9366
+  },
+  {
+   "start": "0x1624E70",
+   "end": "0x16283FC",
+   "size": 13708
+  },
+  {
+   "start": "0x1629300",
+   "end": "0x16315A0",
+   "size": 33440
+  },
+  {
+   "start": "0x1631800",
+   "end": "0x163376C",
+   "size": 8044
+  },
+  {
+   "start": "0x16385E0",
+   "end": "0x163957A",
+   "size": 3994
+  },
+  {
+   "start": "0x1655800",
+   "end": "0x1658938",
+   "size": 12600
+  },
+  {
+   "start": "0x1658FF0",
+   "end": "0x166548A",
+   "size": 50330
+  },
+  {
+   "start": "0x1668670",
+   "end": "0x1669222",
+   "size": 2994
+  },
+  {
+   "start": "0x16723E0",
+   "end": "0x1673EF2",
+   "size": 6930
+  },
+  {
+   "start": "0x1674FF0",
+   "end": "0x16757CE",
+   "size": 2014
+  },
+  {
+   "start": "0x167B700",
+   "end": "0x167C2A0",
+   "size": 2976
+  },
+  {
+   "start": "0x167C4B0",
+   "end": "0x167FF24",
+   "size": 14964
+  },
+  {
+   "start": "0x1681F10",
+   "end": "0x168319E",
+   "size": 4750
+  },
+  {
+   "start": "0x1684EB0",
+   "end": "0x1686DE6",
+   "size": 7990
+  },
+  {
+   "start": "0x16883C0",
+   "end": "0x1692412",
+   "size": 41042
+  },
+  {
+   "start": "0x1692530",
+   "end": "0x1699DE4",
+   "size": 30900
+  },
+  {
+   "start": "0x1699F00",
+   "end": "0x169C854",
+   "size": 10580
+  },
+  {
+   "start": "0x169F1B0",
+   "end": "0x16A37FA",
+   "size": 17994
+  },
+  {
+   "start": "0x16AB060",
+   "end": "0x16ABC36",
+   "size": 3030
+  },
+  {
+   "start": "0x16B8520",
+   "end": "0x16B88B0",
+   "size": 912
+  },
+  {
+   "start": "0x16BF150",
+   "end": "0x16BF400",
+   "size": 688
+  },
+  {
+   "start": "0x16C4600",
+   "end": "0x16CA420",
+   "size": 24096
+  },
+  {
+   "start": "0x16F27E0",
+   "end": "0x16F2810",
+   "size": 48
+  },
+  {
+   "start": "0x16F2814",
+   "end": "0x16F3FF4",
+   "size": 6112
+  },
+  {
+   "start": "0x16F4004",
+   "end": "0x16F4404",
+   "size": 1024
+  },
+  {
+   "start": "0x16F4704",
+   "end": "0x16F6F54",
+   "size": 10320
+  },
+  {
+   "start": "0x170C784",
+   "end": "0x1710CD6",
+   "size": 17746
+  },
+  {
+   "start": "0x1722F74",
+   "end": "0x1723218",
+   "size": 676
+  },
+  {
+   "start": "0x1723224",
+   "end": "0x1725DC4",
+   "size": 11168
+  },
+  {
+   "start": "0x17C9C24",
+   "end": "0x17C9E8C",
+   "size": 616
+  },
+  {
+   "start": "0x17C9E94",
+   "end": "0x17CA774",
+   "size": 2272
+  },
+  {
+   "start": "0x17DC304",
+   "end": "0x17DC330",
+   "size": 44
+  },
+  {
+   "start": "0x1850C20",
+   "end": "0x1850C78",
+   "size": 88
+  },
+  {
+   "start": "0x1850C7C",
+   "end": "0x18513BC",
+   "size": 1856
+  },
+  {
+   "start": "0x18539DC",
+   "end": "0x1854D38",
+   "size": 4956
+  },
+  {
+   "start": "0x185567C",
+   "end": "0x1856238",
+   "size": 3004
+  },
+  {
+   "start": "0x18591CC",
+   "end": "0x186070A",
+   "size": 30014
+  },
+  {
+   "start": "0x186107C",
+   "end": "0x1861088",
+   "size": 12
+  },
+  {
+   "start": "0x186108C",
+   "end": "0x18614DC",
+   "size": 1104
+  },
+  {
+   "start": "0x18614EC",
+   "end": "0x1862C26",
+   "size": 5946
+  },
+  {
+   "start": "0x1867AFC",
+   "end": "0x186A194",
+   "size": 9880
+  },
+  {
+   "start": "0x186F9AC",
+   "end": "0x186F9B8",
+   "size": 12
+  },
+  {
+   "start": "0x186F9BC",
+   "end": "0x186FF0C",
+   "size": 1360
+  },
+  {
+   "start": "0x186FF1C",
+   "end": "0x187128A",
+   "size": 4974
+  },
+  {
+   "start": "0x1876D2C",
+   "end": "0x187E8CC",
+   "size": 31648
+  },
+  {
+   "start": "0x187E8DC",
+   "end": "0x18A2C1C",
+   "size": 148288
+  },
+  {
+   "start": "0x18A2C2C",
+   "end": "0x18AF578",
+   "size": 51532
+  },
+  {
+   "start": "0x18BA6AC",
+   "end": "0x18BCC84",
+   "size": 9688
+  },
+  {
+   "start": "0x18BD31C",
+   "end": "0x18BFBEC",
+   "size": 10448
+  },
+  {
+   "start": "0x18BFBFC",
+   "end": "0x18C6980",
+   "size": 28036
+  },
+  {
+   "start": "0x18CA5AC",
+   "end": "0x18CF58C",
+   "size": 20448
+  },
+  {
+   "start": "0x18CF59C",
+   "end": "0x18D0CD6",
+   "size": 5946
+  },
+  {
+   "start": "0x18D656C",
+   "end": "0x18D8FD8",
+   "size": 10860
+  },
+  {
+   "start": "0x18E5E1C",
+   "end": "0x18E5E28",
+   "size": 12
+  },
+  {
+   "start": "0x18E5E2C",
+   "end": "0x18E6A7C",
+   "size": 3152
+  },
+  {
+   "start": "0x18E6A8C",
+   "end": "0x18EF3F0",
+   "size": 35172
+  },
+  {
+   "start": "0x18FE67C",
+   "end": "0x19088EC",
+   "size": 41584
+  },
+  {
+   "start": "0x19088FC",
+   "end": "0x190C336",
+   "size": 14906
+  },
+  {
+   "start": "0x191325C",
+   "end": "0x191365C",
+   "size": 1024
+  },
+  {
+   "start": "0x19187DC",
+   "end": "0x191D514",
+   "size": 19768
+  },
+  {
+   "start": "0x1978820",
+   "end": "0x1978CE4",
+   "size": 1220
+  },
+  {
+   "start": "0x197C1E0",
+   "end": "0x197C728",
+   "size": 1352
+  },
+  {
+   "start": "0x1A2AD20",
+   "end": "0x1A2C1AC",
+   "size": 5260
+  },
+  {
+   "start": "0x1FBA260",
+   "end": "0x1FBB320",
+   "size": 4288
+  }
+ ],
+ "not_needed": [
+  {
+   "start": "0x920D80",
+   "end": "0x14A51C0",
+   "what": "model files id <= 0x97 (battle Pokemon models, 0xB84440 bytes)"
+  },
+  {
+   "start": "0x7F980",
+   "end": "0x107FA0",
+   "what": "fragment1 and other non-Kids-Club code before fragment2"
+  }
+ ],
+ "caveats": [
+  "ROM offsets must be preserved or every loader argument relocated; the recommended design keeps S1 offsets and redirects in the DMA wrapper.",
+  "Observed list is a lower bound and must not be used alone.",
+  "Backgrounds and the 0x8CC000 archive are kept whole in the recommended tier because per-file use was not enumerated statically."
+ ]
+}
