@@ -1,0 +1,273 @@
+{
+ "note": "Stadium 2 (USA) hooks: boot patches and the entry points of the Stadium 2 engine payload (payload/src/s2, linked at RESIDENT_S2_BASE 0x807F5000). All of these belong together. Hook targets are slots of the payload's fixed jump table (slot i = 0x807F5000 + 8*i), so this table needs no payload symbols. The bootstrap expects the resident image (control_block.h: switcher at +0, Stadium 2 payload at +0x5000, 0xC000 bytes) at ROM 0x3FF0000 of the Stadium 2 image. Addresses and the few expected original words only.",
+ "rom": "s2",
+ "payload": {
+  "name": "s2",
+  "base": "0x807F5000",
+  "limit": "0x807FC000",
+  "resident_rom": "0x3FF0000",
+  "resident_size": "0xC000"
+ },
+ "segments": {
+  "boot": {
+   "vaddr": "0x80000400",
+   "rom": "0x1000",
+   "size": "0x100000"
+  }
+ },
+ "hooks": [
+  {
+   "name": "s2_force_4mb",
+   "what": "osGetMemSize call in Util_InitMainPools becomes lui v0,0x40: Stadium 2 never uses RAM above 4 MB, with or without an Expansion Pak",
+   "confirmed": "NOT YET CONFIRMED",
+   "vaddr": "0x80003340",
+   "segment": "boot",
+   "expect": [
+    "0x0C01E858"
+   ],
+   "replace": [
+    "0x3C020040"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_bootstrap",
+   "what": "30 instructions in the body of osGetMemSize (no caller left after s2_force_4mb), run once per boot of the engine on the game thread: the engine's game-thread init; then, unless the control block magic is present and this is not an NMI reset, read the resident image (switcher + engine payloads, ROM 0x3FF0000..0x3FFC000) to 0x807F0000 with the engine's ROM reader, invalidate the I-cache and call SWITCHER_INIT; then jump to Stadium 2 payload slot 0",
+   "confirmed": "NOT YET CONFIRMED",
+   "vaddr": "0x8007A160",
+   "segment": "boot",
+   "expect": [
+    "0x27BDFFF0",
+    "0x3C0E0040",
+    "0xAFAE0008",
+    "0x8FAF0008",
+    "0x3C01A000",
+    "0x3C19A000",
+    "0x01E1C021",
+    "0xAFB8000C",
+    "0x032FC821",
+    "0x8F390000",
+    "0x3C08A010",
+    "0x010F4021",
+    "0xAFB90004",
+    "0x8D08FFFC",
+    "0x3C09A000",
+    "0x012F4821",
+    "0xAFA80000",
+    "0x8D290000",
+    "0x2401FFFF",
+    "0x3C0C0010",
+    "0x01215026",
+    "0x3C01A000",
+    "0x002F0821",
+    "0xAC2A0000",
+    "0x8FAB000C",
+    "0x2401FFFF",
+    "0x018B6021",
+    "0x8D8CFFFC",
+    "0x01816826",
+    "0x3C010010"
+   ],
+   "replace": [
+    "0x27BDFFE8",
+    "0xAFBF0014",
+    "0x0C0193B4",
+    "0x00000000",
+    "0x3C08807F",
+    "0x3508E000",
+    "0x8D090000",
+    "0x3C0A534D",
+    "0x354A4631",
+    "0x152A0004",
+    "0x3C0B8000",
+    "0x8D6B030C",
+    "0x1160000C",
+    "0x00000000",
+    "0x3C04807F",
+    "0x3C0503FF",
+    "0x3C0603FF",
+    "0x34C6C000",
+    "0x0C000FDD",
+    "0x00003825",
+    "0x3C04807F",
+    "0x0C01F078",
+    "0x3405C000",
+    "0x0C1FC006",
+    "0x00000000",
+    "0x8FBF0014",
+    "0x3C19807F",
+    "0x37395000",
+    "0x03200008",
+    "0x27BD0018"
+   ],
+   "enabled": true,
+   "asm": [
+    "addiu sp,sp,-24",
+    "sw ra,20(sp)",
+    "jal 0x80064ED0",
+    "nop",
+    "lui t0,0x807F",
+    "ori t0,t0,0xE000",
+    "lw t1,0(t0)",
+    "lui t2,0x534D",
+    "ori t2,t2,0x4631",
+    "bne t1,t2,install",
+    "lui t3,0x8000",
+    "lw t3,0x30C(t3)",
+    "beqz t3,ready",
+    "nop",
+    "install: lui a0,0x807F",
+    "lui a1,0x03FF",
+    "lui a2,0x03FF",
+    "ori a2,a2,0xC000",
+    "jal 0x80003F74",
+    "or a3,zero,zero",
+    "lui a0,0x807F",
+    "jal 0x8007C1E0",
+    "ori a1,zero,0xC000",
+    "jal 0x807F0018",
+    "nop",
+    "ready: lw ra,20(sp)",
+    "lui t9,0x807F",
+    "ori t9,t9,0x5000",
+    "jr t9",
+    "addiu sp,sp,24"
+   ]
+  },
+  {
+   "name": "s2_bootstrap_call",
+   "what": "Game_Thread calls the bootstrap instead of its init (the bootstrap calls the init first)",
+   "confirmed": "NOT YET CONFIRMED",
+   "vaddr": "0x80064FB8",
+   "segment": "boot",
+   "expect": [
+    "0x0C0193B4"
+   ],
+   "replace": [
+    "jal 0x8007A160"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_skip_intro",
+   "what": "skip the intro movie fragment in the boot state",
+   "confirmed": "NOT YET CONFIRMED",
+   "vaddr": "0x80065B88",
+   "segment": "boot",
+   "expect": [
+    "0x0C01933A"
+   ],
+   "replace": [
+    "nop"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_boot_to_minigames",
+   "what": "boot state hands over to state 10 (mini-game mode) instead of state 1 (title)",
+   "confirmed": "NOT YET CONFIRMED",
+   "vaddr": "0x80065B94",
+   "segment": "boot",
+   "expect": [
+    "0x24040001"
+   ],
+   "replace": [
+    "0x2404000A"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_launcher",
+   "what": "state 10: the mini-game launcher call goes through payload slot 1 (host: launcher(0); guest: launcher(1), then report results and return to the switcher)",
+   "confirmed": "NOT YET CONFIRMED",
+   "vaddr": "0x8006511C",
+   "segment": "boot",
+   "expect": [
+    "0x0C01C9F5"
+   ],
+   "replace": [
+    "jal 0x807F5008"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_loop_minigames",
+   "what": "leaving the mini-game mode re-enters state 10 instead of state 3 (main game)",
+   "confirmed": "NOT YET CONFIRMED",
+   "vaddr": "0x80065128",
+   "segment": "boot",
+   "expect": [
+    "0x24040003"
+   ],
+   "replace": [
+    "0x2404000A"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_guest_setup",
+   "what": "launcher demo path: player set-up call goes through payload slot 2, which in the guest role puts mode, COM level, human mask and game id from the control block in place first",
+   "confirmed": "NOT YET CONFIRMED",
+   "vaddr": "0x80072950",
+   "segment": "boot",
+   "expect": [
+    "0x0C01C80C"
+   ],
+   "replace": [
+    "jal 0x807F5010"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_post_game",
+   "what": "entry of func_800723FC jumps to payload slot 3 (host: displaced instructions, then the original; guest: keep the return value and set next = 255)",
+   "confirmed": "NOT YET CONFIRMED",
+   "vaddr": "0x800723FC",
+   "segment": "boot",
+   "expect": [
+    "0x3C078013",
+    "0x24E791E0"
+   ],
+   "replace": [
+    "j 0x807F5018",
+    "nop"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_host_dispatch",
+   "what": "launcher dispatch for ids outside -1..11 jumps to payload slot 4 (254: original results case; 12..20: Stadium 1 game through the switcher; other: nothing)",
+   "confirmed": "NOT YET CONFIRMED",
+   "vaddr": "0x800729B0",
+   "segment": "boot",
+   "expect": [
+    "0x240100FE",
+    "0x11E1000B",
+    "0x02402025",
+    "0x10000194"
+   ],
+   "replace": [
+    "j 0x807F5020",
+    "nop",
+    "keep",
+    "keep"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_capture_result",
+   "what": "entry of the shared mini-game library's result function (module 0x87F + 0xA098, ROM 0x32CD08) jumps to payload slot 5, which records the per-player won flags and continues in the module. Neither word has a relocation entry, and absolute jumps outside 0x81000000..0x8FFFFFFF are not rewritten by the loader",
+   "confirmed": "NOT YET CONFIRMED",
+   "rom_offset": "0x32CD08",
+   "expect": [
+    "0x27BDFF80",
+    "0xAFBF001C"
+   ],
+   "replace": [
+    "j 0x807F5028",
+    "nop"
+   ],
+   "enabled": true
+  }
+ ]
+}

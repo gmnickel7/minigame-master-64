@@ -21,6 +21,8 @@ CFLAGS  := -EB -march=vr4300 -mtune=vr4300 -mabi=32 -mfp32 -mno-abicalls -fno-pi
            -fno-stack-protector -fno-asynchronous-unwind-tables -fno-common \
            -ffunction-sections -fdata-sections -mno-check-zero-division \
            -Os -Wall -Wextra -Werror -Iinclude
+# EXTRA_CFLAGS: optional -D flags from the command line (test builds).
+CFLAGS  += $(EXTRA_CFLAGS)
 ASFLAGS := $(CFLAGS) -D_ASM
 LDFLAGS := -EB -m elf32btsmip --gc-sections --no-warn-rwx-segments --build-id=none
 

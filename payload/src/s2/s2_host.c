@@ -1,0 +1,80 @@
+/*
+ * Stadium 2 payload: host role.  Runs a Stadium 1 mini-game from inside
+ * Stadium 2's own launcher loop, so that "Play a Mini-Game" and Mini-Game
+ * Champion see it as one more game that returned.
+ * Original code for this project.
+ */
+#include "s2.h"
+
+/* Launcher ids 12..20 -> Stadium 1's own game numbers, in Stadium 1's order:
+ * Magikarp's Splash, Clefairy Says, Run Rattata Run, Snore War, Thundering
+ * Dynamo, Sushi-Go-Round, Ekans' Hoop Hurl, Rock Harden, Dig! Dig! Dig! */
+static const u8 s1_case[FOREIGN_COUNT] = { 1, 2, 3, 5, 6, 9, 13, 15, 16 };
+
+void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr) {
+    volatile ControlBlock *cb = gControlBlock;
+    int champion = ctx[CTX_MODE] == 1;
+    s8 level = (s8)ctx[CTX_COM_LEVEL];
+    int i, humans = 0;
+    s32 rc;
+
+    if (next < FOREIGN_FIRST || next >= FOREIGN_FIRST + FOREIGN_COUNT) {
+        return;                       /* original behaviour: do nothing */
+    }
+
+    /* Request. */
+    cb->role          = CB_ROLE_GUEST_CALL;
+    cb->host_engine   = ENGINE_S2;
+    cb->target_engine = ENGINE_S1;
+    cb->game          = (u8)next;
+    cb->native_id     = s1_case[next - FOREIGN_FIRST];
+    for (i = 0; i < 4; i++) {
+        int human = ctx[CTX_HUMAN_MASK] >> i & 1;
+
+        humans += human;
+        cb->port[i]      = human ? CB_PORT_HUMAN : CB_PORT_CPU;
+        cb->character[i] = 0;
+        cb->placing[i]   = 0;
+        cb->score[i]     = 0;
+        cb->winner[i]    = 0;
+    }
+    /* Stadium 2's COM level is already the shared index: 0 Easy, 1 Normal,
+     * 2 Hard, 3 Very Hard (-> Stadium 1 Hyper). */
+    cb->difficulty    = level < 0 ? CB_DIFF_EASY : level > CB_DIFF_TOP ? CB_DIFF_TOP : level;
+    cb->num_players   = humans;
+    cb->mode          = champion ? CB_MODE_MATCH : CB_MODE_FREE_PLAY;
+    cb->rng_seed      = 0;
+    cb->native_result = 0;
+    cb->status        = CB_STATUS_IDLE;
+    cb->checksum      = cb_checksum(cb);
+
+    rc = switcher_guest_call();       /* park, run Stadium 1, resume */
+
+    if (rc != CB_STATUS_DONE) {
+        /* The player left the game from its pause menu, or nothing ran.
+         * Same as leaving a native game: back to the top menu; in Champion
+         * this ends the match, as it does for a native game. */
+        s2_minigame_post_game(GAME_RET_QUIT, next_ptr);
+        return;
+    }
+
+    if (champion) {
+        /* What the shared library does for a native game: flag the winners.
+         * No winner and several winners are both legal; the engine's own
+         * post-game code then runs its tie-break among the flagged players
+         * (or among everybody when nobody is flagged). */
+        for (i = 0; i < 4; i++) {
+            u8 *flags = ctx + CTX_CHAMP + CHAMP_SIZE * i + CHAMP_FLAGS;
+
+            if (cb->winner[i]) {
+                *flags |= 0x80;
+            } else {
+                *flags &= 0x7F;
+            }
+        }
+    }
+
+    /* The call a native game's case makes with the module's return value. */
+    s2_minigame_post_game(champion ? GAME_RET_CHAMPION_DONE : GAME_RET_FREE_PLAY_DONE,
+                          next_ptr);
+}
