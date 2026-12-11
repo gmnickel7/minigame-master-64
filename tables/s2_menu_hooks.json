@@ -1,6 +1,10 @@
 {
   "rom": "s2",
   "comment": "Stadium 2 mini-game menu fragment (module 0x87E, ROM 0x303970). Two-button top menu and Minigame Master page. See docs/findings/ui.md. Words that sit on a relocation entry are either an in-fragment jal or have bits 25..22 clear, which the loader leaves alone.",
+  "handoff": {
+    "whos_the_best_next": 191,
+    "what": "WHO'S THE BEST? makes the menu fragment return 191 (0xBF) as the launcher's `next`, with ctx+0x2180 (mode byte) = 3. The launcher dispatch reaches 0x800729B0 with t7 = 191 and s3 = &next. The host stub there must act on it (start Stadium 1 as host) or store -1 to *s3 to show the menu again; the unpatched launcher loops forever on any unknown `next`."
+  },
   "segments": {
     "menu": {
       "vaddr": "0x87E00000",
