@@ -134,6 +134,15 @@
       "segment": "menu",
       "expect": ["0xC28B0000", "0x42880000", "0xC2480000", "0xC28B0000", "0x41400000", "0xC2480000", "0x42890000", "0x42880000", "0xC2480000", "0x42890000", "0x41400000", "0xC2480000"],
       "replace": ["0xBF000000", "keep", "keep", "0xBF000000", "keep", "keep", "0xBF000000", "0x41400000", "keep", "0xBF000000", "0x42880000", "keep"]
+    },
+    {
+      "name": "menu_help_table",
+      "what": "help box for buttons 2 and 3: speaker 0 (the same as the mini-game buttons) with messages 2 and 3, expression 0; was speaker 1 (quiz host), expression 3",
+      "confirmed": "emulator: two-button pages shown and navigated on a patched scratch ROM (docs/findings/ui.md)",
+      "vaddr": "0x87E197B4",
+      "segment": "menu",
+      "expect": ["0x00000001", "0x00000002", "0x00000003", "0x00000001", "0x00000003", "0x00000003"],
+      "replace": ["nop", "keep", "nop", "nop", "keep", "nop"]
     }
   ]
 }
