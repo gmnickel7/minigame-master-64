@@ -100,7 +100,7 @@ static void s1_guest_finish(s32 native_result, u32 status) {
     }
 }
 
-/* Players, difficulty and the two "leave after the banner" patches. */
+/* Players, difficulty and the "leave after the banner" patches. */
 static int s1_guest_setup(void) {
     volatile ControlBlock *cb = gControlBlock;
     u8 *k = kids_club();
@@ -133,13 +133,15 @@ static int s1_guest_setup(void) {
     s1_guRandom_seed ^= seed;
     K32(k, K_RNG_COUNTER) = seed >> 8;
 
-    if (K32(k, K_PATCH_CODE) != K_PATCH_CODE_OLD || K32(k, K_PATCH_DATA) != K_PATCH_DATA_OLD) {
+    if (K32(k, K_PATCH_CODE) != K_PATCH_CODE_OLD || K32(k, K_PATCH_MENU) != K_PATCH_MENU_OLD
+        || K32(k, K_PATCH_DATA) != K_PATCH_DATA_OLD) {
         return 0;
     }
     K32(k, K_PATCH_DATA) = K_PATCH_DATA_NEW;
     K32(k, K_PATCH_CODE) = K_PATCH_CODE_NEW;
-    osWritebackDCache(k + K_PATCH_CODE, 4);
-    osInvalICache(k + K_PATCH_CODE, 4);
+    K32(k, K_PATCH_MENU) = K_PATCH_MENU_NEW;
+    osWritebackDCache(k + K_PATCH_CODE, K_PATCH_MENU + 4 - K_PATCH_CODE);
+    osInvalICache(k + K_PATCH_CODE, K_PATCH_MENU + 4 - K_PATCH_CODE);
     return 1;
 }
 

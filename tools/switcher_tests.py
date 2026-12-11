@@ -170,6 +170,19 @@ class Session:
             emu.press(H.A, after=150)             # COM level: Normal
         emu.press(H.A, after=10)                  # game picked
 
+    def pick_until(self, done, tries: int = 40) -> bool:
+        """pick_game(), then keep pressing A until done() is true: right after
+        a resume the game-select screen is still fading in and ignores input."""
+        self.pick_game()
+        for _ in range(tries):
+            if done():
+                return True
+            self.emu.run_frames(20)
+            if done():
+                return True
+            self.emu.press(H.A, after=10)
+        return done()
+
     # -- one guest call ----------------------------------------------------
     def guest_call(self, case: int, ports: str, diff: int, tag: str, hash_ram: bool = False,
                    max_frames: int = 9000) -> dict:
@@ -211,7 +224,8 @@ class Session:
         emu.add_exec_breakpoint(self.sym["switcher_resume_done"], on_resume)
 
         self.command(case, ports, diff)
-        self.pick_game()
+        if not self.pick_until(lambda: "call_frame" in marks):
+            self.check(False, "the menu started the guest call for case %d" % case)
 
         # Wait for the first picture of the guest.
         first_picture = None
