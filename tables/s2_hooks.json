@@ -282,6 +282,19 @@
     "nop"
    ],
    "enabled": true
+  },
+  {
+   "name": "s2_very_hard_unlocked",
+   "what": "COM level screen (menu module 0x87E + 0x43F0, ROM 0x307D60): the function that tells whether Very Hard is offered returns 1 instead of bit 2 of the save file's unlock word, so all four COM levels are available from first boot (delay-slot word sltu v0,zero,v0 becomes addiu v0,zero,1; no relocation entry on it)",
+   "confirmed": "NOT YET CONFIRMED",
+   "rom_offset": "0x307D6C",
+   "expect": [
+    "0x0002102B"
+   ],
+   "replace": [
+    "0x24020001"
+   ],
+   "enabled": true
   }
  ]
 }

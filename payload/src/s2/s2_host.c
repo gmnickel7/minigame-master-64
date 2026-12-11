@@ -69,9 +69,11 @@ void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr) {
 
     if (rc != CB_STATUS_DONE) {
         /* The player left the game from its pause menu, or nothing ran.
-         * Same as leaving a native game: back to the top menu; in Champion
-         * this ends the match, as it does for a native game. */
-        s2_minigame_post_game(GAME_RET_QUIT, next_ptr);
+         * Champion: what "Quit" in a native game's pause menu does (module
+         * returns 1): the match ends, back to the top menu.  Free play: what
+         * "Play a different game" does (module returns 0 without a result):
+         * back to the select screen. */
+        s2_minigame_post_game(champion ? GAME_RET_QUIT : GAME_RET_FREE_PLAY_DONE, next_ptr);
         return;
     }
 
