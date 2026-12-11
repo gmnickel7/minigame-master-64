@@ -1,0 +1,2599 @@
+{
+ "rom": {
+  "name": "Pokemon Stadium 2 (USA)",
+  "sha1_z64": "d8343e69a7dc63b869cf6361d87cde64444281d3",
+  "decomp": "pret/pokestadiumgs (split config and symbol names only)",
+  "cic": "6103 (checksum seed 0xA3886759)"
+ },
+ "confidence_key": {
+  "dynamic": "observed in the emulator harness (mupen64plus core) on the user ROM or a scratch-patched copy",
+  "static only": "disassembly and matching against the Stadium 1 decomp; not yet exercised"
+ },
+ "boot": {
+  "entry": "0x80000400",
+  "entry_rom": "0x001000",
+  "boot_segment": {
+   "rom_start": "0x001000",
+   "rom_end": "0x0A8A80",
+   "vram_start": "0x80000400",
+   "vram_end": "0x800A7E80",
+   "confidence": "static only"
+  },
+  "bss": {
+   "start": "0x800A7E80",
+   "size": "0x8C5F0",
+   "end": "0x80134470",
+   "confidence": "static only"
+  },
+  "main": "0x80001530",
+  "idle_thread_entry": "0x80001460",
+  "game_thread": {
+   "entry": "0x80064FB0",
+   "id": 6,
+   "init": "0x80064ED0",
+   "one_time_init": "0x80064F54 (pool tag GPAK; called from fragment15)",
+   "confidence": "static only"
+  },
+  "heap": {
+   "start": "0x80134470",
+   "end": "0x80000000 | osGetMemSize()",
+   "init": "Util_InitMainPools 0x80003338",
+   "memsize_cache": "0x800871F4 (getter 0x8000339C)",
+   "memsize_minus_4mb": "0x800871F0 (getter 0x800033A8)",
+   "uses_expansion_pak": true,
+   "note": "Unlike Stadium 1, Stadium 2 sizes its main pool from osGetMemSize. With 8 MB present, DMA targets up to 0x807FFA90 were observed. The force_4mb hook below pins it to 4 MB.",
+   "confidence": "dynamic"
+  },
+  "heap_ceiling_sites": [
+   {
+    "vaddr": "0x80003340",
+    "rom": "0x003F40",
+    "expect": [
+     "0x0C01E858",
+     "0x00000000"
+    ],
+    "what": "jal osGetMemSize in Util_InitMainPools: the only caller; replace with lui v0,0x40 to pin 4 MB",
+    "confidence": "dynamic"
+   },
+   {
+    "vaddr": "0x800037C0",
+    "rom": "0x0043C0",
+    "expect": [
+     "0x3C028040",
+     "0x3C018040"
+    ],
+    "what": "Util_CheckStubMemArea (func_800037B8) compares against 0x80400000",
+    "confidence": "static only"
+   },
+   {
+    "vaddr": "0x800037EC",
+    "rom": "0x0043EC",
+    "expect": [
+     "0x3C028040",
+     "0x3C018040"
+    ],
+    "what": "Util_CheckStubMemArea second compare against 0x80400000",
+    "confidence": "static only"
+   }
+  ]
+ },
+ "game_state": {
+  "gCurrentGameState": "0x8009DE94",
+  "previous_state": "0x80128BE4",
+  "initial_rom_value": "0xFFFFFFFF",
+  "set_state": "0x80064DFC",
+  "get_state": "0x80064E2C",
+  "loop": "Game_Thread: state = func_80064C20(state); switch(state) via table 0x800A53D0 (19 entries, index state-1)",
+  "copy_protection": "func_80064C20 reads the ROM word at 0xB0000E38 and wants low16 == 0x828A, else forces state -16. Do not relocate or alter ROM 0xE38.",
+  "state_table": "0x800A53D0",
+  "handlers": {
+   "1": "0x80065014",
+   "2": "0x80065024",
+   "3": "0x8006504C",
+   "4": "0x80065074",
+   "5": "0x80065084",
+   "6": "0x800650B4",
+   "7": "0x800650C4",
+   "8": "0x800650EC",
+   "9": "0x800650FC",
+   "10": "0x8006510C",
+   "11": "0x8006513C",
+   "12": "0x80065164",
+   "13": "0x80065184",
+   "14": "0x80065194",
+   "15": "0x800651A4",
+   "16": "0x800651B4",
+   "17": "0x80064FF4",
+   "18": "0x800651C4",
+   "19": "0x800651D4"
+  },
+  "states": {
+   "17": "boot: fragment15 (N64 logo, ROM 0x10CF70..0x10D470) then intro fragment67 (ROM 0x33CB00..0x357D20), then set_state(1)",
+   "1": "title / attract loop func_80065A18",
+   "10": "mini-game mode: func_800354B4(6,0,0); func_800727D4(0); set_state(3); func_800355D4()",
+   "3": "where the mini-game mode returns to (main menu side)"
+  },
+  "earliest_safe_hook": {
+   "vaddr": "0x80065B88",
+   "rom": "0x066788",
+   "expect": [
+    "0x0C01933A",
+    "0xAFA00010"
+   ],
+   "what": "jal FRAGMENT_LOAD_AND_CALL for the intro, in func_80065B20 (state 17) after the N64 logo fragment has run the one-time init. Heap, scheduler, controllers and file table are up here.",
+   "confidence": "dynamic"
+  },
+  "confidence": "dynamic for state 17 -> 10 -> menu and the state-10 loop; other states static only"
+ },
+ "loaders": {
+  "main_pool_push_state": {
+   "addr": "0x80002B44",
+   "sig": "void(u32 tag)",
+   "confidence": "exact code match with Stadium 1; dynamic (tags mini/zmgm seen)"
+  },
+  "main_pool_pop_state": {
+   "addr": "0x80002BF8",
+   "sig": "void(u32 tag)",
+   "confidence": "exact match"
+  },
+  "main_pool_init": "0x80002680",
+  "main_pool_alloc": "0x80002984",
+  "main_pool_free": "0x800027F0",
+  "main_pool_try_free": "0x800029E0",
+  "main_pool_get_available": "0x80002B24",
+  "fragment_load": {
+   "addr": "0x800047F8",
+   "sig": "void* (s32 idx, u32 romStart, u32 romEnd)",
+   "idx": "module_id - 0x810 = ((vram & 0x0FF00000) >> 20) - 0x10",
+   "returns_at": "0x80004844",
+   "confidence": "exact match with Stadium 1 func_80004454; dynamic (breakpoint, args logged for every module)"
+  },
+  "fragment_load_and_call": {
+   "addr": "0x80064CE8",
+   "sig": "s32 (s32 idx, u32 romStart, u32 romEnd, a, b)",
+   "note": "calls entry(a, b) then main_pool_try_free",
+   "confidence": "exact match; dynamic"
+  },
+  "relocate_fragment": "0x80002210",
+  "get_fragment_vaddr": "0x800024A0",
+  "get_loaded_fragment_vaddr": "0x80002568",
+  "resolve_fragment_pointer": {
+   "addr": "0x80003240",
+   "note": "returns the runtime address of a link-time fragment pointer (0x81000000 and up)"
+  },
+  "asset_segment_load": {
+   "addr": "0x80004638",
+   "sig": "(s32 segment, u32 romStart, u32 romEnd, 0)",
+   "confidence": "exact match with Stadium 1 func_80004258"
+  },
+  "raw_rom_file_load": {
+   "addr": "0x800042C0",
+   "sig": "(u32 romStart, u32 romEnd, 0, 0)",
+   "confidence": "static only"
+  },
+  "yay0_decompress": {
+   "addr": "0x8000B6C0",
+   "confidence": "static only (0.97 similarity to Stadium 1)"
+  },
+  "fragment_format": "same as Stadium 1: 0x20 header (jump stub, \"FRAGMENT\", header size, reloc offset, ROM size, RAM size); reloc table {u32 n; u32 (type<<24)|offset}; only addresses >= 0x81000000 are relocated, so a jal into 0x800xxxxx placed on a word with no reloc entry survives loading"
+ },
+ "cart_read_funnel": {
+  "func": "0x800066EC",
+  "osEPiStartDma": "0x8007BF00",
+  "call_site": "0x80006744",
+  "queue": "0x800D0474",
+  "osCartRomInit": "0x8007F270",
+  "other_osEPiStartDma_callers": [
+   "0x80006630",
+   "0x800066B8",
+   "0x800067CC",
+   "0x800350EC (func_80035068, probably audio streaming)",
+   "0x80078E40",
+   "0x8007F24C",
+   "0x8008507C",
+   "0x800850D8",
+   "0x80085128 (libultra flash)"
+  ],
+  "pi_thread_init": "rsp_init 0x800069D8",
+  "confidence": "call sites static; all cart reads in the traces were logged at the core level, not attributed per call site"
+ },
+ "save": {
+  "type": "FlashRAM (libultra)",
+  "osFlashInit": "0x80078CD0 (caller func_800068C4)",
+  "osFlashReadArray": "0x80084FC0 (caller func_80006800)",
+  "osFlashWriteArray": "0x8007ECE0 (caller func_80003E84)",
+  "osFlashWriteBuffer": "0x8007F1E0 (caller func_80006870)",
+  "osFlashSectorErase": "0x80076010 (caller func_80003F54)",
+  "confidence": "static only"
+ },
+ "controllers": {
+  "start_read": "Cont_StartReadInputs 0x80005EE0",
+  "init": "0x80005A70 (0.93 match)",
+  "setup": "func_8000644C (calls osContInit 0x80075C70)",
+  "confidence": "static only"
+ },
+ "rng": {
+  "menu_lcg": {
+   "state": "0x80124D50",
+   "seed": "func_80035700(x)",
+   "next": "func_8003570C: x*0x19660D + 0x3C6EF35F",
+   "note": "the menu fragment seeds it from osGetTime at entry"
+  },
+  "MathUtil_Random16": "0x8000B524",
+  "confidence": "static only"
+ },
+ "scheduler": {
+  "struct": "0x800CD020",
+  "current_task_pointers": [
+   "0x800CDA34",
+   "0x800CDA38",
+   "0x800CDA3C",
+   "0x800CDA40",
+   "0x800CDA44"
+  ],
+  "note": "same layout as Stadium 1 5580.c, shifted +0x240",
+  "func_80005110": "Stadium 1 func_80004ED0",
+  "confidence": "static only (exact code match)"
+ },
+ "file_table": {
+  "rom": "0x437610",
+  "tag": "ASCII build stamp at 0x437610, 19 archive offsets at 0x437620..0x43766C",
+  "loader": "func_80035620 (pool tag ROMT)",
+  "ram_table": "0x80124D00 (index i at +4*i)",
+  "archive_format": "{u32 flag, 0, total size, count} then 16-byte entries (offset relative to the archive, size, 0, 0)",
+  "archives": [
+   {
+    "index": 0,
+    "rom": "0x1718000",
+    "what": "279 raw entries of 0x1530 bytes"
+   },
+   {
+    "index": 1,
+    "rom": "0x1898000",
+    "what": "456 PERS-SZP entries: sprite banks, bank id N = entry N (dynamic: DMA of entry 424/370/260/418 when the menu loads those banks)"
+   },
+   {
+    "index": 2,
+    "rom": "0x1D70000",
+    "what": "331 raw entries: text bank (uncompressed strings with layout codes); mini-game strings live here"
+   },
+   {
+    "index": 3,
+    "rom": "0x1E40000",
+    "what": "234 small raw entries"
+   },
+   {
+    "index": 4,
+    "rom": "0x258D000",
+    "what": "279 raw entries of 0xC80 bytes"
+   },
+   {
+    "index": 5,
+    "rom": "0x267D000",
+    "what": "131 PERS-SZP entries"
+   },
+   {
+    "index": 6,
+    "rom": "0x27ED000",
+    "what": "282 PERS-SZP entries"
+   },
+   {
+    "index": 7,
+    "rom": "0x2D7D000",
+    "what": "282 raw entries, ends 0x3FD5000 (18.34 MB): per-species Pokemon models (Stadium 1 analogue: pokemon_models)"
+   },
+   {
+    "index": 8,
+    "rom": "0x1E70000",
+    "what": "48 PRESJPEG entries"
+   },
+   {
+    "index": 9,
+    "rom": "0x23A5000",
+    "what": "not an archive header"
+   },
+   {
+    "index": 10,
+    "rom": "0x3FED000",
+    "what": "unclassified"
+   },
+   {
+    "index": 11,
+    "rom": "0x1708000",
+    "what": "72 raw entries"
+   },
+   {
+    "index": 12,
+    "rom": "0x2000000",
+    "what": "227 PERS-SZP entries with FRAGMENT modules inside; mini-games read models from here"
+   },
+   {
+    "index": 13,
+    "rom": "0x2230000",
+    "what": "59 PRESJPEG entries"
+   },
+   {
+    "index": 14,
+    "rom": "0x3FD5000",
+    "what": "282 PERS-SZP entries"
+   },
+   {
+    "index": 15,
+    "rom": "0x2268000",
+    "what": "67 raw entries"
+   },
+   {
+    "index": 16,
+    "rom": "0x1638000",
+    "what": "30 PERS-SZP entries"
+   },
+   {
+    "index": 17,
+    "rom": "0x266B000",
+    "what": "279 raw entries"
+   },
+   {
+    "index": 18,
+    "rom": "0x2675000",
+    "what": "9 raw entries"
+   }
+  ],
+  "other_tables": [
+   "0x437670..0x437750 (func_80046980, tag ANKP)",
+   "0x437750..0x446E30 (reader near 0x80047524)",
+   "fragment 0x81C at 0x436C20..0x437610"
+  ],
+  "confidence": "table contents static; archives 1, 2 and 12 confirmed by DMA traces"
+ },
+ "span_classification": [
+  {
+   "rom_start": "0x2D7D000",
+   "rom_end": "0x3FD5000",
+   "what": "archive 7: 282 uncompressed per-species Pokemon models. Covers the 0x3000000-0x3C00000 span. Only its 0x11B0-byte header was read in boot + menu + 12-game traces.",
+   "referenced_by": "file table index 7",
+   "confidence": "static only (structure); absence of reads is trace-partial"
+  },
+  {
+   "rom_start": "0x4FB680",
+   "rom_end": "0x107D810",
+   "what": "high-entropy (about 7.9 bits/byte) audio sample data; never read in the traces. Covers the 0x0800000-0x1000000 part of the first span.",
+   "referenced_by": "unknown (audio bank tables not traced)",
+   "confidence": "static only"
+  },
+  {
+   "rom_start": "0x107D810",
+   "rom_end": "0x1550000",
+   "what": "audio sample data (about 7.25 bits/byte) that the mini-games do read, sparsely. Covers 0x1000000-0x1400000.",
+   "referenced_by": "unknown (audio bank tables not traced)",
+   "confidence": "dynamic for the reads, static only for the classification"
+  }
+ ],
+ "launcher": {
+  "func": {
+   "addr": "0x800727D4",
+   "sig": "void(s32 arg)",
+   "arg": "0 = menu-driven mini-game mode (state 10), 1 = attract demo (from func_80065974)",
+   "confidence": "dynamic"
+  },
+  "ctx": {
+   "addr": "0x801291E0",
+   "passed_as": "every mini-game entry is called entry(0, ctx)",
+   "fields": {
+    "+0x0000": "4 player blocks of 1728 bytes (18 Pokemon x 92 bytes at +48, GB-pak data at +1704, flags at +1720)",
+    "+0x1B00": "18 default Pokemon entries x 92 bytes",
+    "+0x2180": "u8 mode: 0 Play a Mini-Game, 1 Mini-Game Champion, 2 1P Quiz, 3 Quiz for All, 4 attract demo",
+    "+0x2181": "s8 COM level: Normal = 1 (dynamic); Easy 0 / Hard 2 / Very Hard 3 are static guesses",
+    "+0x2182": "u8 human-player bitmask (bit i = port i is human)",
+    "+0x2183": "s8 selected game id (default 5); written by the select screen, not needed by the games",
+    "+0x2184": "s32 flow state: 0 fresh / top menu, 1 single play, 2 champion, 3..6 results flow",
+    "+0x2188": "s32 champion coin target (default 7; menu offers 5..9)",
+    "+0x218C": "u8[4] die values",
+    "+0x2190 + 0x18*i": "champion per-player record: +0x00 s32 coins, +0x08 s32 pending award, +0x10 s16 win count, +0x16 u8 flags (0x80 won last game, 0x40 leader, 0x20)",
+    "+0x21F8": "u8[4] {0,0,1,1}",
+    "+0x2200": "two result words",
+    "+0x2208": "results struct passed to the results fragments (0x8AC / 0x8AB)"
+   },
+   "confidence": "dynamic for +0x2180..+0x2184, coins and the 0x80 winner flag (memory breakpoints); the rest static only"
+  },
+  "prelude": [
+   "main_pool_push_state(\"mini\")",
+   "load 0x81A (ROM 0xADCA0..0xAE5E0), 0x87F (0x322C70..0x335DC0, shared mini-game lib), 0x810 (0x15E8B0..0x165C50), 0x819 (0xAD260..0xADCA0)",
+   "func_80072184(ctx): defaults (mode 0, level 1, mask 1, game 5, state 0, champion reset)",
+   "func_80072740(ctx)",
+   "func_800721D8(ctx+0x2208)",
+   "arg 0: next = -1. arg 1: next = demo table entry, mode = 4, level = 1, mask = 15, func_80072030(ctx, mask, 0)",
+   "func_80072070(ctx, mask)",
+   "func_80072774(ctx)"
+  ],
+  "loop": "push \"zmgm\"; dispatch on next (stack var sp+92): -1 menu fragment63, 0..11 game, 254 results/award, else skip; func_800723FC(ret, &next); pop \"zmgm\"; until next == 255",
+  "epilogue": "func_800727A4(ctx); func_80035424(2); pop \"mini\"",
+  "dispatch": {
+   "compare": {
+    "vaddr": "0x800729B0",
+    "rom": "0x0735B0",
+    "expect": [
+     "0x240100FE",
+     "0x11E1000B",
+     "0x02402025",
+     "0x10000194"
+    ],
+    "what": "reached when next is not in -1..11: id 254 -> 0x800729E4 with a0 = ctx; anything else -> 0x8007300C. s2 = ctx, s3 = &next, t7 = next. Host-side foreign-game hook site.",
+    "confidence": "static (words) / dynamic (254 path seen in champion run)"
+   },
+   "jump_table": "0x800A5B18 (13 entries, index next+1)",
+   "jump_table_words": [
+    "0x80072A7C",
+    "0x80072CB0",
+    "0x80072B00",
+    "0x80072B64",
+    "0x80072D20",
+    "0x80072DBC",
+    "0x80072BBC",
+    "0x80072E4C",
+    "0x80072EDC",
+    "0x80072C14",
+    "0x80072F4C",
+    "0x80072C6C",
+    "0x80072FB0"
+   ],
+   "after_game": "0x8007300C (pop zmgm and loop test)",
+   "results_case": "0x800729E4 (loads 0x8AC ROM 0x1E59F0..0x1EE270, calls 0x8AB ROM 0x225180..0x23C2E0 with ctx+0x2208)"
+  },
+  "menu_case": "load 0x87C (ROM 0x256000..0x25A670), 0x87D (0x335DC0..0x3365F0), call 0x87E fragment63 (ROM 0x303970..0x322C70); returns next (0..11, 254, 255)",
+  "post_game": {
+   "func": "0x800723FC",
+   "sig": "void(s32 ret, s32 *next)",
+   "logic": "mode 4 -> next = 255; state 1 and ret 1 -> state 0; state 2 and ret 2 -> count winner flags, results fragments, func_800723C4; state 0 -> champion reset; next = -1",
+   "ret_values": {
+    "0": "free play finished (dynamic)",
+    "2": "champion round finished (dynamic)",
+    "1": "quit / back out (static only)"
+   }
+  },
+  "declare_winners": {
+   "addr": "0x87F0A098 (link address in shared lib 0x87F)",
+   "sig": "(obj, ctx, ?, p0won, p1won, p2won, p3won)",
+   "note": "called by all 12 games; with mode 1 it sets bit 7 of ctx+0x21A6+0x18*i for each winner",
+   "confidence": "dynamic"
+  },
+  "demo_table": {
+   "addr": "0x800A5B00",
+   "type": "s16[12]",
+   "index_byte": "0x8009F870"
+  },
+  "shared_lib_0x87F": {
+   "0x87F0EE0C": "init players (target of func_80072740)",
+   "0x87F0EDDC": "mask setup (func_80072070)",
+   "0x87F0EFA0": "player/COM setup (func_80072030; pool tag mGBm)",
+   "0x87F0F390": "func_80072774 target",
+   "0x87F097B0": "func_800723C4 target (ctx, game)",
+   "0x87F0A098": "declare winners",
+   "0x87F0A3E8": "winner banner per-frame"
+  }
+ },
+ "mini_games": [
+  {
+   "id": 0,
+   "name": "Gutsy Golbat",
+   "module_id": "0x861",
+   "load_index": "0x51",
+   "fragment": "fragment49",
+   "vram": "0x86100000",
+   "rom_start": "0x25A670",
+   "rom_end": "0x266A40",
+   "ram_size": "0x14520",
+   "extra_libs": [
+    "0x87D"
+   ],
+   "calls_func_80072070_first": false,
+   "launcher_case": "0x80072CB0",
+   "confidence": "dynamic (module load + instruction-screen screenshot); libs static only"
+  },
+  {
+   "id": 1,
+   "name": "Topsy-Turvy",
+   "module_id": "0x860",
+   "load_index": "0x50",
+   "fragment": "fragment47",
+   "vram": "0x86000000",
+   "rom_start": "0x246620",
+   "rom_end": "0x256000",
+   "ram_size": "0x19080",
+   "extra_libs": [
+    "0x87C"
+   ],
+   "calls_func_80072070_first": false,
+   "launcher_case": "0x80072B00",
+   "confidence": "dynamic (module load + instruction-screen screenshot); libs static only"
+  },
+  {
+   "id": 2,
+   "name": "Clear Cut Challenge",
+   "module_id": "0x865",
+   "load_index": "0x55",
+   "fragment": "fragment53",
+   "vram": "0x86500000",
+   "rom_start": "0x2894B0",
+   "rom_end": "0x299920",
+   "ram_size": "0x119D0",
+   "extra_libs": [],
+   "calls_func_80072070_first": true,
+   "launcher_case": "0x80072B64",
+   "confidence": "dynamic (module load + instruction-screen screenshot); libs static only"
+  },
+  {
+   "id": 3,
+   "name": "Furret's Frolic",
+   "module_id": "0x862",
+   "load_index": "0x52",
+   "fragment": "fragment50",
+   "vram": "0x86200000",
+   "rom_start": "0x266A40",
+   "rom_end": "0x275E20",
+   "ram_size": "0x81F10",
+   "extra_libs": [
+    "0x87D",
+    "0x87C"
+   ],
+   "calls_func_80072070_first": true,
+   "launcher_case": "0x80072D20",
+   "confidence": "dynamic (module load + instruction-screen screenshot); libs static only"
+  },
+  {
+   "id": 4,
+   "name": "Barrier Ball",
+   "module_id": "0x863",
+   "load_index": "0x53",
+   "fragment": "fragment51",
+   "vram": "0x86300000",
+   "rom_start": "0x275E20",
+   "rom_end": "0x27E4C0",
+   "ram_size": "0x105D0",
+   "extra_libs": [
+    "0x87D",
+    "0x87C"
+   ],
+   "calls_func_80072070_first": false,
+   "launcher_case": "0x80072DBC",
+   "confidence": "dynamic (module load + instruction-screen screenshot); libs static only"
+  },
+  {
+   "id": 5,
+   "name": "Pichu's Power Plant",
+   "module_id": "0x866",
+   "load_index": "0x56",
+   "fragment": "fragment54",
+   "vram": "0x86600000",
+   "rom_start": "0x299920",
+   "rom_end": "0x2A24E0",
+   "ram_size": "0x0AB50",
+   "extra_libs": [],
+   "calls_func_80072070_first": true,
+   "launcher_case": "0x80072BBC",
+   "confidence": "dynamic (module load + instruction-screen screenshot); libs static only"
+  },
+  {
+   "id": 6,
+   "name": "Rampage Rollout",
+   "module_id": "0x864",
+   "load_index": "0x54",
+   "fragment": "fragment52",
+   "vram": "0x86400000",
+   "rom_start": "0x27E4C0",
+   "rom_end": "0x2894B0",
+   "ram_size": "0x16C10",
+   "extra_libs": [
+    "0x87D",
+    "0x87C"
+   ],
+   "calls_func_80072070_first": false,
+   "launcher_case": "0x80072E4C",
+   "confidence": "dynamic (module load + instruction-screen screenshot); libs static only"
+  },
+  {
+   "id": 7,
+   "name": "Streaming Stampede",
+   "module_id": "0x869",
+   "load_index": "0x59",
+   "fragment": "fragment59",
+   "vram": "0x86900000",
+   "rom_start": "0x2CD3B0",
+   "rom_end": "0x2E1080",
+   "ram_size": "0x1ADC0",
+   "extra_libs": [
+    "0x87C"
+   ],
+   "calls_func_80072070_first": true,
+   "launcher_case": "0x80072EDC",
+   "confidence": "dynamic (module load + instruction-screen screenshot); libs static only"
+  },
+  {
+   "id": 8,
+   "name": "Tumbling Togepi",
+   "module_id": "0x867",
+   "load_index": "0x57",
+   "fragment": "fragment55",
+   "vram": "0x86700000",
+   "rom_start": "0x2A24E0",
+   "rom_end": "0x2B1540",
+   "ram_size": "0x286C0",
+   "extra_libs": [],
+   "calls_func_80072070_first": true,
+   "launcher_case": "0x80072C14",
+   "confidence": "dynamic (module load + instruction-screen screenshot); libs static only"
+  },
+  {
+   "id": 9,
+   "name": "Delibird's Delivery",
+   "module_id": "0x86A",
+   "load_index": "0x5A",
+   "fragment": "fragment60",
+   "vram": "0x86A00000",
+   "rom_start": "0x2E1080",
+   "rom_end": "0x2F2F50",
+   "ram_size": "0x465C0",
+   "extra_libs": [
+    "0x87C"
+   ],
+   "calls_func_80072070_first": false,
+   "launcher_case": "0x80072F4C",
+   "confidence": "dynamic (module load + instruction-screen screenshot); libs static only"
+  },
+  {
+   "id": 10,
+   "name": "Egg Emergency",
+   "module_id": "0x868",
+   "load_index": "0x58",
+   "fragment": "fragment56",
+   "vram": "0x86800000",
+   "rom_start": "0x2B1540",
+   "rom_end": "0x2BB830",
+   "ram_size": "0x2F320",
+   "extra_libs": [],
+   "calls_func_80072070_first": false,
+   "launcher_case": "0x80072C6C",
+   "confidence": "dynamic (module load + instruction-screen screenshot); libs static only"
+  },
+  {
+   "id": 11,
+   "name": "Eager Eevee",
+   "module_id": "0x86B",
+   "load_index": "0x5B",
+   "fragment": "fragment61",
+   "vram": "0x86B00000",
+   "rom_start": "0x2F2F50",
+   "rom_end": "0x303510",
+   "ram_size": "0x18220",
+   "extra_libs": [
+    "0x87C"
+   ],
+   "calls_func_80072070_first": false,
+   "launcher_case": "0x80072FB0",
+   "confidence": "dynamic (module load + instruction-screen screenshot); libs static only"
+  }
+ ],
+ "unknown_module": {
+  "module_id": "0x86C",
+  "fragment": "fragment62",
+  "note": "about 1 KB, role unknown"
+ },
+ "guest_launch": {
+  "summary": "Run the attract-demo path of the launcher with the demo parameters overridden. Presetting next alone (0x800728DC) launches 10 of 12 games but leaves Furret's Frolic black and Streaming Stampede stuck, because func_80072030 (player/COM setup) is skipped.",
+  "sites": [
+   {
+    "vaddr": "0x80065120",
+    "rom": "0x065D20",
+    "expect": [
+     "0x00002025"
+    ],
+    "what": "delay slot of jal func_800727D4 in the state-10 handler: a0 = 0. Make it addiu a0,zero,1 to take the demo path.",
+    "confidence": "dynamic"
+   },
+   {
+    "vaddr": "0x80072908",
+    "rom": "0x073508",
+    "expect": [
+     "0x240D0004"
+    ],
+    "what": "addiu t5,zero,4: mode written to ctx+0x2180 on the demo path. Replace the immediate with the wanted mode (0 single, 1 champion).",
+    "confidence": "dynamic"
+   },
+   {
+    "vaddr": "0x80072930",
+    "rom": "0x073530",
+    "expect": [
+     "0x858C5B00"
+    ],
+    "what": "lh t4,0x5B00(t4): demo game id. Replace with addiu t4,zero,game.",
+    "confidence": "dynamic"
+   },
+   {
+    "vaddr": "0x80072934",
+    "rom": "0x073534",
+    "expect": [
+     "0x240E000F"
+    ],
+    "what": "addiu t6,zero,15: human mask. Replace the immediate with the wanted mask.",
+    "confidence": "dynamic"
+   },
+   {
+    "vaddr": "0x80072938",
+    "rom": "0x073538",
+    "expect": [
+     "0xA2472181"
+    ],
+    "what": "sb a3,0x2181(s2): COM level (a3 = 1 here).",
+    "confidence": "static only"
+   },
+   {
+    "vaddr": "0x80072950",
+    "rom": "0x073550",
+    "expect": [
+     "0x0C01C80C"
+    ],
+    "what": "jal func_80072030(ctx, mask, 0). Payload stub site. On entry a0 = ctx, a1 = mask, a2 = 0; the delay slot at 0x80072954 has stored the demo game id to 92(sp) (the next variable of the launcher). Stub writes ctx+0x2180..0x2182 and 92(sp) from the control block, sets a1 = mask, tail-jumps to func_80072030 (returns to 0x80072958).",
+    "confidence": "static (not yet replaced by a stub; the immediates above were patched instead)"
+   },
+   {
+    "vaddr": "0x800728DC",
+    "rom": "0x0734DC",
+    "expect": [
+     "0x2408FFFF"
+    ],
+    "what": "addiu t0,zero,-1: initial next on the arg 0 path. Not sufficient alone (see summary).",
+    "confidence": "dynamic"
+   },
+   {
+    "vaddr": "0x800723FC",
+    "rom": "0x072FFC",
+    "expect": [
+     "0x3C078013",
+     "0x24E791E0"
+    ],
+    "what": "entry of func_800723FC(ret, &next): guest role stores ret and winner flags, writes *next = 255 and returns.",
+    "confidence": "static (entry observed by breakpoint; replacement not yet tested)"
+   },
+   {
+    "vaddr": "0x80065124",
+    "rom": "0x065D24",
+    "expect": [
+     "0x0C01937F",
+     "0x24040003"
+    ],
+    "what": "jal set_state(3) after the launcher returns: guest role calls the switcher here instead.",
+    "confidence": "static (replacement with state 10 tested, switcher call not)"
+   }
+  ],
+  "tested": [
+   "games 3, 7, 5 with one human via the demo path (mode 0, mask 1): play normally",
+   "game 5 with mode 1, mask 0 (all COM): ran to the end, func_800723FC got ret 2, winner flags [0, 0x80, 0, 0]",
+   "all 12 with the simple next preset: 10 fine, ids 3 and 7 broken"
+  ],
+  "untested": [
+   "2 to 4 humans",
+   "COM levels other than Normal",
+   "the func_800723FC / 0x80065124 replacements",
+   "returning to the switcher"
+  ]
+ },
+ "host_foreign_game": {
+  "site": "0x800729B0..0x800729BC (see launcher.dispatch.compare)",
+  "design": "Replace the four words with a jump to a payload stub. Stub: next == 254 -> j 0x800729E4 with a0 = s2. next in 12..20 -> run the Stadium 1 game through the switcher; on return, for champion mode set or clear 0x80 in ctx+0x21A6+0x18*i for each player, then call func_800723FC(2 for champion or 0 for single play, s3) and j 0x8007300C. Anything else -> j 0x8007300C.",
+  "confidence": "static only (design, not yet built)"
+ },
+ "menu_fragment63": {
+  "module_id": "0x87E",
+  "rom_start": "0x303970",
+  "rom_end": "0x322C70",
+  "entry": "0x87E01424",
+  "pool_tag": "MGSE",
+  "object_ptr": "0x87E1BA20",
+  "object": "0x87E1BA28",
+  "object_fields": {
+   "+0x00": "ctx",
+   "+0x10": "scene state",
+   "+0x1C": "return value (next)",
+   "+0x24": "screen id: 0 top menu (widget at +40), 1 player entry (+688), 3 COM level / coin target (+1208), 4 game select (+1844), 5 champion board and die (+2244), 6 quiz (+8800)"
+  },
+  "jump_tables": {
+   "init_by_flow_state": "0x87E1B480",
+   "draw": "0x87E1B49C",
+   "top_menu_choice": "0x87E1B4B8",
+   "per_frame": "0x87E1B4E0"
+  },
+  "asset_segment_1": "ROM 0x446E30..0x447D00",
+  "sprite_banks": {
+   "260": "common",
+   "418": "common",
+   "424": "menu button labels and player-entry bars",
+   "370": "12 game icons, index = game id"
+  },
+  "top_menu": {
+   "input_func": "0x87E021CC",
+   "layout": "2 x 2 grid; cursor column at widget+644, row at widget+645, each wraps at 2; choice = col + 2*row; A writes ctx.mode = choice",
+   "wrap_sites": [
+    {
+     "vaddr": "0x87E022B8",
+     "rom": "0x305C28",
+     "expect": [
+      "0x28410002"
+     ],
+     "what": "slti at,v0,2 (column wrap); no reloc entry on this word",
+     "confidence": "static only"
+    },
+    {
+     "vaddr": "0x87E022DC",
+     "rom": "0x305C4C",
+     "expect": [
+      "0x28410002"
+     ],
+     "what": "slti at,v0,2 (row wrap); no reloc entry on this word",
+     "confidence": "static only"
+    }
+   ],
+   "handler": "0x87E00C70",
+   "choices": {
+    "0": "0x87E00CEC Play a Mini-Game (state 1)",
+    "1": "0x87E00CCC Mini-Game Champion (state 2)",
+    "2": "0x87E00D0C 1P Quiz",
+    "3": "0x87E00D24 Quiz for All",
+    "4": "0x87E00D3C B pressed: return 255"
+   },
+   "button_table": "0x87E1979C (12 bytes per button; static only)",
+   "labels": {
+    "how": "pre-rendered textures, not text",
+    "bank": 424,
+    "bank_rom": "0x1CF13B0",
+    "bank_size": "0xBD10",
+    "bank_decompressed": 130272,
+    "archive_entry_rom": "0x1899A90",
+    "format": "PERS-SZP; inside: u32 count, u32 ptr[count] (0x8FF00000-based); 8-byte sprite header at ptr-8 (u16 w, u16 h, u16 fmt 2, u16 0); RGBA5551",
+    "sprites": {
+     "0": "1P QUIZ 124x51",
+     "1-3": "Ready! 156x51",
+     "4": "QUIZ FOR ALL 124x51",
+     "5": "PLAY A MINI-GAME 124x51",
+     "6": "MINI-GAME CHAMPION 124x51",
+     "7-8": "player-entry bars 156x51"
+    },
+    "confidence": "dynamic (bank 424 read when the menu loads) plus decode of the bank in scratch"
+   },
+   "confidence": "flow dynamic (screenshots, ctx.mode writes); table addresses static only"
+  },
+  "sprite_api": {
+   "load_bank": "func_8004C8C0(bank)",
+   "get_sprite": "func_8004C990(bank, idx)",
+   "draw": "func_8004D19C(x, y, sprite, 0, 0)",
+   "confidence": "static only"
+  },
+  "flow": "top menu -> player entry (A toggles join per port) -> COM level (Hard / Normal / Easy) -> [champion: coin target 5..9 -> who rolls -> die] -> game select. Nobody joined = watch the COM play.",
+  "game_select": {
+   "object": "obj+1844",
+   "fields": {
+    "+4": "phase",
+    "+8": "selected game id",
+    "+368": "ctx",
+    "+372": "pick mode: 0 manual (handler 0x87E0736C), 1 roulette / auto (0x87E076E0)"
+   },
+   "slot_to_game": {
+    "addr": "0x87E19B4C",
+    "type": "s32[12]",
+    "values": [
+     4,
+     6,
+     5,
+     8,
+     0,
+     9,
+     2,
+     10,
+     11,
+     1,
+     7,
+     3
+    ],
+    "accessor": "0x87E067F0"
+   },
+   "neighbour_table": "0x87E19B7C (12 x 4 bytes: up / down / left / right slot)",
+   "layout": "12 icons in a U (3 left, 3 right, 6 bottom), centre preview model, name banner",
+   "commit_sites": [
+    {
+     "vaddr": "0x87E079B8",
+     "rom": "0x30B328",
+     "expect": [
+      "0xA30F2183"
+     ],
+     "what": "sb t7,0x2183(t8): writes the chosen game id; no reloc entry",
+     "confidence": "dynamic"
+    },
+    {
+     "vaddr": "0x87E079D8",
+     "rom": "0x30B348",
+     "expect": [
+      "0xA1282183"
+     ],
+     "what": "sb t0,0x2183(t1): second writer; no reloc entry",
+     "confidence": "static only"
+    }
+   ],
+   "confidence": "table values and writer dynamic; handler roles static only"
+  },
+  "champion": {
+   "die_logic": "0x87E08DA8..0x87E09204 (writes ctx+0x218C)",
+   "coin_updates": [
+    "0x87E0E310",
+    "0x87E07FA8",
+    "0x87E08C24"
+   ],
+   "game_picker": "the select screen in pick mode 1 (roulette) using func_8003570C",
+   "confidence": "static only"
+  }
+ },
+ "hooks": {
+  "note": "Builder hook-table format (tables/README.md). Kept here, not in a *hooks* file, so build.py does not apply them until the lead decides. All four enabled-candidate entries were tested together on a scratch ROM with a recomputed 6103 checksum.",
+  "rom": "s2",
+  "segments": {
+   "boot": {
+    "vaddr": "0x80000400",
+    "rom": "0x1000",
+    "size": "0x100000"
+   }
+  },
+  "hooks": [
+   {
+    "name": "s2_force_4mb",
+    "what": "osGetMemSize call in Util_InitMainPools becomes lui v0,0x40 so Stadium 2 never touches RAM above 4 MB",
+    "confirmed": "scratch ROM: memsize cache reads 0x400000 and no DMA target above 0x803FFA90 in any later run",
+    "vaddr": "0x80003340",
+    "segment": "boot",
+    "expect": [
+     "0x0C01E858"
+    ],
+    "replace": [
+     "0x3C020040"
+    ],
+    "enabled": true
+   },
+   {
+    "name": "s2_skip_intro",
+    "what": "skip the intro fragment call in the boot state",
+    "confirmed": "scratch ROM + screenshots: N64 logo then straight to the next state",
+    "vaddr": "0x80065B88",
+    "segment": "boot",
+    "expect": [
+     "0x0C01933A"
+    ],
+    "replace": [
+     "nop"
+    ],
+    "enabled": true
+   },
+   {
+    "name": "s2_boot_to_minigames",
+    "what": "boot state hands over to state 10 (mini-game mode) instead of state 1 (title)",
+    "confirmed": "scratch ROM + screenshots: mini-game top menu about 200 frames after power-on",
+    "vaddr": "0x80065B94",
+    "segment": "boot",
+    "expect": [
+     "0x24040001"
+    ],
+    "replace": [
+     "0x2404000A"
+    ],
+    "enabled": true
+   },
+   {
+    "name": "s2_loop_minigames",
+    "what": "leaving the mini-game mode re-enters state 10 instead of state 3",
+    "confirmed": "scratch ROM: B at the top menu reloads the same menu, state stays 10",
+    "vaddr": "0x80065128",
+    "segment": "boot",
+    "expect": [
+     "0x24040003"
+    ],
+    "replace": [
+     "0x2404000A"
+    ],
+    "enabled": true
+   },
+   {
+    "name": "s2_guest_demo_path",
+    "what": "guest role: call the launcher with arg 1 (demo path)",
+    "confirmed": "scratch ROM, together with immediates at 0x80072908 / 0x80072930 / 0x80072934",
+    "vaddr": "0x80065120",
+    "segment": "boot",
+    "expect": [
+     "0x00002025"
+    ],
+    "replace": [
+     "0x24040001"
+    ],
+    "enabled": false
+   },
+   {
+    "name": "s2_guest_setup_stub",
+    "what": "guest role: payload stub sets mode / level / mask / next from the control block, then calls func_80072030",
+    "confirmed": "site static; stub not yet built",
+    "vaddr": "0x80072950",
+    "segment": "boot",
+    "expect": [
+     "0x0C01C80C"
+    ],
+    "replace": [
+     "jal s2_guest_setup"
+    ],
+    "enabled": false
+   },
+   {
+    "name": "s2_host_foreign_dispatch",
+    "what": "host role: out-of-range game ids go to the payload",
+    "confirmed": "site static; stub not yet built",
+    "vaddr": "0x800729B0",
+    "segment": "boot",
+    "expect": [
+     "0x240100FE",
+     "0x11E1000B",
+     "0x02402025",
+     "0x10000194"
+    ],
+    "replace": [
+     "j s2_host_dispatch",
+     "nop",
+     "keep",
+     "keep"
+    ],
+    "enabled": false
+   }
+  ]
+ },
+ "fragments": [
+  {
+   "name": "fragment1",
+   "module_id": "0x835",
+   "vram": "0x83500000",
+   "rom_start": "0x0A8A80",
+   "rom_end": "0x0AD260",
+   "reloc_off": "0x03E80",
+   "ram_size": "0x040F0"
+  },
+  {
+   "name": "fragment2",
+   "module_id": "0x819",
+   "vram": "0x81900000",
+   "rom_start": "0x0AD260",
+   "rom_end": "0x0ADCA0",
+   "reloc_off": "0x00820",
+   "ram_size": "0x00E00"
+  },
+  {
+   "name": "fragment3",
+   "module_id": "0x81A",
+   "vram": "0x81A00000",
+   "rom_start": "0x0ADCA0",
+   "rom_end": "0x0AE5E0",
+   "reloc_off": "0x00930",
+   "ram_size": "0x00930"
+  },
+  {
+   "name": "fragment4",
+   "module_id": "0x818",
+   "vram": "0x81800000",
+   "rom_start": "0x0AE5E0",
+   "rom_end": "0x0B4D90",
+   "reloc_off": "0x05FE0",
+   "ram_size": "0x060F0"
+  },
+  {
+   "name": "fragment5",
+   "module_id": "0x832",
+   "vram": "0x83200000",
+   "rom_start": "0x0B4D90",
+   "rom_end": "0x0B5DA0",
+   "reloc_off": "0x00DB0",
+   "ram_size": "0x00E00"
+  },
+  {
+   "name": "fragment6",
+   "module_id": "0x831",
+   "vram": "0x83100000",
+   "rom_start": "0x0B5DA0",
+   "rom_end": "0x0BA230",
+   "reloc_off": "0x039B0",
+   "ram_size": "0x03CB0"
+  },
+  {
+   "name": "fragment7",
+   "module_id": "0x830",
+   "vram": "0x83000000",
+   "rom_start": "0x0BA230",
+   "rom_end": "0x0CC6B0",
+   "reloc_off": "0x0FD00",
+   "ram_size": "0x5DD70"
+  },
+  {
+   "name": "fragment8",
+   "module_id": "0x82F",
+   "vram": "0x82F00000",
+   "rom_start": "0x0CC6B0",
+   "rom_end": "0x0D0480",
+   "reloc_off": "0x032C0",
+   "ram_size": "0x041C0"
+  },
+  {
+   "name": "fragment9",
+   "module_id": "0x8FB",
+   "vram": "0x8FB00000",
+   "rom_start": "0x0D0480",
+   "rom_end": "0x0D4C30",
+   "reloc_off": "0x03DE0",
+   "ram_size": "0x053B0"
+  },
+  {
+   "name": "fragment10",
+   "module_id": "0x828",
+   "vram": "0x82800000",
+   "rom_start": "0x0D4C30",
+   "rom_end": "0x0D7BA0",
+   "reloc_off": "0x029A0",
+   "ram_size": "0x02A70"
+  },
+  {
+   "name": "fragment11",
+   "module_id": "0x816",
+   "vram": "0x81600000",
+   "rom_start": "0x0D7BA0",
+   "rom_end": "0x0E5310",
+   "reloc_off": "0x0C300",
+   "ram_size": "0x0C300"
+  },
+  {
+   "name": "fragment12",
+   "module_id": "0x814",
+   "vram": "0x81400000",
+   "rom_start": "0x0E5310",
+   "rom_end": "0x0EE080",
+   "reloc_off": "0x07BB0",
+   "ram_size": "0x20B30"
+  },
+  {
+   "name": "fragment13",
+   "module_id": "0x824",
+   "vram": "0x82400000",
+   "rom_start": "0x0EE080",
+   "rom_end": "0x0F8190",
+   "reloc_off": "0x090A0",
+   "ram_size": "0x0AA70"
+  },
+  {
+   "name": "fragment14",
+   "module_id": "0x813",
+   "vram": "0x81300000",
+   "rom_start": "0x0F8190",
+   "rom_end": "0x10CF70",
+   "reloc_off": "0x12A40",
+   "ram_size": "0x319D0"
+  },
+  {
+   "name": "fragment15",
+   "module_id": "0x83F",
+   "vram": "0x83F00000",
+   "rom_start": "0x10CF70",
+   "rom_end": "0x10D470",
+   "reloc_off": "0x00400",
+   "ram_size": "0x00410"
+  },
+  {
+   "name": "fragment16",
+   "module_id": "0x820",
+   "vram": "0x82000000",
+   "rom_start": "0x10D470",
+   "rom_end": "0x10F9C0",
+   "reloc_off": "0x01D50",
+   "ram_size": "0x01EE0"
+  },
+  {
+   "name": "fragment17",
+   "module_id": "0x822",
+   "vram": "0x82200000",
+   "rom_start": "0x10F9C0",
+   "rom_end": "0x120260",
+   "reloc_off": "0x0E2D0",
+   "ram_size": "0x10C70"
+  },
+  {
+   "name": "fragment18",
+   "module_id": "0x817",
+   "vram": "0x81700000",
+   "rom_start": "0x120260",
+   "rom_end": "0x1210E0",
+   "reloc_off": "0x00DB0",
+   "ram_size": "0x00E40"
+  },
+  {
+   "name": "fragment19",
+   "module_id": "0x823",
+   "vram": "0x82300000",
+   "rom_start": "0x1210E0",
+   "rom_end": "0x1280D0",
+   "reloc_off": "0x05D70",
+   "ram_size": "0x076C0"
+  },
+  {
+   "name": "fragment20",
+   "module_id": "0x826",
+   "vram": "0x82600000",
+   "rom_start": "0x1280D0",
+   "rom_end": "0x13FF80",
+   "reloc_off": "0x15A80",
+   "ram_size": "0x1DA70"
+  },
+  {
+   "name": "fragment21",
+   "module_id": "0x825",
+   "vram": "0x82500000",
+   "rom_start": "0x13FF80",
+   "rom_end": "0x14A2C0",
+   "reloc_off": "0x08D00",
+   "ram_size": "0x0A950"
+  },
+  {
+   "name": "fragment22",
+   "module_id": "0x827",
+   "vram": "0x82700000",
+   "rom_start": "0x14A2C0",
+   "rom_end": "0x14DF30",
+   "reloc_off": "0x03340",
+   "ram_size": "0x037A0"
+  },
+  {
+   "name": "fragment23",
+   "module_id": "0x82A",
+   "vram": "0x82A00000",
+   "rom_start": "0x14DF30",
+   "rom_end": "0x14FE00",
+   "reloc_off": "0x01990",
+   "ram_size": "0x01A30"
+  },
+  {
+   "name": "fragment24",
+   "module_id": "0x82B",
+   "vram": "0x82B00000",
+   "rom_start": "0x14FE00",
+   "rom_end": "0x15A040",
+   "reloc_off": "0x087C0",
+   "ram_size": "0x13450"
+  },
+  {
+   "name": "fragment25",
+   "module_id": "0x821",
+   "vram": "0x82100000",
+   "rom_start": "0x15A040",
+   "rom_end": "0x15E8B0",
+   "reloc_off": "0x04170",
+   "ram_size": "0x04220"
+  },
+  {
+   "name": "fragment26",
+   "module_id": "0x810",
+   "vram": "0x81000000",
+   "rom_start": "0x15E8B0",
+   "rom_end": "0x165C50",
+   "reloc_off": "0x06780",
+   "ram_size": "0x06790"
+  },
+  {
+   "name": "fragment27",
+   "module_id": "0x811",
+   "vram": "0x81100000",
+   "rom_start": "0x165C50",
+   "rom_end": "0x165EC0",
+   "reloc_off": "0x00250",
+   "ram_size": "0x00260"
+  },
+  {
+   "name": "fragment28",
+   "module_id": "0x800",
+   "vram": "0x80000000",
+   "rom_start": "0x165EC0",
+   "rom_end": "0x166040",
+   "reloc_off": "0x00110",
+   "ram_size": "0x00120"
+  },
+  {
+   "name": "fragment29",
+   "module_id": "0x880",
+   "vram": "0x88000000",
+   "rom_start": "0x166040",
+   "rom_end": "0x16D4D0",
+   "reloc_off": "0x06860",
+   "ram_size": "0x0EF70"
+  },
+  {
+   "name": "fragment30",
+   "module_id": "0x881",
+   "vram": "0x88100000",
+   "rom_start": "0x16D4D0",
+   "rom_end": "0x173280",
+   "reloc_off": "0x04E80",
+   "ram_size": "0x04EB0"
+  },
+  {
+   "name": "fragment31",
+   "module_id": "0x882",
+   "vram": "0x88200000",
+   "rom_start": "0x173280",
+   "rom_end": "0x1B1310",
+   "reloc_off": "0x34560",
+   "ram_size": "0x349E0"
+  },
+  {
+   "name": "fragment32",
+   "module_id": "0x883",
+   "vram": "0x88300000",
+   "rom_start": "0x1B1310",
+   "rom_end": "0x1BBBC0",
+   "reloc_off": "0x08930",
+   "ram_size": "0x08F20"
+  },
+  {
+   "name": "fragment33",
+   "module_id": "0x884",
+   "vram": "0x88400000",
+   "rom_start": "0x1BBBC0",
+   "rom_end": "0x1BD610",
+   "reloc_off": "0x017E0",
+   "ram_size": "0x017F0"
+  },
+  {
+   "name": "fragment34",
+   "module_id": "0x885",
+   "vram": "0x88500000",
+   "rom_start": "0x1BD610",
+   "rom_end": "0x1CCC00",
+   "reloc_off": "0x0D670",
+   "ram_size": "0x23150"
+  },
+  {
+   "name": "fragment35",
+   "module_id": "0x886",
+   "vram": "0x88600000",
+   "rom_start": "0x1CCC00",
+   "rom_end": "0x1CE9F0",
+   "reloc_off": "0x01890",
+   "ram_size": "0x01940"
+  },
+  {
+   "name": "fragment36",
+   "module_id": "0x887",
+   "vram": "0x88700000",
+   "rom_start": "0x1CE9F0",
+   "rom_end": "0x1D0960",
+   "reloc_off": "0x01E00",
+   "ram_size": "0x01E10"
+  },
+  {
+   "name": "fragment37",
+   "module_id": "0x888",
+   "vram": "0x88800000",
+   "rom_start": "0x1D0960",
+   "rom_end": "0x1D55F0",
+   "reloc_off": "0x04050",
+   "ram_size": "0x04060"
+  },
+  {
+   "name": "fragment38",
+   "module_id": "0x889",
+   "vram": "0x88900000",
+   "rom_start": "0x1D55F0",
+   "rom_end": "0x1DA2E0",
+   "reloc_off": "0x04190",
+   "ram_size": "0x041C0"
+  },
+  {
+   "name": "fragment39",
+   "module_id": "0x88A",
+   "vram": "0x88A00000",
+   "rom_start": "0x1DA2E0",
+   "rom_end": "0x1DC1D0",
+   "reloc_off": "0x01C30",
+   "ram_size": "0x01C70"
+  },
+  {
+   "name": "fragment40",
+   "module_id": "0x88B",
+   "vram": "0x88B00000",
+   "rom_start": "0x1DC1D0",
+   "rom_end": "0x1E2E90",
+   "reloc_off": "0x05F60",
+   "ram_size": "0x06A00"
+  },
+  {
+   "name": "fragment41",
+   "module_id": "0x88C",
+   "vram": "0x88C00000",
+   "rom_start": "0x1E2E90",
+   "rom_end": "0x1E4D70",
+   "reloc_off": "0x01A60",
+   "ram_size": "0x01A70"
+  },
+  {
+   "name": "fragment42",
+   "module_id": "0x88D",
+   "vram": "0x88D00000",
+   "rom_start": "0x1E4D70",
+   "rom_end": "0x1E59F0",
+   "reloc_off": "0x00A80",
+   "ram_size": "0x00A80"
+  },
+  {
+   "name": "fragment43",
+   "module_id": "0x8AC",
+   "vram": "0x8AC00000",
+   "rom_start": "0x1E59F0",
+   "rom_end": "0x1EE270",
+   "reloc_off": "0x081B0",
+   "ram_size": "0x09EA0"
+  },
+  {
+   "name": "fragment44",
+   "module_id": "0x8AF",
+   "vram": "0x8AF00000",
+   "rom_start": "0x1EE270",
+   "rom_end": "0x225180",
+   "reloc_off": "0x2A590",
+   "ram_size": "0x3A710"
+  },
+  {
+   "name": "fragment45",
+   "module_id": "0x8AB",
+   "vram": "0x8AB00000",
+   "rom_start": "0x225180",
+   "rom_end": "0x23C2E0",
+   "reloc_off": "0x11D00",
+   "ram_size": "0x17460"
+  },
+  {
+   "name": "fragment46",
+   "module_id": "0x8AE",
+   "vram": "0x8AE00000",
+   "rom_start": "0x23C2E0",
+   "rom_end": "0x246620",
+   "reloc_off": "0x08490",
+   "ram_size": "0x0A170"
+  },
+  {
+   "name": "fragment47",
+   "module_id": "0x860",
+   "vram": "0x86000000",
+   "rom_start": "0x246620",
+   "rom_end": "0x256000",
+   "reloc_off": "0x0DE10",
+   "ram_size": "0x19080"
+  },
+  {
+   "name": "fragment48",
+   "module_id": "0x87C",
+   "vram": "0x87C00000",
+   "rom_start": "0x256000",
+   "rom_end": "0x25A670",
+   "reloc_off": "0x04270",
+   "ram_size": "0x042A0"
+  },
+  {
+   "name": "fragment49",
+   "module_id": "0x861",
+   "vram": "0x86100000",
+   "rom_start": "0x25A670",
+   "rom_end": "0x266A40",
+   "reloc_off": "0x0ACF0",
+   "ram_size": "0x14520"
+  },
+  {
+   "name": "fragment50",
+   "module_id": "0x862",
+   "vram": "0x86200000",
+   "rom_start": "0x266A40",
+   "rom_end": "0x275E20",
+   "reloc_off": "0x0E150",
+   "ram_size": "0x81F10"
+  },
+  {
+   "name": "fragment51",
+   "module_id": "0x863",
+   "vram": "0x86300000",
+   "rom_start": "0x275E20",
+   "rom_end": "0x27E4C0",
+   "reloc_off": "0x075C0",
+   "ram_size": "0x105D0"
+  },
+  {
+   "name": "fragment52",
+   "module_id": "0x864",
+   "vram": "0x86400000",
+   "rom_start": "0x27E4C0",
+   "rom_end": "0x2894B0",
+   "reloc_off": "0x09C70",
+   "ram_size": "0x16C10"
+  },
+  {
+   "name": "fragment53",
+   "module_id": "0x865",
+   "vram": "0x86500000",
+   "rom_start": "0x2894B0",
+   "rom_end": "0x299920",
+   "reloc_off": "0x0D9A0",
+   "ram_size": "0x119D0"
+  },
+  {
+   "name": "fragment54",
+   "module_id": "0x866",
+   "vram": "0x86600000",
+   "rom_start": "0x299920",
+   "rom_end": "0x2A24E0",
+   "reloc_off": "0x071A0",
+   "ram_size": "0x0AB50"
+  },
+  {
+   "name": "fragment55",
+   "module_id": "0x867",
+   "vram": "0x86700000",
+   "rom_start": "0x2A24E0",
+   "rom_end": "0x2B1540",
+   "reloc_off": "0x0C6D0",
+   "ram_size": "0x286C0"
+  },
+  {
+   "name": "fragment56",
+   "module_id": "0x868",
+   "vram": "0x86800000",
+   "rom_start": "0x2B1540",
+   "rom_end": "0x2BB830",
+   "reloc_off": "0x084D0",
+   "ram_size": "0x2F320"
+  },
+  {
+   "name": "fragment57",
+   "module_id": "0x833",
+   "vram": "0x83300000",
+   "rom_start": "0x2BB830",
+   "rom_end": "0x2C8410",
+   "reloc_off": "0x0A240",
+   "ram_size": "0x0AD00"
+  },
+  {
+   "name": "fragment58",
+   "module_id": "0x834",
+   "vram": "0x83400000",
+   "rom_start": "0x2C8410",
+   "rom_end": "0x2CD3B0",
+   "reloc_off": "0x04130",
+   "ram_size": "0x04910"
+  },
+  {
+   "name": "fragment59",
+   "module_id": "0x869",
+   "vram": "0x86900000",
+   "rom_start": "0x2CD3B0",
+   "rom_end": "0x2E1080",
+   "reloc_off": "0x0F920",
+   "ram_size": "0x1ADC0"
+  },
+  {
+   "name": "fragment60",
+   "module_id": "0x86A",
+   "vram": "0x86A00000",
+   "rom_start": "0x2E1080",
+   "rom_end": "0x2F2F50",
+   "reloc_off": "0x0F880",
+   "ram_size": "0x465C0"
+  },
+  {
+   "name": "fragment61",
+   "module_id": "0x86B",
+   "vram": "0x86B00000",
+   "rom_start": "0x2F2F50",
+   "rom_end": "0x303510",
+   "reloc_off": "0x0E070",
+   "ram_size": "0x18220"
+  },
+  {
+   "name": "fragment62",
+   "module_id": "0x86C",
+   "vram": "0x86C00000",
+   "rom_start": "0x303510",
+   "rom_end": "0x303970",
+   "reloc_off": "0x00350",
+   "ram_size": "0x00370"
+  },
+  {
+   "name": "fragment63",
+   "module_id": "0x87E",
+   "vram": "0x87E00000",
+   "rom_start": "0x303970",
+   "rom_end": "0x322C70",
+   "reloc_off": "0x1B9C0",
+   "ram_size": "0x1ECA0"
+  },
+  {
+   "name": "fragment64",
+   "module_id": "0x87F",
+   "vram": "0x87F00000",
+   "rom_start": "0x322C70",
+   "rom_end": "0x335DC0",
+   "reloc_off": "0x11750",
+   "ram_size": "0x15BD0"
+  },
+  {
+   "name": "fragment65",
+   "module_id": "0x87D",
+   "vram": "0x87D00000",
+   "rom_start": "0x335DC0",
+   "rom_end": "0x3365F0",
+   "reloc_off": "0x007F0",
+   "ram_size": "0x007F0"
+  },
+  {
+   "name": "fragment66",
+   "module_id": "0x82E",
+   "vram": "0x82E00000",
+   "rom_start": "0x3365F0",
+   "rom_end": "0x33CB00",
+   "reloc_off": "0x05650",
+   "ram_size": "0x08AB0"
+  },
+  {
+   "name": "fragment67",
+   "module_id": "0x829",
+   "vram": "0x82900000",
+   "rom_start": "0x33CB00",
+   "rom_end": "0x357D20",
+   "reloc_off": "0x177F0",
+   "ram_size": "0x1BEF0"
+  },
+  {
+   "name": "fragment68",
+   "module_id": "0x8F0",
+   "vram": "0x8F000000",
+   "rom_start": "0x357D20",
+   "rom_end": "0x358830",
+   "reloc_off": "0x00920",
+   "ram_size": "0x00930"
+  },
+  {
+   "name": "fragment69",
+   "module_id": "0x8F1",
+   "vram": "0x8F100000",
+   "rom_start": "0x358830",
+   "rom_end": "0x35DD90",
+   "reloc_off": "0x040A0",
+   "ram_size": "0xDF390"
+  },
+  {
+   "name": "fragment70",
+   "module_id": "0x8F2",
+   "vram": "0x8F200000",
+   "rom_start": "0x35DD90",
+   "rom_end": "0x35E900",
+   "reloc_off": "0x00900",
+   "ram_size": "0x00920"
+  },
+  {
+   "name": "fragment71",
+   "module_id": "0x8F3",
+   "vram": "0x8F300000",
+   "rom_start": "0x35E900",
+   "rom_end": "0x35FC90",
+   "reloc_off": "0x00F20",
+   "ram_size": "0x010C0"
+  },
+  {
+   "name": "fragment72",
+   "module_id": "0x8F4",
+   "vram": "0x8F400000",
+   "rom_start": "0x35FC90",
+   "rom_end": "0x362890",
+   "reloc_off": "0x020C0",
+   "ram_size": "0x02110"
+  },
+  {
+   "name": "fragment73",
+   "module_id": "0x8F5",
+   "vram": "0x8F500000",
+   "rom_start": "0x362890",
+   "rom_end": "0x363590",
+   "reloc_off": "0x009A0",
+   "ram_size": "0x009C0"
+  },
+  {
+   "name": "fragment74",
+   "module_id": "0x8F6",
+   "vram": "0x8F600000",
+   "rom_start": "0x363590",
+   "rom_end": "0x364500",
+   "reloc_off": "0x00BF0",
+   "ram_size": "0x02C10"
+  },
+  {
+   "name": "fragment75",
+   "module_id": "0x8FA",
+   "vram": "0x8FA00000",
+   "rom_start": "0x364500",
+   "rom_end": "0x3667F0",
+   "reloc_off": "0x01D30",
+   "ram_size": "0x020B0"
+  },
+  {
+   "name": "fragment76",
+   "module_id": "0x8F7",
+   "vram": "0x8F700000",
+   "rom_start": "0x3667F0",
+   "rom_end": "0x3690C0",
+   "reloc_off": "0x02360",
+   "ram_size": "0x023C0"
+  },
+  {
+   "name": "fragment77",
+   "module_id": "0x8F8",
+   "vram": "0x8F800000",
+   "rom_start": "0x3690C0",
+   "rom_end": "0x36DD90",
+   "reloc_off": "0x03BE0",
+   "ram_size": "0x0A000"
+  },
+  {
+   "name": "fragment78",
+   "module_id": "0x8F9",
+   "vram": "0x8F900000",
+   "rom_start": "0x36DD90",
+   "rom_end": "0x36F890",
+   "reloc_off": "0x01620",
+   "ram_size": "0x11670"
+  },
+  {
+   "name": "fragment79",
+   "module_id": "0x841",
+   "vram": "0x84100000",
+   "rom_start": "0x36F890",
+   "rom_end": "0x419480",
+   "reloc_off": "0x8C950",
+   "ram_size": "0xA4DD0"
+  },
+  {
+   "name": "fragment80",
+   "module_id": "0x842",
+   "vram": "0x84200000",
+   "rom_start": "0x419480",
+   "rom_end": "0x41D750",
+   "reloc_off": "0x03A40",
+   "ram_size": "0x03B60"
+  },
+  {
+   "name": "fragment81",
+   "module_id": "0x843",
+   "vram": "0x84300000",
+   "rom_start": "0x41D750",
+   "rom_end": "0x420E80",
+   "reloc_off": "0x02C80",
+   "ram_size": "0x03210"
+  },
+  {
+   "name": "fragment82",
+   "module_id": "0x82D",
+   "vram": "0x82D00000",
+   "rom_start": "0x420E80",
+   "rom_end": "0x429850",
+   "reloc_off": "0x07420",
+   "ram_size": "0x23DA0"
+  },
+  {
+   "name": "fragment83",
+   "module_id": "0x82C",
+   "vram": "0x82C00000",
+   "rom_start": "0x429850",
+   "rom_end": "0x42F160",
+   "reloc_off": "0x04C30",
+   "ram_size": "0x22300"
+  },
+  {
+   "name": "fragment84",
+   "module_id": "0x8FC",
+   "vram": "0x8FC00000",
+   "rom_start": "0x42F160",
+   "rom_end": "0x4320C0",
+   "reloc_off": "0x02830",
+   "ram_size": "0x0C7B0"
+  },
+  {
+   "name": "fragment85",
+   "module_id": "0x8FD",
+   "vram": "0x8FD00000",
+   "rom_start": "0x4320C0",
+   "rom_end": "0x434720",
+   "reloc_off": "0x02180",
+   "ram_size": "0x042B0"
+  },
+  {
+   "name": "fragment86",
+   "module_id": "0x844",
+   "vram": "0x84400000",
+   "rom_start": "0x434720",
+   "rom_end": "0x435A70",
+   "reloc_off": "0x00F30",
+   "ram_size": "0x01160"
+  },
+  {
+   "name": "fragment87",
+   "module_id": "0x81B",
+   "vram": "0x81B00000",
+   "rom_start": "0x435A70",
+   "rom_end": "0x436C20",
+   "reloc_off": "0x010D0",
+   "ram_size": "0x010D0"
+  },
+  {
+   "name": "fragment88",
+   "module_id": "0x81C",
+   "vram": "0x81C00000",
+   "rom_start": "0x436C20",
+   "rom_end": "0x437610",
+   "reloc_off": "0x00940",
+   "ram_size": "0x00980"
+  }
+ ],
+ "rom_usage_partial": {
+  "note": "Cart extents read in short traces only: boot, the mini-game menus, and about 20 s of each of the 12 games with one human, 4 MB mode. This is a lower bound on what Stadium 2 mini-game mode needs, not a free-space map.",
+  "total_bytes": "0x0052C02C",
+  "extents": [
+   [
+    "0xb70",
+    "0xc70"
+   ],
+   [
+    "0x1000",
+    "0x101004"
+   ],
+   [
+    "0x10cf70",
+    "0x10d470"
+   ],
+   [
+    "0x15e8b0",
+    "0x165c50"
+   ],
+   [
+    "0x246620",
+    "0x2bb830"
+   ],
+   [
+    "0x2cd3b0",
+    "0x303510"
+   ],
+   [
+    "0x303970",
+    "0x3365f0"
+   ],
+   [
+    "0x437620",
+    "0x447d00"
+   ],
+   [
+    "0x4488e0",
+    "0x4494c0"
+   ],
+   [
+    "0x4ad450",
+    "0x4adba0"
+   ],
+   [
+    "0x4b1ec0",
+    "0x4b5180"
+   ],
+   [
+    "0x4c09a0",
+    "0x4c0b80"
+   ],
+   [
+    "0x4c3750",
+    "0x4c3ce0"
+   ],
+   [
+    "0x4c4b50",
+    "0x4c9280"
+   ],
+   [
+    "0x4d3940",
+    "0x4d47d0"
+   ],
+   [
+    "0x4d7cb0",
+    "0x4d8ea0"
+   ],
+   [
+    "0x4d9860",
+    "0x4da520"
+   ],
+   [
+    "0x4dcec0",
+    "0x4ddae0"
+   ],
+   [
+    "0x4e0210",
+    "0x4e27c0"
+   ],
+   [
+    "0x4e7da0",
+    "0x4e9a60"
+   ],
+   [
+    "0x4ea690",
+    "0x4ec0a0"
+   ],
+   [
+    "0x4fa120",
+    "0x4fb680"
+   ],
+   [
+    "0x107d810",
+    "0x1083b30"
+   ],
+   [
+    "0x12617b0",
+    "0x1266e00"
+   ],
+   [
+    "0x126dc50",
+    "0x126e9f0"
+   ],
+   [
+    "0x126fbd0",
+    "0x1270390"
+   ],
+   [
+    "0x127b550",
+    "0x1282630"
+   ],
+   [
+    "0x12ddbd0",
+    "0x12e9ab0"
+   ],
+   [
+    "0x12f90d0",
+    "0x12fb9e0"
+   ],
+   [
+    "0x1307140",
+    "0x1307ee0"
+   ],
+   [
+    "0x130eae0",
+    "0x1316d50"
+   ],
+   [
+    "0x1317200",
+    "0x1318550"
+   ],
+   [
+    "0x132e440",
+    "0x13306d0"
+   ],
+   [
+    "0x1331640",
+    "0x13343f0"
+   ],
+   [
+    "0x1337980",
+    "0x1338730"
+   ],
+   [
+    "0x13449f0",
+    "0x1348230"
+   ],
+   [
+    "0x1348a40",
+    "0x134ac80"
+   ],
+   [
+    "0x1350940",
+    "0x1352610"
+   ],
+   [
+    "0x1352ed0",
+    "0x1355150"
+   ],
+   [
+    "0x13933e0",
+    "0x139c9a0"
+   ],
+   [
+    "0x13a5440",
+    "0x13a9c40"
+   ],
+   [
+    "0x13aceb0",
+    "0x13b0cf0"
+   ],
+   [
+    "0x13b0d50",
+    "0x13ca2d0"
+   ],
+   [
+    "0x13ca7f0",
+    "0x13d66c0"
+   ],
+   [
+    "0x13d6a50",
+    "0x13d9830"
+   ],
+   [
+    "0x13db180",
+    "0x13df1d0"
+   ],
+   [
+    "0x13e2a00",
+    "0x13e3b90"
+   ],
+   [
+    "0x13e5210",
+    "0x13ef1f0"
+   ],
+   [
+    "0x13f9e60",
+    "0x13fafd0"
+   ],
+   [
+    "0x13fb660",
+    "0x13ff680"
+   ],
+   [
+    "0x1401790",
+    "0x1406010"
+   ],
+   [
+    "0x1406620",
+    "0x140b5b0"
+   ],
+   [
+    "0x140ff70",
+    "0x1411ca0"
+   ],
+   [
+    "0x1414130",
+    "0x1419e90"
+   ],
+   [
+    "0x141ae40",
+    "0x141ee20"
+   ],
+   [
+    "0x141f600",
+    "0x1422900"
+   ],
+   [
+    "0x1425ba0",
+    "0x142ed00"
+   ],
+   [
+    "0x142f1d0",
+    "0x1434e00"
+   ],
+   [
+    "0x143a7d0",
+    "0x143ccd0"
+   ],
+   [
+    "0x1459d80",
+    "0x14607f0"
+   ],
+   [
+    "0x1462100",
+    "0x1463290"
+   ],
+   [
+    "0x1465330",
+    "0x1466be0"
+   ],
+   [
+    "0x1468030",
+    "0x1475150"
+   ],
+   [
+    "0x14766f0",
+    "0x1477880"
+   ],
+   [
+    "0x1479bd0",
+    "0x147b320"
+   ],
+   [
+    "0x14d6660",
+    "0x14d68f0"
+   ],
+   [
+    "0x14d7cc0",
+    "0x14d7d10"
+   ],
+   [
+    "0x14d9410",
+    "0x14d9850"
+   ],
+   [
+    "0x14d9d00",
+    "0x14daaa0"
+   ],
+   [
+    "0x14fceb0",
+    "0x14fd890"
+   ],
+   [
+    "0x1505590",
+    "0x1505840"
+   ],
+   [
+    "0x1506760",
+    "0x1506e70"
+   ],
+   [
+    "0x1511770",
+    "0x1513040"
+   ],
+   [
+    "0x151b5d0",
+    "0x151d920"
+   ],
+   [
+    "0x151fd40",
+    "0x15208a0"
+   ],
+   [
+    "0x1534e50",
+    "0x1535dd0"
+   ],
+   [
+    "0x154f194",
+    "0x154f19c"
+   ],
+   [
+    "0x1898000",
+    "0x1899c90"
+   ],
+   [
+    "0x190bf00",
+    "0x190c0b0"
+   ],
+   [
+    "0x191f690",
+    "0x1920ff0"
+   ],
+   [
+    "0x1a6cd30",
+    "0x1a6ce60"
+   ],
+   [
+    "0x1a6d9c0",
+    "0x1a723c0"
+   ],
+   [
+    "0x1a83b60",
+    "0x1a84770"
+   ],
+   [
+    "0x1abe600",
+    "0x1adb430"
+   ],
+   [
+    "0x1add6c0",
+    "0x1b46100"
+   ],
+   [
+    "0x1b7c860",
+    "0x1b7e490"
+   ],
+   [
+    "0x1b94b30",
+    "0x1b95390"
+   ],
+   [
+    "0x1c440c0",
+    "0x1c44720"
+   ],
+   [
+    "0x1c4a660",
+    "0x1c4d420"
+   ],
+   [
+    "0x1c7c0f0",
+    "0x1c7cca0"
+   ],
+   [
+    "0x1c8dc80",
+    "0x1c8deb0"
+   ],
+   [
+    "0x1c918d0",
+    "0x1c93be0"
+   ],
+   [
+    "0x1c9d4c0",
+    "0x1cb0030"
+   ],
+   [
+    "0x1cc1460",
+    "0x1cc3d70"
+   ],
+   [
+    "0x1cc4130",
+    "0x1cfd0c0"
+   ],
+   [
+    "0x1d00300",
+    "0x1d1a240"
+   ],
+   [
+    "0x1d1a500",
+    "0x1d24460"
+   ],
+   [
+    "0x1d33e00",
+    "0x1d358d0"
+   ],
+   [
+    "0x1d359c0",
+    "0x1d35aa0"
+   ],
+   [
+    "0x1d70000",
+    "0x1d720f0"
+   ],
+   [
+    "0x1d8fad0",
+    "0x1d8fcc0"
+   ],
+   [
+    "0x1d94c90",
+    "0x1d94e70"
+   ],
+   [
+    "0x1d975e0",
+    "0x1d9bce0"
+   ],
+   [
+    "0x1dc6fc0",
+    "0x1dc7060"
+   ],
+   [
+    "0x1dc79a0",
+    "0x1dc7cc0"
+   ],
+   [
+    "0x1e40000",
+    "0x1e40eb0"
+   ],
+   [
+    "0x1e55b10",
+    "0x1e55c10"
+   ],
+   [
+    "0x1e56010",
+    "0x1e56440"
+   ],
+   [
+    "0x1e56c60",
+    "0x1e56eb0"
+   ],
+   [
+    "0x1e57cd0",
+    "0x1e590f0"
+   ],
+   [
+    "0x1e5a2e0",
+    "0x1e5a4e0"
+   ],
+   [
+    "0x1e5b3a0",
+    "0x1e5b420"
+   ],
+   [
+    "0x1e5b480",
+    "0x1e5baf0"
+   ],
+   [
+    "0x1e5bd20",
+    "0x1e5bd70"
+   ],
+   [
+    "0x1e5dd80",
+    "0x1e5de00"
+   ],
+   [
+    "0x1e5f020",
+    "0x1e5f220"
+   ],
+   [
+    "0x1e5f9f0",
+    "0x1e5ff50"
+   ],
+   [
+    "0x1e60010",
+    "0x1e60110"
+   ],
+   [
+    "0x1e60790",
+    "0x1e60890"
+   ],
+   [
+    "0x1e60960",
+    "0x1e60e20"
+   ],
+   [
+    "0x1e60ed0",
+    "0x1e617d0"
+   ],
+   [
+    "0x1e619e0",
+    "0x1e61b60"
+   ],
+   [
+    "0x1e62540",
+    "0x1e625c0"
+   ],
+   [
+    "0x1e628f0",
+    "0x1e62970"
+   ],
+   [
+    "0x1e62a70",
+    "0x1e62af0"
+   ],
+   [
+    "0x1e663d0",
+    "0x1e666d0"
+   ],
+   [
+    "0x1e66bd0",
+    "0x1e66c50"
+   ],
+   [
+    "0x1e67c80",
+    "0x1e67d80"
+   ],
+   [
+    "0x1e68610",
+    "0x1e68710"
+   ],
+   [
+    "0x1e70000",
+    "0x1e70310"
+   ],
+   [
+    "0x1f079c0",
+    "0x1f0f470"
+   ],
+   [
+    "0x1f1b2f0",
+    "0x1f299a0"
+   ],
+   [
+    "0x1fe3520",
+    "0x1fea540"
+   ],
+   [
+    "0x2000000",
+    "0x2000e40"
+   ],
+   [
+    "0x206c400",
+    "0x2073110"
+   ],
+   [
+    "0x2078900",
+    "0x2087510"
+   ],
+   [
+    "0x2088300",
+    "0x208a640"
+   ],
+   [
+    "0x208a770",
+    "0x208fcc0"
+   ],
+   [
+    "0x20b62b0",
+    "0x20b8770"
+   ],
+   [
+    "0x20bedb0",
+    "0x20bf1c0"
+   ],
+   [
+    "0x20bfe90",
+    "0x20c02a0"
+   ],
+   [
+    "0x20c33f0",
+    "0x20c6140"
+   ],
+   [
+    "0x20c68f0",
+    "0x20edd30"
+   ],
+   [
+    "0x20f08a0",
+    "0x2107930"
+   ],
+   [
+    "0x2110460",
+    "0x2114500"
+   ],
+   [
+    "0x2121ad0",
+    "0x212a660"
+   ],
+   [
+    "0x212b3d0",
+    "0x21907d0"
+   ],
+   [
+    "0x2199490",
+    "0x219c260"
+   ],
+   [
+    "0x21a12a0",
+    "0x21a9390"
+   ],
+   [
+    "0x21a9f80",
+    "0x21b65f0"
+   ],
+   [
+    "0x21b7690",
+    "0x21ba2c0"
+   ],
+   [
+    "0x21c2e00",
+    "0x21c3a50"
+   ],
+   [
+    "0x21d4340",
+    "0x21db300"
+   ],
+   [
+    "0x21e11b0",
+    "0x21e4420"
+   ],
+   [
+    "0x21e7630",
+    "0x21ebcb0"
+   ],
+   [
+    "0x21ed8a0",
+    "0x21f06b0"
+   ],
+   [
+    "0x21f1e40",
+    "0x21f4400"
+   ],
+   [
+    "0x21f66a0",
+    "0x21f8fa0"
+   ],
+   [
+    "0x220c230",
+    "0x22107c0"
+   ],
+   [
+    "0x2211110",
+    "0x2214450"
+   ],
+   [
+    "0x258d000",
+    "0x258e180"
+   ],
+   [
+    "0x266b000",
+    "0x266c180"
+   ],
+   [
+    "0x2675000",
+    "0x26750a0"
+   ],
+   [
+    "0x267d000",
+    "0x267d840"
+   ],
+   [
+    "0x27ed000",
+    "0x27ee1b0"
+   ],
+   [
+    "0x2a9fcf0",
+    "0x2aa4f80"
+   ],
+   [
+    "0x2d7d000",
+    "0x2d7e1b0"
+   ],
+   [
+    "0x3fd5000",
+    "0x3fd61b0"
+   ],
+   [
+    "0x3fed000",
+    "0x3fedfd0"
+   ]
+  ],
+  "unread_gaps_over_512k": [
+   [
+    "0x165C50",
+    "0x246620"
+   ],
+   [
+    "0x3365F0",
+    "0x437620"
+   ],
+   [
+    "0x4FB680",
+    "0x107D810"
+   ],
+   [
+    "0x1083B30",
+    "0x12617B0"
+   ],
+   [
+    "0x154F19C",
+    "0x1898000"
+   ],
+   [
+    "0x1920FF0",
+    "0x1A6CD30"
+   ],
+   [
+    "0x1B95390",
+    "0x1C440C0"
+   ],
+   [
+    "0x1E70310",
+    "0x1F079C0"
+   ],
+   [
+    "0x1F299A0",
+    "0x1FE3520"
+   ],
+   [
+    "0x2214450",
+    "0x258D000"
+   ],
+   [
+    "0x258E180",
+    "0x266B000"
+   ],
+   [
+    "0x267D840",
+    "0x27ED000"
+   ],
+   [
+    "0x27EE1B0",
+    "0x2A9FCF0"
+   ],
+   [
+    "0x2AA4F80",
+    "0x2D7D000"
+   ],
+   [
+    "0x2D7E1B0",
+    "0x3FD5000"
+   ]
+  ]
+ },
+ "unknown": [
+  "COM level values for Easy / Hard / Very Hard",
+  "meaning of ret == 1 from a game",
+  "die-face logic and champion roulette weighting",
+  "select-screen name banner, rules text and preview model ids per game",
+  "audio table references into 0x4FB680..0x1550000",
+  "role of module 0x86C",
+  "safe park / resume points for the switcher",
+  "whether the N64 logo fragment can be skipped by calling func_80064F54 directly",
+  "2 to 4 human players, Transfer Pak paths, quiz modes",
+  "behaviour on ares / Project64 / hardware (only mupen64plus core was used)"
+ ]
+}

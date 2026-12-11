@@ -1,0 +1,69 @@
+"""Locate (and if needed build) the compiled payloads in payload/build/."""
+from __future__ import annotations
+
+import hashlib
+import os
+import shutil
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+from .hooks import load_symbols
+
+REPO = Path(__file__).resolve().parent.parent
+PAYLOAD_DIR = REPO / "payload"
+BUILD_DIR = PAYLOAD_DIR / "build"
+
+
+class PayloadError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Payload:
+    name: str
+    data: bytes
+    symbols: dict[str, int]
+
+    @property
+    def sha1(self) -> str:
+        return hashlib.sha1(self.data).hexdigest()
+
+
+def _stale(target: Path) -> bool:
+    if not target.exists():
+        return True
+    stamp = target.stat().st_mtime
+    for sub in ("src", "include", "ld"):
+        for path in (PAYLOAD_DIR / sub).rglob("*"):
+            if path.is_file() and path.stat().st_mtime > stamp:
+                return True
+    return (PAYLOAD_DIR / "Makefile").stat().st_mtime > stamp
+
+
+def build(force: bool = False) -> None:
+    """Run make in payload/ when the blobs are missing or older than the sources."""
+    target = BUILD_DIR / "switcher.bin"
+    if not force and not _stale(target):
+        return
+    cross = os.environ.get("CROSS", "mips-linux-gnu-")
+    if shutil.which(cross + "gcc") is None or shutil.which("make") is None:
+        if target.exists():
+            return  # use what is there
+        raise PayloadError(
+            "the payload has not been built and no MIPS compiler was found.\n"
+            f"  Install one (Debian/Ubuntu: apt install gcc-mips-linux-gnu make) and run\n"
+            f"  make -C {PAYLOAD_DIR}\n"
+            "  or set CROSS to your toolchain prefix (for example mips64-elf-).")
+    proc = subprocess.run(["make", "-C", str(PAYLOAD_DIR), "CROSS=" + cross],
+                          capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise PayloadError("payload build failed:\n" + proc.stdout + proc.stderr)
+
+
+def load(name: str) -> Payload:
+    blob = BUILD_DIR / f"{name}.bin"
+    sym = BUILD_DIR / f"{name}.sym"
+    if not blob.exists() or not sym.exists():
+        raise PayloadError(f"payload {name} is missing; run make -C {PAYLOAD_DIR}")
+    return Payload(name, blob.read_bytes(), load_symbols(sym))

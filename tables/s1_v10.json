@@ -1,0 +1,1163 @@
+{
+ "rom": {
+  "name": "Pokemon Stadium (USA) 1.0",
+  "sha1_z64": "ed7bef5a306f88c0a6e96b15e71fee2ef32058f3",
+  "decomp": "pret/pokestadium"
+ },
+ "boot": {
+  "entry": "0x80000400",
+  "entry_rom": "0x001000",
+  "ipl3_copies": "ROM 0x1000..0x101000 to 0x80000400 (1 MiB)",
+  "boot_segment": {
+   "rom_start": "0x001000",
+   "rom_end": "0x07F980",
+   "vram_start": "0x80000400",
+   "vram_end": "0x8007ED80",
+   "note": "text+data actually needed; the rest of the 1 MiB IPL3 copy lands in BSS and is cleared by entry"
+  },
+  "bss": {
+   "start": "0x8007ED80",
+   "size": "0x85E30",
+   "end": "0x80104BB0",
+   "cleared_by": "entry_point loop (8 bytes per iteration)"
+  },
+  "boot_stack_top": "0x8007F180",
+  "entry_jumps_to": "Main 0x80000530",
+  "heap": {
+   "start": "0x80104BB0",
+   "end_4mb": "0x80400000",
+   "main_pool_struct": "0x800A6070",
+   "listHeadL_ptr": "0x800A6098",
+   "listHeadR_ptr": "0x800A609C",
+   "available": "0x800A608C",
+   "mainState": "0x800A60A0",
+   "free_gap": "[*(listHeadL_ptr)+0x10, *(listHeadR_ptr)) is unused pool memory at any instant (two inward-growing stacks)"
+  },
+  "heap_ceiling_sites": [
+   {
+    "vaddr": "0x80002FA8",
+    "rom": "0x003BA8",
+    "orig": [
+     "0x3C058040"
+    ],
+    "what": "lui a1,0x8040: 4 MB pool end passed to main_pool_init (taken path)"
+   },
+   {
+    "vaddr": "0x80002F90",
+    "rom": "0x003B90",
+    "orig": [
+     "0x3C058060"
+    ],
+    "what": "lui a1,0x8060: 6 MB path, dead in retail because gExpansionRAMStart==0"
+   },
+   {
+    "vaddr": "0x80003350",
+    "rom": "0x003F50",
+    "orig": [
+     "0x3C028040",
+     "0x3C018040"
+    ],
+    "what": "Util_CheckStubMemArea compares against 0x80400000"
+   }
+  ],
+  "osMemSize": {
+   "addr": "0x80000318",
+   "users": "Util_ConvertAddrToVirtAddr, Util_InitMainPools, osGetMemSize() in func_800005C0 (64DD manager); set to 0x400000 before entry"
+  },
+  "lowmem_globals": {
+   "osTvType": "0x80000300",
+   "osRomBase": "0x80000308",
+   "osResetType": "0x8000030C",
+   "osCicId": "0x80000310",
+   "osVersion": "0x80000314",
+   "osMemSize": "0x80000318",
+   "osAppNMIBuffer": "0x8000031C"
+  },
+  "direct_cart_reads": [
+   {
+    "site": {
+     "vaddr": "0x80028FC0",
+     "rom": "0x029BC0",
+     "orig": [
+      "0x3C19B000"
+     ],
+     "what": "Game_DoCopyProtection: lui t9,0xB000 then lw 0xE38"
+    },
+    "reads": "0xB0000E38 low 16 bits must be 0x828A",
+    "combined_rom": "ROM 0x40..0x1000 is byte-identical in Stadium 2, so this passes unmodified"
+   },
+   {
+    "site": {
+     "vaddr": "0x80001AA8",
+     "rom": "0x0026A8",
+     "orig": [
+      "0x3C05B000",
+      "0x3C06B000"
+     ],
+     "what": "func_800019C8: font copy"
+    },
+    "reads": "ROM 0xB70..0xC70 (IPL3 font) through the normal DMA path with a 0xB0000000-based address",
+    "combined_rom": "same bytes in Stadium 2 header; the DMA translation table must map 0x0..0x1000 to itself"
+   }
+  ],
+  "threads": [
+   {
+    "id": 1,
+    "name": "idle",
+    "thread": "0x8007F180",
+    "stack_top": "0x8007F730",
+    "entry": "0x80000460"
+   },
+   {
+    "id": 6,
+    "name": "game",
+    "thread": "0x8007F730",
+    "stack_top": "0x800818E0",
+    "entry": "0x8002B330",
+    "pri": 20
+   },
+   {
+    "id": 20,
+    "name": "io (cart/flash/64DD requests)",
+    "entry": "0x80000BA4",
+    "pri": 90
+   },
+   {
+    "id": 3,
+    "name": "scheduler (func_80005194, D_800A62E0)",
+    "pri": 100
+   },
+   {
+    "id": 4,
+    "name": "audio (func_8000D3A8; runs func_800373D8 at start)",
+    "pri": 80
+   },
+   {
+    "id": 5,
+    "name": "video/gfx task (func_8000183C)",
+    "pri": 40
+   },
+   {
+    "id": 7,
+    "name": "texture loader (func_80019600)",
+    "pri": 10
+   },
+   {
+    "id": 2,
+    "name": "crash screen"
+   },
+   {
+    "name": "soft reset (SoftReset_Thread)"
+   }
+  ]
+ },
+ "game_state": {
+  "gCurrentGameState": {
+   "addr": "0x80075668",
+   "rom_initial_value": "0x076268",
+   "initial": 1,
+   "verified": "emulator: writing 0x23 at ROM 0x76268 boots straight to the Kids Club menu in under 100 frames"
+  },
+  "gLastGameState": "0x8007566C",
+  "Game_Thread": "0x8002B330",
+  "state_values": {
+   "N64_LOGO_INTRO": 1,
+   "TITLE_SCREEN": 2,
+   "MENU_SELECT": 4,
+   "AREA_SELECT": 16,
+   "KIDS_CLUB": 35,
+   "KIDS_CLUB_TITLE": 130
+  },
+  "state_hook": {
+   "site": {
+    "vaddr": "0x8002B390",
+    "rom": "0x02BF90",
+    "orig": [
+     "0x0C00A3E8",
+     "0x8C440000"
+    ],
+    "what": "jal Game_DoCopyProtection ; lw a0,0(v0)  (a0 = gCurrentGameState)"
+   },
+   "replace_with": "jal <payload state hook> (keep the delay slot)",
+   "abi": "s32 hook(s32 state) -> state to dispatch; runs on the game thread (id 6) at the top of every state-loop iteration",
+   "free_registers": "ordinary call site: all caller-saved registers (at,v0,v1,a0-a3,t0-t9,ra) are free; result is copied to s0 at 0x8002B3A0",
+   "context_at_first_call": "controllers set up (Cont_SetupControllers), texture thread started, main pool state GAME pushed; audio thread already running",
+   "payload_must": "call Game_DoCopyProtection (or just return its argument) in host role; in guest role return 0x23 to enter the launcher"
+  },
+  "kids_club_handler": {
+   "func_8002A670": "0x8002A670",
+   "does": "func_8002F2A0(); gCurrentGameState = AREA_SELECT(0x10)",
+   "exit_detection": "state hook sees a state other than 0x23 after the launcher returned"
+  }
+ },
+ "loaders": {
+  "fragment_load": {
+   "func_80004454": "0x80004454",
+   "sig": "void* (s32 id, u32 romStart, u32 romEnd)",
+   "id": "(link vaddr >> 20 & 0xFF) - 0x10",
+   "returns": "RAM address of the fragment; calling it jumps to its entry"
+  },
+  "fragment_load_and_call": {
+   "func_80029008": "0x80029008",
+   "sig": "s32 (s32 id, u32 romStart, u32 romEnd, s32 arg0, s32 arg1)",
+   "note": "loads, calls entry(arg0,arg1), frees"
+  },
+  "asset_load": {
+   "func_80004258": "0x80004258",
+   "sig": "u8* (s32 segment, u32 romStart, u32 romEnd, s32 side)",
+   "note": "handles PERS-SZP / PRESJPEG / raw"
+  },
+  "archive_open": {
+   "func_800044F4": "0x800044F4",
+   "archive_file": "0x8000484C"
+  },
+  "rom_read": {
+   "func_80003B30": "0x80003B30",
+   "sig": "void (void* dst, u32 romStart, u32 romEnd, s32 device)",
+   "note": "4 KiB chunks through the io thread"
+  },
+  "gFragments": {
+   "addr": "0x800A58F0",
+   "entry": "{u32 vaddr; u32 size}",
+   "count": 240,
+   "index": "id as above"
+  },
+  "gSegments": "0x800A5870",
+  "main_pool_push_state": "0x80002784",
+  "main_pool_pop_state": "0x80002838"
+ },
+ "cart_read_funnel": {
+  "summary": "Every cartridge ROM DMA is an osEPiStartDma call from boot-segment code. No fragment calls PI functions (scan of all 77 fragments). osPiStartDma is not linked; osPiRawStartDma has no callers.",
+  "rom_dma_call_sites": [
+   {
+    "site": {
+     "vaddr": "0x80000848",
+     "rom": "0x001448",
+     "orig": [
+      "0x0C01783C",
+      "0x00003025"
+     ],
+     "what": "func_800007D4: generic file reads (io thread, request types 0xF0/0xF1)"
+    },
+    "a1": "OSIoMesg* on stack; devAddr at +0xC"
+   },
+   {
+    "site": {
+     "vaddr": "0x8003CAB0",
+     "rom": "0x03D6B0",
+     "orig": [
+      "0x0C01783C",
+      "0x00003025"
+     ],
+     "what": "__amDMA: audio sample DMA (0x400-byte buffers)"
+    },
+    "a1": "OSIoMesg* in s0"
+   },
+   {
+    "site": {
+     "vaddr": "0x8004566C",
+     "rom": "0x04626C",
+     "orig": [
+      "0x0C01783C",
+      "0x00003025"
+     ],
+     "what": "func_800455DC: streamed audio (45720.c)"
+    },
+    "a1": "OSIoMesg* in s7"
+   },
+   {
+    "site": {
+     "vaddr": "0x8004AE34",
+     "rom": "0x04BA34",
+     "orig": [
+      "0x0C01783C",
+      "0x00003025"
+     ],
+     "what": "func_8004ADB0: audio bank/sequence loads, 16 KiB chunks"
+    },
+    "a1": "OSIoMesg* in s6"
+   }
+  ],
+  "other_osEPiStartDma_sites": [
+   {
+    "site": {
+     "vaddr": "0x80000718",
+     "rom": "0x001318",
+     "orig": [
+      "0x0C01783C"
+     ],
+     "what": "SRAM read (unused device)"
+    }
+   },
+   {
+    "site": {
+     "vaddr": "0x800007A0",
+     "rom": "0x0013A0",
+     "orig": [
+      "0x0C01783C"
+     ],
+     "what": "SRAM write"
+    }
+   },
+   {
+    "site": {
+     "vaddr": "0x800008D0",
+     "rom": "0x0014D0",
+     "orig": [
+      "0x0C01783C"
+     ],
+     "what": "func_8000087C: DMA WRITE to cart handle, request type 0xF4; harmless on a ROM"
+    }
+   },
+   {
+    "site": {
+     "vaddr": "0x8000CBC0",
+     "rom": "0x00D7C0",
+     "orig": [
+      "0x0C01783C"
+     ],
+     "what": "flash id read"
+    }
+   },
+   {
+    "site": {
+     "vaddr": "0x8000CF80",
+     "rom": "0x00DB80",
+     "orig": [
+      "0x0C01783C"
+     ],
+     "what": "flash page write"
+    }
+   },
+   {
+    "site": {
+     "vaddr": "0x8000D18C",
+     "rom": "0x00DD8C",
+     "orig": [
+      "0x0C01783C"
+     ],
+     "what": "flash page read"
+    }
+   },
+   {
+    "note": "read_write_track / leoSet_mseq / __osLeoInterrupt: 64DD paths, never run on cartridge"
+   }
+  ],
+  "recommended_hook": "Replace the four jal osEPiStartDma words above with jal <payload>, where payload(OSPiHandle* h, OSIoMesg* mb, s32 dir) rewrites mb->devAddr through the extent table and tail-jumps to osEPiStartDma (0x8005E0F0). No displaced instructions, flash/SRAM untouched.",
+  "alternative_hook": {
+   "site": {
+    "vaddr": "0x8005E0F0",
+    "rom": "0x05ECF0",
+    "orig": [
+     "0x27BDFFD8",
+     "0x3C0E8008"
+    ],
+    "what": "osEPiStartDma entry"
+   },
+   "note": "single j-hook; must check handle->baseAddress == 0xB0000000 and direction == OS_READ"
+  },
+  "io_message": {
+   "OSIoMesg_devAddr_offset": "0xC",
+   "OSIoMesg_dramAddr_offset": "0x8",
+   "OSIoMesg_size_offset": "0x10"
+  },
+  "cart_handle": {
+   "osCartRomInit": "0x80063510",
+   "baseAddress": "0xB0000000"
+  },
+  "dynamic_check": "Emulator DMA log: every ROM read in 9 mini-game runs + selector run had ra=0x8005EB98 (inside osEPiRawStartDma), i.e. all went through the PI manager"
+ },
+ "save": {
+  "type": "FlashRAM, 4 banks, each mirrored; state table D_800AE4E8[4] (12 bytes each: flags, primary*, mirror*)",
+  "table": "0x800AE4E8",
+  "lazy_load": {
+   "func_80028AFC": "0x80028AFC",
+   "note": "bank 2 is loaded on demand by fragment39, fragment2 and every mini-game (func_878029C0); buffers are pool blocks tagged BNK0..BNK3 and vanish when the pool state is popped"
+  },
+  "flash_page_io": {
+   "func_80003A14": "0x80003A14",
+   "sig": "s32 (u8* buf, s16 page, s16 npages, s32 write)"
+  },
+  "flash_sector_erase": {
+   "func_80003B04": "0x80003B04"
+  },
+  "flash_probe": {
+   "func_8000C8F8": "0x8000C8F8",
+   "call_site": {
+    "vaddr": "0x80000BB8",
+    "rom": "0x0017B8",
+    "orig": [
+     "0x0C00323E",
+     "0x00000000"
+    ],
+    "what": "thread20_rsp start: jal func_8000C8F8"
+   }
+  },
+  "neutralise": [
+   {
+    "site": {
+     "vaddr": "0x80003A14",
+     "rom": "0x004614",
+     "orig": [
+      "0x27BDFFB8",
+      "0xAFB10024"
+     ],
+     "what": "func_80003A14 entry"
+    },
+    "new": [
+     "0x03E00008",
+     "0x00001025"
+    ],
+    "effect": "flash reads leave the zero-filled buffer, writes are dropped, returns 0"
+   },
+   {
+    "site": {
+     "vaddr": "0x80003B04",
+     "rom": "0x004704",
+     "orig": [
+      "0x27BDFFE8",
+      "0x00042C00"
+     ],
+     "what": "func_80003B04 entry"
+    },
+    "new": [
+     "0x03E00008",
+     "0x00001025"
+    ],
+    "effect": "sector erase dropped"
+   },
+   {
+    "site": {
+     "vaddr": "0x800280C4",
+     "rom": "0x028CC4",
+     "orig": [
+      "0x3C0E800B",
+      "0x8DCEE504"
+     ],
+     "what": "func_800280C4 entry (returns Kids Club flags byte; bit0 = Hyper unlocked)"
+    },
+    "new": [
+     "0x03E00008",
+     "0x24020001"
+    ],
+    "effect": "Hyper difficulty always offered"
+   }
+  ],
+  "optional": {
+   "site": {
+    "vaddr": "0x80000BB8",
+    "rom": "0x0017B8",
+    "orig": [
+     "0x0C00323E"
+    ],
+    "what": "jal func_8000C8F8"
+   },
+   "new": [
+    "0x00000000"
+   ],
+   "effect": "skip the flash ID probe so the guest never sends commands to the FlashRAM chip (untested)"
+  },
+  "verified": "emulator: with the three stubs the selector boots, D_8780FA28 reads 1, and mini-games run and exit normally",
+  "hyper_unlock_write": "fragment2 offset 0x55xx path calls func_800280D4 + func_80026684(0x14,0) + func_800284B4(2); all end in the stubbed flash functions"
+ },
+ "controllers": {
+  "Cont_SetupControllers": "0x80005DB8",
+  "Cont_StartReadInputs": "0x80005A84",
+  "Cont_ReadInputs": "0x80005AB0",
+  "gControllers": {
+   "addr": "0x800A7320",
+   "size": "0x90 (4 x 0x24)"
+  },
+  "gPlayerNController": [
+   "0x80068BA0",
+   "0x80068BA4",
+   "0x80068BA8",
+   "0x80068BAC"
+  ],
+  "gControllerBits": "0x800A73C8",
+  "frame_read": "every scene calls Cont_StartReadInputs(); Cont_ReadInputs(); func_8001F730() once per frame"
+ },
+ "rng": {
+  "guRandom": "0x8005D1B0",
+  "seed_addr": "0x8007A950",
+  "kids_club": "fragment2 func_878001E8(n) = ((guRandom() + D_8780FA20) / 10) % n; D_8780FA20 is a counter bumped by func_878001D0",
+  "other": "fragment5 func_87B00050 mixes guRandom() + osGetCount(), so Snore War / Thundering Dynamo are not reproducible from a seed alone"
+ },
+ "kids_club_state": {
+  "where": "fragment2 (module id 0x878, gFragments index 0x68) data/bss; RAM address = gFragments[0x68].vaddr + frag_offset. In all emulator runs the base was 0x80114C10 but it must be read at run time.",
+  "fragment2_base_ptr": "0x800A5C30",
+  "vars": {
+   "D_87806338": {
+    "frag_offset": "0x6338",
+    "link_vaddr": "0x87806338",
+    "type": "s16",
+    "what": "last selected game case id (-1 none); set by fragment39 on exit"
+   },
+   "D_8780FA20": {
+    "frag_offset": "0xFA20",
+    "link_vaddr": "0x8780FA20",
+    "type": "s32",
+    "what": "frame counter mixed into the Kids Club RNG"
+   },
+   "D_8780FA28": {
+    "frag_offset": "0xFA28",
+    "link_vaddr": "0x8780FA28",
+    "type": "u16",
+    "what": "flags from save; bit0 = Hyper unlocked"
+   },
+   "D_8780FA2A": {
+    "frag_offset": "0xFA2A",
+    "link_vaddr": "0x8780FA2A",
+    "type": "s16",
+    "what": "mode: 0 = Pick a game (free play), 1 = Who's the best?"
+   },
+   "D_8780FA2C": {
+    "frag_offset": "0xFA2C",
+    "link_vaddr": "0x8780FA2C",
+    "type": "s16",
+    "what": "number of human players"
+   },
+   "D_8780FA30": {
+    "frag_offset": "0xFA30",
+    "link_vaddr": "0x8780FA30",
+    "type": "s16[4]",
+    "what": "per port: 0 = human, 1 = COM"
+   },
+   "D_8780FA38": {
+    "frag_offset": "0xFA38",
+    "link_vaddr": "0x8780FA38",
+    "type": "s16",
+    "what": "difficulty: 0 Easy, 1 Normal, 2 Hard, 3 Hyper (mini-games use D_8780FA38+1 as AI level)"
+   },
+   "D_8780FA3A": {
+    "frag_offset": "0xFA3A",
+    "link_vaddr": "0x8780FA3A",
+    "type": "s16",
+    "what": "Who's the best win target (selector allows 1..9, default 3)"
+   },
+   "D_8780FA40": {
+    "frag_offset": "0xFA40",
+    "link_vaddr": "0x8780FA40",
+    "type": "s16[4]",
+    "what": "wins (stars) per port"
+   },
+   "D_8780FA48": {
+    "frag_offset": "0xFA48",
+    "link_vaddr": "0x8780FA48",
+    "type": "s16",
+    "what": "port that picks the next game; -1 = roulette"
+   },
+   "D_8780FA50": {
+    "frag_offset": "0xFA50",
+    "link_vaddr": "0x8780FA50",
+    "type": "s16[9]",
+    "what": "per selector slot: already played in this match"
+   },
+   "D_8780FA68": {
+    "frag_offset": "0xFA68",
+    "link_vaddr": "0x8780FA68",
+    "type": "s16[4]",
+    "what": "per-port flag set from L/R on the selector (1 or 2); purpose not traced"
+   },
+   "D_8780FC40": {
+    "frag_offset": "0xFC40",
+    "link_vaddr": "0x8780FC40",
+    "type": "s32",
+    "what": "result overlay state: 0 playing, 1 banner, 2 stars, 3 menu, 4/5 next-picker roulette, 6 done"
+   },
+   "D_8780FC44": {
+    "frag_offset": "0xFC44",
+    "link_vaddr": "0x8780FC44",
+    "type": "u8",
+    "what": "set by func_87802EB8(1): start result banner"
+   },
+   "D_8780FC4C": {
+    "frag_offset": "0xFC4C",
+    "link_vaddr": "0x8780FC4C",
+    "type": "u8",
+    "what": "someone reached the win target"
+   },
+   "D_8780FC50": {
+    "frag_offset": "0xFC50",
+    "link_vaddr": "0x8780FC50",
+    "type": "u8[4]",
+    "what": "WINNER FLAGS for the game just played (set by func_87802F00(port)); cleared by func_878029C0 at next game start"
+   },
+   "D_8780FC58": {
+    "frag_offset": "0xFC58",
+    "link_vaddr": "0x8780FC58",
+    "type": "u8[4]",
+    "what": "current win streak per port"
+   },
+   "D_8780FC5C": {
+    "frag_offset": "0xFC5C",
+    "link_vaddr": "0x8780FC5C",
+    "type": "s8",
+    "what": "end-menu cursor"
+   },
+   "D_8780FC92": {
+    "frag_offset": "0xFC92",
+    "link_vaddr": "0x8780FC92",
+    "type": "u16",
+    "what": "abort flag (quit from pause)"
+   },
+   "D_8780FC94": {
+    "frag_offset": "0xFC94",
+    "link_vaddr": "0x8780FC94",
+    "type": "u16",
+    "what": "paused"
+   },
+   "D_8780FC96": {
+    "frag_offset": "0xFC96",
+    "link_vaddr": "0x8780FC96",
+    "type": "u16",
+    "what": "result overlay finished; mini-game loops end on this"
+   },
+   "D_8780F990": {
+    "frag_offset": "0xF990",
+    "link_vaddr": "0x8780F990",
+    "type": "s32[3]",
+    "what": "free-play end menu -> launcher code {3 play again, 1 different game, 0 quit}"
+   },
+   "D_8780F99C": {
+    "frag_offset": "0xF99C",
+    "link_vaddr": "0x8780F99C",
+    "type": "s32[3]",
+    "what": "Who's the best end menu -> {1 next game, 4 new match, 0 quit}"
+   },
+   "D_8780F9A8": {
+    "frag_offset": "0xF9A8",
+    "link_vaddr": "0x8780F9A8",
+    "type": "s32[2]",
+    "what": "match over menu -> {4, 0}"
+   }
+  },
+  "api": {
+   "entry": "0x87800020 (func_87800020): loads text tables; called once by the launcher right after loading fragment2",
+   "func_878029C0": "0x878029C0 reset result overlay (each mini-game calls it during setup)",
+   "func_87802EB8": "0x87802EB8 (1) start result banner / (2) abort",
+   "func_87802F00": "0x87802F00 (port) record a winner: stars++, winner flag",
+   "func_87804FD4": "0x87804FD4 per-frame result overlay tick+draw",
+   "func_87803118": "0x87803118 returns the launcher code; every mini-game entry returns this",
+   "func_878001E8": "0x878001E8 RNG",
+   "func_87802E1C": "0x87802E1C called by selector when a match starts"
+  }
+ },
+ "launcher": {
+  "func_8002F2A0": "0x8002F2A0",
+  "source": "src/2FEA0.c",
+  "flow": [
+   "main_pool_push_state(KDCM)",
+   "load fragment2 (id 0x68, ROM 0x107FA0..0x118990) and call its entry",
+   "loop: if code in {0,1,4}: game = fragment39(code, game) [selector]; if game==0 exit",
+   "main_pool_push_state(mini); asset_load(segment 3, kids_club_game_ui 0x675FA0..0x696350); load fragment34 (id 4, 0x261F70..0x271260)",
+   "load the shared module for the game (fragment 3, 4 or 5) then load+call the game fragment with (0,0)",
+   "main_pool_pop_state(mini)",
+   "code = return value: 0/1/4 back to selector with that code, 3 replay same game, 2 leave Kids Club",
+   "main_pool_pop_state(KDCM)"
+  ],
+  "selector_call": {
+   "site": {
+    "vaddr": "0x8002F38C",
+    "rom": "0x02FF8C",
+    "orig": [
+     "0x0C00A402",
+     "0xAFB90010"
+    ],
+    "what": "jal func_80029008 ; sw t9,0x10(sp)  -> fragment39(code=a3, lastGame=0x10(sp))"
+   },
+   "abi": "same as func_80029008: (id=0x15, romStart=0x27BCA0, romEnd=0x285DC0, code, lastGame) returns game case id or 0",
+   "use": "THE guest hook: replace with jal <payload>. Guest role: first call applies the control block to the fragment2 variables and returns the game id; host role: call func_80029008 with the same arguments (and intercept foreign ids).",
+   "verified": "emulator: replacing this word with \"addiu v0,zero,N\" launched each of the nine games (instruction screen, play, result, end menu, relaunch)"
+  },
+  "fragment2_entry_call": {
+   "vaddr": "0x8002F314",
+   "rom": "0x02FF14",
+   "orig": [
+    "0x0040F809",
+    "0x00000000"
+   ],
+   "what": "jalr v0 (fragment2 entry)"
+  },
+  "guest_auto_exit": {
+   "why": "in free play the result overlay opens a 3-entry menu and returns 3 (play again) by default",
+   "patches_in_RAM_after_fragment2_is_loaded": [
+    {
+     "fragment": 2,
+     "frag_offset": "0x53A8",
+     "link_vaddr": "0x878053A8",
+     "rom": "0x10D348",
+     "orig": [
+      "0x24190003"
+     ],
+     "what": "addiu t9,zero,3 : overlay state after the banner in free play",
+     "new": "0x24190006",
+     "effect": "skip the end menu, go straight to done"
+    },
+    {
+     "fragment": 2,
+     "frag_offset": "0xF990",
+     "link_vaddr": "0x8780F990",
+     "rom": "0x117930",
+     "orig": [
+      "0x00000003"
+     ],
+     "what": "D_8780F990[0]",
+     "new": "0x00000002",
+     "effect": "launcher code 2 = leave Kids Club without calling the selector again"
+    }
+   ],
+   "then": "osInvalICache on the patched instruction",
+   "verified": "emulator (as ROM patches, test only): game returns after the banner, launcher exits, gCurrentGameState becomes 0x10; winner flags D_8780FC50 = 01 00 00 00 and D_8780FA40[0] = 1 after player 1 won Run, Rattata, Run"
+  },
+  "one_time_init_skipped_by_direct_boot": {
+   "func_80023068": "0x80023068 copies player label strings (needs func_8002D510 first)",
+   "func_80021920": "0x80021920 copies Pokemon names",
+   "sound_options": "func_8004AF24(0|1) stereo/mono, func_8003D68C",
+   "note": "normally done by the logo fragment (35). All nine games and the selector ran without them in the emulator; labels that use D_800AC890 may be blank. Call them once in guest role inside a push/pop pair to be safe."
+  }
+ },
+ "mini_games": {
+  "note": "case = value returned by the selector / switch value in func_8002F2A0. Entry is called as entry(0,0); argument 1 = attract-mode demo. model_ids index the archive at ROM 0x920000 (file = id-1); \"table\" means chosen from a data table at run time.",
+  "common_per_game_loads": [
+   "fragment31 (0x2552C0..0x25A740)",
+   "common_menu1_ui (0x4BD6B0..0x4BE810) into segment 1",
+   "fragment at 0x5C7A70..0x5C7AD0 (module id 0x8D0) for games 1,2,3,13,15,16",
+   "model archive TOCs via func_8001987C (0x920000 and 0x8CC000)"
+  ],
+  "games": [
+   {
+    "case": 1,
+    "name": "Magikarp's Splash",
+    "fragment": 6,
+    "module_id": "0x860",
+    "gFragments_index": "0x50",
+    "rom_start": "0x120A10",
+    "rom_end": "0x124570",
+    "size_ram": "0x4130",
+    "entry_link_vaddr": "0x86002778",
+    "shared_fragment": 4,
+    "shared_rom": [
+     "0x11F560",
+     "0x120920"
+    ],
+    "rom_refs_in_code": [
+     "0x124570 fragments/6/fragment6_misc",
+     "0x1278D0 fragment7",
+     "0x2552C0 fragment31",
+     "0x25A740 fragment32",
+     "0x4BD6B0 common_menu1_ui",
+     "0x4BE810 common_menu2_ui",
+     "0x5C7A70 unk_5C7A70",
+     "0x5C7AD0 pokedex_area_model"
+    ],
+    "model_ids": [
+     "0xAD",
+     "0xAE"
+    ]
+   },
+   {
+    "case": 2,
+    "name": "Clefairy Says",
+    "fragment": 7,
+    "module_id": "0x861",
+    "gFragments_index": "0x51",
+    "rom_start": "0x1278D0",
+    "rom_end": "0x12DF40",
+    "size_ram": "0x75A0",
+    "entry_link_vaddr": "0x86104474",
+    "shared_fragment": 4,
+    "shared_rom": [
+     "0x11F560",
+     "0x120920"
+    ],
+    "rom_refs_in_code": [
+     "0x2552C0 fragment31",
+     "0x25A740 fragment32",
+     "0x4BD6B0 common_menu1_ui",
+     "0x4BE810 common_menu2_ui",
+     "0x5C7A70 unk_5C7A70",
+     "0x5C7AD0 pokedex_area_model"
+    ],
+    "model_ids": [
+     "0xB1",
+     "0xB2",
+     "0xB3",
+     "0xB4",
+     "0xB5"
+    ]
+   },
+   {
+    "case": 3,
+    "name": "Run, Rattata, Run",
+    "fragment": 8,
+    "module_id": "0x862",
+    "gFragments_index": "0x52",
+    "rom_start": "0x12DF40",
+    "rom_end": "0x1329E0",
+    "size_ram": "0x82B0",
+    "entry_link_vaddr": "0x8620369C",
+    "shared_fragment": 4,
+    "shared_rom": [
+     "0x11F560",
+     "0x120920"
+    ],
+    "rom_refs_in_code": [
+     "0x2552C0 fragment31",
+     "0x25A740 fragment32",
+     "0x4BD6B0 common_menu1_ui",
+     "0x4BE810 common_menu2_ui",
+     "0x5C7A70 unk_5C7A70",
+     "0x5C7AD0 pokedex_area_model",
+     "0x6C4CE0 run_rattata_run_flag_gfx",
+     "0x6C4E50 kanto_gb_map"
+    ],
+    "model_ids": [
+     "0xB8",
+     "0xAF",
+     "0xB0"
+    ]
+   },
+   {
+    "case": 5,
+    "name": "Snore War",
+    "fragment": 10,
+    "module_id": "0x864",
+    "gFragments_index": "0x54",
+    "rom_start": "0x134680",
+    "rom_end": "0x138F20",
+    "size_ram": "0x52E0",
+    "entry_link_vaddr": "0x864025A0",
+    "shared_fragment": 5,
+    "shared_rom": [
+     "0x120920",
+     "0x120A10"
+    ],
+    "rom_refs_in_code": [
+     "0x2552C0 fragment31",
+     "0x25A740 fragment32",
+     "0x4BD6B0 common_menu1_ui",
+     "0x4BE810 common_menu2_ui"
+    ],
+    "model_ids": [
+     "0xC7",
+     "0xC4",
+     "0xC3",
+     "0xD2"
+    ]
+   },
+   {
+    "case": 6,
+    "name": "Thundering Dynamo",
+    "fragment": 11,
+    "module_id": "0x865",
+    "gFragments_index": "0x55",
+    "rom_start": "0x138F20",
+    "rom_end": "0x142B10",
+    "size_ram": "0xAD90",
+    "entry_link_vaddr": "0x86501E9C",
+    "shared_fragment": 5,
+    "shared_rom": [
+     "0x120920",
+     "0x120A10"
+    ],
+    "rom_refs_in_code": [
+     "0x2552C0 fragment31",
+     "0x25A740 fragment32",
+     "0x4BD6B0 common_menu1_ui",
+     "0x4BE810 common_menu2_ui"
+    ],
+    "model_ids": [
+     "0xC5",
+     "0xC6",
+     "table"
+    ]
+   },
+   {
+    "case": 9,
+    "name": "Sushi-Go-Round",
+    "fragment": 14,
+    "module_id": "0x868",
+    "gFragments_index": "0x58",
+    "rom_start": "0x1442E0",
+    "rom_end": "0x14CA50",
+    "size_ram": "0x9A30",
+    "entry_link_vaddr": "0x86801E2C",
+    "shared_fragment": 3,
+    "shared_rom": [
+     "0x118990",
+     "0x11F560"
+    ],
+    "rom_refs_in_code": [
+     "0x2552C0 fragment31",
+     "0x25A740 fragment32",
+     "0x4BD6B0 common_menu1_ui",
+     "0x4BE810 common_menu2_ui",
+     "0x5F6790 sushi_go_round",
+     "0x5F92A0 order_select_ui",
+     "0x66FD80 sushi_go_round_sprites",
+     "0x675FA0 kids_club_game_ui"
+    ],
+    "model_ids": [
+     "0xA0"
+    ]
+   },
+   {
+    "case": 13,
+    "name": "Ekans' Hoop Hurl",
+    "fragment": 18,
+    "module_id": "0x86C",
+    "gFragments_index": "0x5C",
+    "rom_start": "0x1708B0",
+    "rom_end": "0x17FB40",
+    "size_ram": "0x12090",
+    "entry_link_vaddr": "0x86C046B0",
+    "shared_fragment": 3,
+    "shared_rom": [
+     "0x118990",
+     "0x11F560"
+    ],
+    "rom_refs_in_code": [
+     "0x2552C0 fragment31",
+     "0x25A740 fragment32",
+     "0x4BD6B0 common_menu1_ui",
+     "0x4BE810 common_menu2_ui",
+     "0x5C7A70 unk_5C7A70",
+     "0x5C7AD0 pokedex_area_model"
+    ],
+    "model_ids": [
+     "0x9F",
+     "0xA4",
+     "0xA3",
+     "0xAB"
+    ]
+   },
+   {
+    "case": 15,
+    "name": "Rock Harden",
+    "fragment": 20,
+    "module_id": "0x86E",
+    "gFragments_index": "0x5E",
+    "rom_start": "0x1802B0",
+    "rom_end": "0x185A10",
+    "size_ram": "0x8E50",
+    "entry_link_vaddr": "0x86E02E40",
+    "shared_fragment": 3,
+    "shared_rom": [
+     "0x118990",
+     "0x11F560"
+    ],
+    "rom_refs_in_code": [
+     "0x2552C0 fragment31",
+     "0x25A740 fragment32",
+     "0x4BD6B0 common_menu1_ui",
+     "0x4BE810 common_menu2_ui",
+     "0x5C7A70 unk_5C7A70",
+     "0x5C7AD0 pokedex_area_model"
+    ],
+    "model_ids": [
+     "table",
+     "0x9C",
+     "0xAB"
+    ]
+   },
+   {
+    "case": 16,
+    "name": "Dig! Dig! Dig!",
+    "fragment": 21,
+    "module_id": "0x86F",
+    "gFragments_index": "0x5F",
+    "rom_start": "0x185A10",
+    "rom_end": "0x191660",
+    "size_ram": "0xD270",
+    "entry_link_vaddr": "0x86F02520",
+    "shared_fragment": 3,
+    "shared_rom": [
+     "0x118990",
+     "0x11F560"
+    ],
+    "rom_refs_in_code": [
+     "0x2552C0 fragment31",
+     "0x25A740 fragment32",
+     "0x4BD6B0 common_menu1_ui",
+     "0x4BE810 common_menu2_ui",
+     "0x5C7A70 unk_5C7A70",
+     "0x5C7AD0 pokedex_area_model"
+    ],
+    "model_ids": [
+     "0xA1",
+     "0x9D",
+     "0xA2",
+     "0xAB"
+    ]
+   }
+  ],
+  "unused_cases": {
+   "4": "fragment9 unfinished",
+   "7": "fragment12 debug",
+   "8": "fragment13 debug",
+   "10": "fragment15 snap",
+   "11": "fragment16 credits",
+   "12": "fragment17 demo",
+   "14": "fragment19"
+  },
+  "inputs": "D_8780FA30[port] (0 human / 1 COM), D_8780FA38 difficulty, D_8780FA2A mode. No character choice exists in Stadium 1 mini-games. With all-zero fragment2 BSS a game starts as 4 humans, Easy, free play (emulator-verified).",
+  "outputs": "winner flags D_8780FC50[4] (several ports can win; none = draw) and cumulative stars D_8780FA40[4]. There is no engine-level placing or score: per-game scores live in each game's own variables (not mapped)."
+ },
+ "selector_fragment39": {
+  "module_id": "0x825",
+  "gFragments_index": "0x15",
+  "rom": [
+   "0x27BCA0",
+   "0x285DC0"
+  ],
+  "entry": "0x825046AC",
+  "entry_sig": "s32 entry(s32 code, s32 lastGame) -> game case id, 0 = leave",
+  "codes": {
+   "0": "fresh: mode menu (Pick a game / Who's the best?)",
+   "1": "back from a game: straight to the 3x3 game grid, same match",
+   "4": "new match: player join screen, keeps mode"
+  },
+  "ui_states_D_8250A26C": {
+   "0": "fade in",
+   "1": "mode menu",
+   "2": "player join (A joins, B = COM)",
+   "4": "difficulty popup",
+   "3": "win target (Who's the best)",
+   "5": "game grid / roulette",
+   "6": "picked, wait",
+   "7": "fade out"
+  },
+  "vars": {
+   "D_8250885C": {
+    "frag_offset": "0x885C",
+    "link_vaddr": "0x8250885C",
+    "rom": "0x2844FC",
+    "type": "s32[9]",
+    "what": "grid slot -> launcher case id {1,2,3,5,6,9,13,15,16}"
+   },
+   "D_82508880": {
+    "frag_offset": "0x8880",
+    "link_vaddr": "0x82508880",
+    "rom": "0x284520",
+    "type": "u8*[10]",
+    "what": "segment-3 texture pointers (kids_club_select_ui)"
+   },
+   "D_825088D0": {
+    "frag_offset": "0x88D0",
+    "link_vaddr": "0x825088D0",
+    "rom": "0x284570",
+    "type": "s16[4]",
+    "what": "difficulty menu row -> value without Hyper {2,1,0}"
+   },
+   "D_825088D8": {
+    "frag_offset": "0x88D8",
+    "link_vaddr": "0x825088D8",
+    "rom": "0x284578",
+    "type": "s16[4]",
+    "what": "difficulty menu row -> value with Hyper {3,2,1,0}"
+   },
+   "D_825088E0": {
+    "frag_offset": "0x88E0",
+    "link_vaddr": "0x825088E0",
+    "rom": "0x284580",
+    "type": "s16[10]",
+    "what": "roulette shuffle pattern 1"
+   },
+   "D_825088F4": {
+    "frag_offset": "0x88F4",
+    "link_vaddr": "0x825088F4",
+    "rom": "0x284594",
+    "type": "s16[10]",
+    "what": "roulette shuffle pattern 2"
+   },
+   "D_82508914": {
+    "frag_offset": "0x8914",
+    "link_vaddr": "0x82508914",
+    "rom": "0x2845B4",
+    "type": "u8*[9][4]",
+    "what": "per-slot icon textures"
+   },
+   "D_82508AF0": {
+    "frag_offset": "0x8AF0",
+    "link_vaddr": "0x82508AF0",
+    "rom": "bss",
+    "type": "u16",
+    "what": "bit0 = Hyper available (copied from D_8780FA28)"
+   },
+   "D_8250A240": {
+    "frag_offset": "0xA240",
+    "link_vaddr": "0x8250A240",
+    "rom": "bss",
+    "type": "ptr[9]",
+    "what": "grid slot objects"
+   },
+   "D_8250A26C": {
+    "frag_offset": "0xA26C",
+    "link_vaddr": "0x8250A26C",
+    "rom": "bss",
+    "type": "s16",
+    "what": "UI state"
+   },
+   "D_8250A26E": {
+    "frag_offset": "0xA26E",
+    "link_vaddr": "0x8250A26E",
+    "rom": "bss",
+    "type": "s16",
+    "what": "entry code"
+   },
+   "D_8250A288": {
+    "frag_offset": "0xA288",
+    "link_vaddr": "0x8250A288",
+    "rom": "bss",
+    "type": "struct",
+    "what": "+0 mode row, +2 join-screen row, +4 win target, +6 SELECTED GRID SLOT (-1 = leave), +8 difficulty row"
+   },
+   "D_8250A292": {
+    "frag_offset": "0xA292",
+    "link_vaddr": "0x8250A292",
+    "rom": "bss",
+    "type": "s16",
+    "what": "slot a COM picker walks to (-1 = human picks)"
+   },
+   "D_8250A296": {
+    "frag_offset": "0xA296",
+    "link_vaddr": "0x8250A296",
+    "rom": "bss",
+    "type": "s16",
+    "what": "roulette countdown (starts 0x78)"
+   },
+   "D_8250A298": {
+    "frag_offset": "0xA298",
+    "link_vaddr": "0x8250A298",
+    "rom": "bss",
+    "type": "s16",
+    "what": "roulette shuffle mode 0..2"
+   }
+  },
+  "functions": {
+   "func_82500F20": "slot -> case id on exit (bounds 0..8)",
+   "func_82500F94": "case id -> slot",
+   "func_82503C50": "manual 3x3 cursor (uses %3 and /3)",
+   "func_82503F00": "roulette: slot = func_878001E8(9) every 6 ticks, stops below -0x1D",
+   "func_825060E0": "COM picker: random slot among D_8780FA50[i]==0, resets all 9 when exhausted",
+   "func_8250416C": "grid state: on confirm sets D_8780FA50[slot]=1",
+   "func_825032BC": "join screen; B with nothing to undo returns to the mode menu",
+   "func_825039AC": "win target screen; on confirm zeroes D_8780FA40 and calls func_87802E1C",
+   "func_825024C4": "per-entry init (code 4 clears D_8780FA50)"
+  },
+  "who_is_best_flow": [
+   "mode row 1 sets D_8780FA2A=1 and D_8780FA48=-1 (first game by roulette)",
+   "join screen fills D_8780FA30 / D_8780FA2C; difficulty popup only if a COM is present",
+   "win target into D_8780FA3A, stars zeroed",
+   "grid: roulette when D_8780FA48<0, otherwise port D_8780FA48 picks (COM picks an unplayed game)",
+   "game runs; each mini-game calls func_87802F00(winner) and the fragment2 overlay shows stars, decides D_8780FC4C and sets D_8780FA48 to the port with the fewest stars (roulette among ties)",
+   "mini-game returns 1 (next), 4 (new match) or 0 (quit)"
+  ],
+  "direct_entry": "calling the entry with code 4 after setting D_8780FA2A=1 starts at the player-join screen of Who's the best (static reading, untested). B on that screen goes to the mode menu, which must be redirected to exit (set D_8250A26C=7 and D_8250A288+6=-1) for the combined ROM.",
+  "extending_9_to_21": "Hard limits: 3x3 grid objects, D_8250885C[9], D_8780FA50[9] (room for 12 s16 before D_8780FA68), \"9\" constants in func_82503F00/func_825060E0/func_82500F20/func_82500F94 and %3 in func_82503C50. Least invasive route: keep the 3x3 screen and page it (page 0 = Stadium 1 games, pages 1-2 = Stadium 2 games) by swapping D_8250885C and the slot textures from the payload, keep played-flags per page in payload memory, and wrap the roulette/COM pick in a page pick first. Foreign ids (>16) must be intercepted at the selector hook, because func_8002F2A0 ignores unknown cases."
+ },
+ "host_foreign_game_result_screen": {
+  "note": "When Stadium 1 hosts Who's the best and the game was foreign, the star screen still has to run. It is the fragment2 overlay, driven like a mini-game does: func_878029C0(); func_87802F00(port) for each winner; func_87802EB8(1); then per frame {Cont_StartReadInputs(); Cont_ReadInputs(); func_8001F730(); begin frame; func_87804FD4(); end frame} until D_8780FC96 != 0; return func_87803118(). A minimal scene around it (graphics setup func_80005E40/func_80007444/func_80007678 and teardown func_800076C0/func_80005EAC, as fragment6 entry 0x86002778 does) is still to be written and is unverified."
+ }
+}
