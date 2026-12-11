@@ -104,31 +104,53 @@ def _plate_checker(px, region, period):
     return out
 
 
-def _plate_smooth(px, region, passes=200):
-    """Clean plate for a cloud button: diffuse the surrounding plate inward."""
+def _plate_inpaint(px, region, clean, passes=120):
+    """Clean plate for a cloud button.
+
+    `clean` is a lettering-free rectangle of the same plate; its luminance
+    range tells plate from lettering.  Everything outside that range, grown
+    by two pixels to take in the antialiased rims, is filled in by diffusing
+    the surrounding plate inward.
+    """
     x0, y0, x1, y1 = region
+    cx0, cy0, cx1, cy1 = clean
     out = [[list(_rgb(v)) for v in row] for row in px]
-    # start from the mean of the region's border
-    ring = [out[y][x] for y in (y0 - 1, y1) for x in range(x0, x1)]
-    ring += [out[y][x] for y in range(y0, y1) for x in (x0 - 1, x1)]
-    mean = [sum(c[i] for c in ring) / len(ring) for i in range(3)]
+    lums = [_lum(out[y][x]) for y in range(cy0, cy1) for x in range(cx0, cx1)]
+    lo, hi = min(lums) - 1.0, max(lums) + 1.0
+    mask = set()
     for y in range(y0, y1):
         for x in range(x0, x1):
-            out[y][x] = list(mean)
+            if not lo <= _lum(out[y][x]) <= hi:
+                mask.add((x, y))
+    for _ in range(2):
+        grown = set(mask)
+        for x, y in mask:
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    if x0 <= x + dx < x1 and y0 <= y + dy < y1:
+                        grown.add((x + dx, y + dy))
+        mask = grown
+    known = [(x, y) for y in range(y0, y1) for x in range(x0, x1) if (x, y) not in mask]
+    mean = [sum(out[y][x][i] for x, y in known) / len(known) for i in range(3)]
+    order = sorted(mask, key=lambda p: (p[1], p[0]))
+    for x, y in order:
+        out[y][x] = list(mean)
     for _ in range(passes):
-        for y in range(y0, y1):
-            row, up, dn = out[y], out[y - 1], out[y + 1]
-            for x in range(x0, x1):
-                row[x] = [(row[x - 1][i] + row[x + 1][i] + up[x][i] + dn[x][i]) * 0.25
-                          for i in range(3)]
-    return [[tuple(c) for c in row] for row in out]
+        for x, y in order:
+            out[y][x] = [(out[y][x - 1][i] + out[y][x + 1][i] + out[y - 1][x][i] + out[y + 1][x][i])
+                         * 0.25 for i in range(3)]
+    return [[tuple(c) for c in row] for row in out], mask
 
 
-def extract_layers(px, region, kind: str, period: int = 10) -> Layers:
+def extract_layers(px, region, kind: str, period: int = 10, clean=None) -> Layers:
     """Solve pixel = plate + fill*(F - plate) + edge*(E - plate) per pixel."""
     x0, y0, x1, y1 = region
     h, w = len(px), len(px[0])
-    plate = _plate_checker(px, region, period) if kind == "checker" else _plate_smooth(px, region)
+    mask = None
+    if kind == "checker":
+        plate = _plate_checker(px, region, period)
+    else:
+        plate, mask = _plate_inpaint(px, region, clean)
     inside = sorted((_rgb(px[y][x]) for y in range(y0, y1) for x in range(x0, x1)), key=_lum)
     n = max(4, len(inside) // 40)
     F = tuple(sum(c[i] for c in inside[-n:]) / n for i in range(3))
@@ -136,6 +158,8 @@ def extract_layers(px, region, kind: str, period: int = 10) -> Layers:
     fill, edge = _zeros(w, h), _zeros(w, h)
     for y in range(y0, y1):
         for x in range(x0, x1):
+            if mask is not None and (x, y) not in mask:
+                continue
             p, b = _rgb(px[y][x]), plate[y][x]
             u = [F[i] - b[i] for i in range(3)]
             v = [E[i] - b[i] for i in range(3)]
@@ -153,6 +177,10 @@ def extract_layers(px, region, kind: str, period: int = 10) -> Layers:
                 s = f + e; f /= s; e /= s
             if f + e < 0.14:          # plate noise, not lettering
                 f = e = 0.0
+            if f > 0.93:
+                f, e = 1.0, 0.0
+            if e > 0.93:
+                f, e = 0.0, 1.0
             fill[y][x], edge[y][x] = f, e
     return Layers(fill, edge, F, E, plate)
 
@@ -182,16 +210,11 @@ MARGIN = 3
 FILL_T = 0.30        # coverage that counts as "inside the letter"
 
 
-def _column_runs(fill: Map, x0: int, x1: int, y0: int, y1: int) -> list[tuple[int, int]]:
-    runs, start = [], None
-    for x in range(x0, x1 + 1):
-        on = x < x1 and any(fill[y][x] >= FILL_T for y in range(y0, y1))
-        if on and start is None:
-            start = x
-        elif not on and start is not None:
-            runs.append((start, x))
-            start = None
-    return runs
+def flat_height(fill: Map, x0: int, x1: int, y0: int, y1: int) -> float:
+    """Height of a letter in fractional pixels: the sum over rows of the
+    strongest fill coverage in the row.  For a flat-topped capital this is
+    the cap height including the antialiased first and last rows."""
+    return sum(max(fill[y][x0:x1]) for y in range(y0, y1))
 
 
 def _cut_glyph(char, fill, edge, gx0, gx1, y0, y1, cap_top, source) -> Glyph:
@@ -206,37 +229,42 @@ def _cut_glyph(char, fill, edge, gx0, gx1, y0, y1, cap_top, source) -> Glyph:
     gf, ge = _zeros(cx1 - cx0, cy1 - cy0), _zeros(cx1 - cx0, cy1 - cy0)
     for y in range(cy0, cy1):
         for x in range(cx0, cx1):
-            if gx0 <= x < gx1:
+            if gx0 <= x < gx1 and ty0 <= y < ty1:
                 gf[y - cy0][x - cx0] = fill[y][x]
             e = edge[y][x]
             if e > 0.0:
-                # keep outline that belongs to this letter (incl. its drop shadow)
-                near = any(-1.6 <= x - ox <= 2.6 and -1.6 <= y - oy <= 2.6 for ox, oy in own)
+                # keep the outline that belongs to this letter
+                near = any(-2.1 <= x - ox <= 2.1 and -2.1 <= y - oy <= 2.1 for ox, oy in own)
                 if near:
                     ge[y - cy0][x - cx0] = e
     return Glyph(char, gf, ge, gx0 - cx0, ty0 - cy0, gx1 - gx0, ty1 - ty0,
                  ty0 - cap_top, source)
 
 
-def glyphs_from_line(layers: Layers, text: str, rows, source: str,
+def glyphs_from_line(layers: Layers, text: str, rows, boxes, source: str,
                      gaps: dict | None = None) -> list[Glyph]:
     """Cut the letters of one text line out of a label's layers.
 
-    The line is segmented by empty fill columns; the number of segments must
-    equal the number of non-space characters or the recipe is wrong.
+    `boxes` lists the fill columns [x0, x1) of every non-space character of
+    `text`, left to right (letters in the labels touch, so the columns come
+    from the recipe; every box is checked to hold lettering).
     """
     y0, y1 = rows
-    w = len(layers.fill[0])
-    runs = _column_runs(layers.fill, 0, w, y0, y1)
     chars = [c for c in text if c != " "]
-    if len(runs) != len(chars):
-        raise ArtError("%s: line %r has %d letters but %d column runs were found"
-                       % (source, text, len(chars), len(runs)))
+    if len(boxes) != len(chars):
+        raise ArtError("%s: line %r has %d letters but %d boxes" % (source, text, len(chars), len(boxes)))
+    w = len(layers.fill[0])
+    lo, hi = min(b[0] for b in boxes), max(b[1] for b in boxes)
     cap_rows = [y for y in range(y0, y1)
-                if any(layers.fill[y][x] >= FILL_T for x in range(w))]
+                if any(layers.fill[y][x] >= FILL_T for x in range(lo, hi))]
+    if not cap_rows:
+        raise ArtError("%s: no lettering found for line %r" % (source, text))
     cap_top = cap_rows[0]
     out = []
-    for ch, (a, b) in zip(chars, runs):
+    for ch, (a, b) in zip(chars, boxes):
+        for edge_col in (a, b - 1):
+            if not any(layers.fill[y][edge_col] >= FILL_T for y in range(y0, y1)):
+                raise ArtError("%s: box of %r in %r does not match the lettering" % (source, ch, text))
         out.append(_cut_glyph(ch, layers.fill, layers.edge, a, b, y0, y1, cap_top,
                               "%s %r" % (source, text)))
     if gaps is not None:
@@ -247,52 +275,97 @@ def glyphs_from_line(layers: Layers, text: str, rows, source: str,
                 prev = None
                 continue
             if prev is not None:
-                gaps.setdefault(prev + ch, runs[i][0] - runs[i - 1][1])
+                gaps.setdefault(prev + ch, boxes[i][0] - boxes[i - 1][1])
             prev = ch
             i += 1
     return out
 
 
-def glyph_from_ia8(char: str, rows_ia, box, cap: int, target_cap: int, source: str,
-                   xscale: float = 1.0, yscale: float = 1.0) -> Glyph:
-    """A letter from a white-on-black-outline IA8 text sprite, scaled to the
-    label size.  `box` = (x0, y0, x1, y1) around the letter's white fill;
-    `cap` is the capital height of the source text in pixels."""
+def ia8_fill(rows_ia) -> Map:
+    """Fill coverage of a white-on-black-outline IA8 text sprite."""
+    return [[(i / 15.0) * (a / 15.0) for i, a in row] for row in rows_ia]
+
+
+def _shift(src: Map, dx: float, dy: float) -> Map:
+    """Shift right/down by a fraction of a source pixel (bilinear)."""
+    h, w = len(src), len(src[0])
+    out = _zeros(w + 1, h + 1)
+    for y in range(h + 1):
+        for x in range(w + 1):
+            acc = 0.0
+            for sy, wy in ((y, 1.0 - dy), (y - 1, dy)):
+                if not 0 <= sy < h or wy <= 0.0:
+                    continue
+                for sx, wx in ((x, 1.0 - dx), (x - 1, dx)):
+                    if 0 <= sx < w and wx > 0.0:
+                        acc += src[sy][sx] * wx * wy
+            out[y][x] = acc
+    return out
+
+
+def _contrast(fill: Map, gain: float) -> Map:
+    return [[min(1.0, max(0.0, 0.5 + (v - 0.5) * gain)) for v in row] for row in fill]
+
+
+def glyph_from_scaled(char: str, fill: Map, box, scale: float, source: str,
+                      xscale: float = 1.0, gain: float = 1.6) -> Glyph:
+    """A letter from another rendering of the typeface, brought to the label
+    size by area averaging.  `box` = (x0, y0, x1, y1) around the letter's
+    fill.  The sampling phase that gives the crispest result is used (the
+    labels' stems sit on the pixel grid), the antialiasing is tightened to
+    the labels' by `gain`, and the outline is regenerated at the new size."""
     x0, y0, x1, y1 = box
-    m = 4
-    h, w = len(rows_ia), len(rows_ia[0])
-    cx0, cy0, cx1, cy1 = max(0, x0 - m), max(0, y0 - m), min(w, x1 + m), min(h, y1 + m)
-    fill = [[(rows_ia[y][x][0] / 15.0) * (rows_ia[y][x][1] / 15.0) if x0 - 1 <= x < x1 + 1 else 0.0
-             for x in range(cx0, cx1)] for y in range(cy0, cy1)]
-    s = target_cap / cap
-    fill = _resample(fill, s * xscale, s * yscale)
-    return _glyph_from_fill(char, fill, source)
+    cut = [list(row[x0:x1]) for row in fill[y0:y1]]
+    steps = 1 if scale * xscale > 0.95 and scale > 0.95 else 4
+    best, best_score = None, -1.0
+    for py in range(4):
+        for px in range(4):
+            if steps == 1:
+                # same size: only whole or half-pixel phases, no resampling
+                moved = _shift(cut, px / 4.0, py / 4.0)
+                small = moved
+            else:
+                span_x, span_y = 1.0 / (scale * xscale), 1.0 / scale
+                moved = _shift(cut, px / 4.0 * span_x % 1.0, py / 4.0 * span_y % 1.0)
+                # whole source pixels of the phase are added as empty rows/columns
+                padx, pady = int(px / 4.0 * span_x), int(py / 4.0 * span_y)
+                moved = [[0.0] * (len(moved[0]) + padx) for _ in range(pady)] + \
+                        [[0.0] * padx + row for row in moved]
+                small = _resample(moved, scale * xscale, scale)
+            small = _contrast(small, gain)
+            score = sum(v * v for row in small for v in row) / max(1e-9, sum(v for row in small for v in row))
+            if score > best_score + 1e-9:
+                best, best_score = small, score
+    return _glyph_from_fill(char, best, source)
 
 
-def _dilate(fill: Map, reach) -> Map:
-    """Soft outline: max of the fill over a small neighbourhood with weights."""
+# Outline model for letters that were not lifted from a button label.  The
+# labels' outline is about one pixel of full-strength dark colour around the
+# antialiased fill, a little heavier below.  The weights were fitted against
+# the outlines of the lettering lifted from labels 0, 4 and 5 (rms error 0.07
+# of full coverage; see docs/findings/ui.md): outline = min(1 - fill,
+# clamp(sum of weight * fill at the offset)).
+_OUTLINE = [
+    (-1, -2, 0.30), (0, -2, 0.30), (1, -2, 0.20),
+    (-2, -1, 0.10), (-1, -1, 0.60), (0, -1, 0.30), (1, -1, 0.60), (2, -1, 0.15),
+    (-2, 0, 0.30), (2, 0, 0.30),
+    (-2, 1, 0.20), (-1, 1, 0.60), (1, 1, 0.60), (2, 1, 0.20),
+    (-1, 2, 0.10), (0, 2, 0.50), (1, 2, 0.15),
+]
+
+
+def outline_of(fill: Map) -> Map:
     h, w = len(fill), len(fill[0])
     out = _zeros(w, h)
     for y in range(h):
         for x in range(w):
-            best = 0.0
-            for dx, dy, wt in reach:
+            acc = 0.0
+            for dx, dy, wt in _OUTLINE:
                 sx, sy = x - dx, y - dy
                 if 0 <= sx < w and 0 <= sy < h:
-                    v = fill[sy][sx] * wt
-                    if v > best:
-                        best = v
-            out[y][x] = best
+                    acc += fill[sy][sx] * wt
+            out[y][x] = max(0.0, min(1.0, acc, 1.0 - fill[y][x]))
     return out
-
-
-# Outline model for letters that were not lifted from a button label: a one
-# pixel outline all round, half-strength on the diagonals, plus the drop
-# shadow one pixel down and right that the original labels show.  Calibrated
-# by re-deriving the outline of lifted letters from their fill (ui.md).
-_OUTLINE = [(dx, dy, 1.0) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if abs(dx) + abs(dy) == 1]
-_OUTLINE += [(dx, dy, 0.55) for dx in (-1, 1) for dy in (-1, 1)]
-_OUTLINE += [(2, 1, 0.85), (1, 2, 0.85), (2, 2, 0.75), (2, 0, 0.45), (0, 2, 0.45)]
 
 
 def _glyph_from_fill(char: str, fill: Map, source: str, drop: int = 0) -> Glyph:
@@ -302,10 +375,7 @@ def _glyph_from_fill(char: str, fill: Map, source: str, drop: int = 0) -> Glyph:
     for y in range(h):
         for x in range(w):
             big[y + pad][x + pad] = min(1.0, fill[y][x])
-    edge = _dilate(big, _OUTLINE)
-    for y in range(len(big)):
-        for x in range(len(big[0])):
-            edge[y][x] = max(0.0, min(edge[y][x], 1.0 - big[y][x]))
+    edge = outline_of(big)
     xs = [x for x in range(len(big[0])) if any(r[x] >= FILL_T for r in big)]
     ys = [y for y in range(len(big)) if any(v >= FILL_T for v in big[y])]
     if not xs:
@@ -423,8 +493,17 @@ def load_recipe(path: Path = RECIPE) -> dict:
     return json.loads(Path(path).read_text())
 
 
+def _source_fill(s2: bytes, bank_index: int, sprite_index: int, cache: dict) -> Map:
+    key = (bank_index, sprite_index)
+    if key not in cache:
+        bank = sprites.load_bank(s2, bank_index)
+        sp = sprites.parse_bank(bank)[sprite_index]
+        cache[key] = ia8_fill(sprites.decode_ia8(bank, sp))
+    return cache[key]
+
+
 def build_glyphs(s2: bytes, recipe: dict):
-    """Return (glyphs, gaps, layers by plate sprite index, decoded bank, sprites)."""
+    """Return (glyphs, gaps, layers by label sprite, decoded bank, sprite table, pixels)."""
     bank_index = recipe["bank"]
     bank = sprites.load_bank(s2, bank_index)
     table = sprites.parse_bank(bank)
@@ -432,6 +511,7 @@ def build_glyphs(s2: bytes, recipe: dict):
     gaps: dict[str, int] = {}
     layers: dict[int, Layers] = {}
     pixels: dict[int, list] = {}
+    region, clean = tuple(recipe["region"]), tuple(recipe["clean"])
     for src in recipe["label_sources"]:
         idx = src["sprite"]
         sp = table[idx]
@@ -440,25 +520,33 @@ def build_glyphs(s2: bytes, recipe: dict):
                            % (bank_index, idx, recipe["width"], recipe["height"]))
         px = sprites.decode_rgba16(bank, sp)
         pixels[idx] = px
-        lay = extract_layers(px, tuple(src["region"]), src["plate"], recipe.get("period", 10))
+        lay = extract_layers(px, region, src["plate"], recipe.get("period", 10), clean)
         layers[idx] = lay
         for line in src["lines"]:
-            got = glyphs_from_line(lay, line["text"], tuple(line["rows"]),
+            got = glyphs_from_line(lay, line["text"], tuple(line["rows"]), line["boxes"],
                                    "bank %d sprite %d" % (bank_index, idx), gaps)
             for g in got:
-                if g.char in line.get("skip", ""):
+                if "take" in line and g.char not in line["take"]:
                     continue
                 glyphs.setdefault(g.char, g)
-    cap = recipe["cap_height"]
+    # cap height of the label lettering, from the lifted flat-topped capitals
+    refs = [glyphs[c] for c in recipe["cap_reference"]]
+    cap = sum(flat_height(g.fill, g.left, g.left + g.width, 0, len(g.fill)) for g in refs) / len(refs)
+    cap_rows = max(g.height for g in refs)
+    cache: dict = {}
     for b in recipe.get("borrowed", []):
-        src_bank = sprites.load_bank(s2, b["bank"])
-        sp = sprites.parse_bank(src_bank)[b["sprite"]]
-        rows = sprites.decode_ia8(src_bank, sp)
-        glyphs[b["char"]] = glyph_from_ia8(
-            b["char"], rows, tuple(b["box"]), b["cap"], cap,
-            "bank %d sprite %d" % (b["bank"], b["sprite"]),
-            b.get("xscale", 1.0), b.get("yscale", 1.0))
-        glyphs[b["char"]].drop = b.get("drop", 0)
+        fill = _source_fill(s2, b["bank"], b["sprite"], cache)
+        rx0, ry0, rx1, ry1 = b["cap_ref"]
+        scale = cap / flat_height(fill, rx0, rx1, ry0, ry1)
+        g = glyph_from_scaled(b["char"], fill, tuple(b["box"]), scale,
+                              "bank %d sprite %d" % (b["bank"], b["sprite"]), b.get("xscale", 1.0),
+                              recipe.get("borrowed_gain", 1.6))
+        if b.get("align", "base") == "base":
+            # stand on the same baseline as the lifted capitals
+            g.drop = cap_rows - g.height + b.get("drop", 0)
+        else:
+            g.drop = b.get("drop", 0)
+        glyphs[b["char"]] = g
     for a in recipe.get("assembled", []):
         glyphs[a["char"]] = glyph_from_parts(a["char"], a["parts"], glyphs, "assembled")
         glyphs[a["char"]].drop = a.get("drop", 0)
