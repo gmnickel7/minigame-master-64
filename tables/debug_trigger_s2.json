@@ -1,0 +1,14 @@
+{
+  "note": "TEMPORARY debug trigger, applied only by build.py --debug-trigger (the file name has no 'hooks' in it on purpose). The call that pushes the pool state at the top of the Stadium 2 mini-game launcher loop goes through switcher_debug_s2_hook (payload/src/switcher_debug.c), which lets an emulator test start a guest call or a cold boot by writing a command to the switcher state.",
+  "rom": "s2",
+  "hooks": [
+    {
+      "name": "debug_trigger_s2_launcher_loop",
+      "what": "jal main-pool push ('zmgm') at the top of the launcher loop becomes jal switcher_debug_s2_hook, which runs a pending debug command and then tail-calls the push",
+      "confirmed": "emulator: tools/switcher_tests.py",
+      "vaddr": "0x80072994",
+      "expect": ["0x0C000AD1"],
+      "replace": ["jal switcher_debug_s2_hook"]
+    }
+  ]
+}

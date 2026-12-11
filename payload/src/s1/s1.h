@@ -1,0 +1,95 @@
+/*
+ * Stadium 1 engine-side payload: shared declarations.
+ * Original code for this project.
+ *
+ * The payload is part of the resident image in Expansion Pak memory
+ * (RESIDENT_S1_BASE), so it is in place before Stadium 1 starts and keeps
+ * its data across engine switches.  It calls Stadium 1 functions by address
+ * (tables/s1_v10_symbols.ld) and is reached only through the hooks in
+ * tables/s1_hooks.json.
+ */
+#ifndef S1_PAYLOAD_H
+#define S1_PAYLOAD_H
+
+#include "control_block.h"
+
+/* Game states (gCurrentGameState). */
+#define S1_STATE_KIDS_CLUB    0x23
+
+/* Kids Club variables: offsets inside module 0x878 ("fragment2"), which the
+ * launcher loads first and keeps for the whole session. */
+#define S1_FRAGMENT2_INDEX    0x68       /* gFragments[] slot of module 0x878 */
+#define K_SAVE_FLAGS   0xFA28   /* u16: bit 0 = Hyper difficulty unlocked     */
+#define K_MODE         0xFA2A   /* s16: 0 pick a game, 1 Who's the best?      */
+#define K_HUMANS       0xFA2C   /* s16: number of human players               */
+#define K_IS_COM       0xFA30   /* s16[4]: 0 human, 1 computer                */
+#define K_DIFFICULTY   0xFA38   /* s16: 0 easy .. 3 hyper                     */
+#define K_WIN_TARGET   0xFA3A   /* s16                                        */
+#define K_STARS        0xFA40   /* s16[4]                                     */
+#define K_PICKER       0xFA48   /* s16: port that picks the next game         */
+#define K_RNG_COUNTER  0xFA20   /* s32                                        */
+#define K_WINNERS      0xFC50   /* u8[4]: 1 = this port won the last game     */
+
+/* Two words of module 0x878 that the guest role changes in RAM so a game
+ * ends after its result banner instead of showing the "play again" menu.
+ * Neither word has a relocation entry.
+ *   +0x53A8  li t9,3 -> li t9,6   banner dismissed: go straight to "finished"
+ *   +0xF990  3 -> 0               value the game returns for menu entry 0:
+ *                                 "back to the selector" instead of "replay"
+ */
+#define K_PATCH_CODE        0x53A8
+#define K_PATCH_CODE_OLD    0x24190003
+#define K_PATCH_CODE_NEW    0x24190006
+#define K_PATCH_DATA        0xF990
+#define K_PATCH_DATA_OLD    3
+#define K_PATCH_DATA_NEW    0
+
+/* What a mini-game module returns to the launcher. */
+#define S1_RET_SELECTOR   0
+#define S1_RET_QUIT       1     /* "quit" from the pause menu */
+
+#ifndef _ASM
+typedef signed short s16;
+
+typedef struct S1Fragment {
+    u8 *vaddr;
+    u32 size;
+} S1Fragment;
+
+/* Stadium 1 engine (addresses from tables/s1_v10_symbols.ld). */
+extern s32 Game_DoCopyProtection(s32 state);
+extern s32 func_80029008(s32 id, u32 rom_start, u32 rom_end, s32 arg0, s32 arg1);
+extern s32 osEPiStartDma(void *handle, void *mesg, s32 direction);
+extern void osInvalICache(void *addr, s32 size);
+extern void osWritebackDCache(void *addr, s32 size);
+extern u32 osGetCount(void);
+extern S1Fragment gFragments[];
+extern s32 gCurrentGameState;
+extern u32 s1_guRandom_seed;
+
+typedef struct S1Extent {
+    u32 start;      /* Stadium 1 cartridge offset, inclusive */
+    u32 end;        /* exclusive */
+    u32 new_start;  /* where those bytes are in the output ROM */
+} S1Extent;
+
+typedef struct S1ExtentTable {
+    u32 count;
+    S1Extent extent[1];
+} S1ExtentTable;
+
+#define gS1Extents ((const S1ExtentTable *)RESIDENT_S1_EXTENTS)
+
+/* The payload's own variables.  They live with the switcher's state, not in
+ * the payload image, so they are cleared exactly once per console boot no
+ * matter how often the resident image is copied from ROM. */
+typedef struct S1Vars {
+    u32 phase;              /* guest progress, see s1_main.c              */
+    u32 unmapped_reads;     /* non-dev builds: reads that had no mapping  */
+} S1Vars;
+
+#define S1_VARS_ADDR  0x807FE600
+#define gS1Vars ((volatile S1Vars *)S1_VARS_ADDR)
+#endif
+
+#endif
