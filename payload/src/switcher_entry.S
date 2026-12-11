@@ -159,6 +159,14 @@ switcher_set_sr:
     jr      $ra
      nop
 
+/* void switcher_mark_parked(void): does nothing.  Called when the host's
+ * RAM has been copied and nothing of it has been overwritten yet; emulator
+ * tests put a breakpoint here to hash the low 4 MB. */
+    .globl switcher_mark_parked
+switcher_mark_parked:
+    jr      $ra
+     nop
+
 /* u32 switcher_count(void): the CPU's free-running counter. */
     .globl switcher_count
 switcher_count:

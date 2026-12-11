@@ -24,6 +24,7 @@ void switcher_set_sr(unsigned int sr);
 unsigned int switcher_count(void);
 void switcher_flush_dcache(void);
 void switcher_flush_icache(void);
+void switcher_mark_parked(void);
 void switcher_save_cpu(volatile SwitcherState *st);
 void switcher_resume(volatile SwitcherState *st, int result) __attribute__((noreturn));
 void switcher_jump_to_engine(unsigned int entry) __attribute__((noreturn));
@@ -461,6 +462,7 @@ int switcher_guest_call_c(void) {
     if (cb->build_flags & CB_BUILD_DEBUG) {
         st->hash_park = sum_words(PARK_BASE, size);
     }
+    switcher_mark_parked();
     if (!drain_audio()) {
         st->quiet_flags |= QUIET_AI_TIMEOUT;
     }

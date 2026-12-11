@@ -29,8 +29,21 @@ void switcher_debug_s2(s32 *next) {
         return;
     }
     st->debug_cmd = 0;
-    if (cmd & DEBUG_CMD_COLD_BOOT) {
-        cb->role = CB_ROLE_HOST_BOOT;
+    if (cmd & DEBUG_CMD_FAKE_RETURN) {
+        if (cb->role == CB_ROLE_GUEST_CALL && cb->target_engine == ENGINE_S2) {
+            for (i = 0; i < 4; i++) {
+                cb->winner[i] = (i == 0);
+                cb->placing[i] = (i == 0) ? 1 : 2;
+            }
+            cb->native_result = *next;
+            cb->status = CB_STATUS_DONE;
+            switcher_guest_return();
+        }
+        return;
+    }
+    if (cmd & (DEBUG_CMD_COLD_BOOT | DEBUG_CMD_MODE_ENTRY)) {
+        cb->role = (cmd & DEBUG_CMD_MODE_ENTRY) ? CB_ROLE_MODE_ENTRY : CB_ROLE_HOST_BOOT;
+        cb->host_engine = ENGINE_S2;
         switcher_cold_boot(cmd & 3);
     }
 

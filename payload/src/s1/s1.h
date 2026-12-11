@@ -85,6 +85,8 @@ typedef struct S1ExtentTable {
  * matter how often the resident image is copied from ROM. */
 typedef struct S1Vars {
     u32 phase;              /* guest progress, see s1_main.c              */
+    u32 mode_boot;          /* cb->switch_count of the boot whose mode
+                               entry has been started                     */
     u32 unmapped_reads;     /* non-dev builds: reads that had no mapping  */
 } S1Vars;
 
