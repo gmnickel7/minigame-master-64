@@ -235,6 +235,20 @@
    "enabled": true
   },
   {
+   "name": "s2_award_guard",
+   "what": "inside func_800723FC (Champion, after the winner is known): the call that credits the winner's Pokemon for game ctx+0x2183 goes through payload slot 6, which skips it for ids outside 0..11 (the original indexes a 12-entry per-player pointer table and would dereference a null pointer)",
+   "confirmed": "NOT YET CONFIRMED",
+   "vaddr": "0x80072600",
+   "segment": "boot",
+   "expect": [
+    "0x0C01C8F1"
+   ],
+   "replace": [
+    "jal 0x807F5030"
+   ],
+   "enabled": true
+  },
+  {
    "name": "s2_host_dispatch",
    "what": "launcher dispatch for ids outside -1..11 jumps to payload slot 4 (254: original results case; 12..20: Stadium 1 game through the switcher; other: nothing)",
    "confirmed": "NOT YET CONFIRMED",
