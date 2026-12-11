@@ -50,11 +50,24 @@ def frag2(emu):
     return emu.read32(FRAGS + F2 * 8)
 
 
+def turbo(emu, humans):
+    """20 frames of fast A/B alternation with the stick rocking left/right:
+    what the racing games (Dynamo, Dig) need to reach the finish."""
+    for i in range(10):
+        for p in humans:
+            emu.set_keys(p, (A if i % 2 == 0 else B) | stick(70 if i % 2 == 0 else -70, 0))
+        emu.run_frames(2)
+    for p in humans:
+        emu.set_keys(p, 0)
+
+
 def mash(emu, humans, f, style):
     """One 20-frame input step. `style` varies the pattern so different runs
     exercise different sounds. Until frame 600 every style only presses A
     (plus START once at 400 on port 1 to leave the instruction screen):
     B there backs out to the selector, which would relaunch the game."""
+    if style == 5 and f >= 600:
+        return turbo(emu, humans)
     for p in humans:
         keys = A
         if f < 600:
@@ -67,6 +80,8 @@ def mash(emu, humans, f, style):
                 keys |= B
         elif style == 2:
             keys = (A if (f // 20) % 2 else B) | stick(70 if (f // 40) % 2 else -70, 70 if (f // 80) % 2 else -70)
+        elif style == 4:                               # menu-safe: lone A, then lone left/right
+            keys = A if (f // 20) % 2 else stick(70 if (f // 40) % 2 else -70, 0)
         else:
             keys = A if f % 200 == 0 else 0            # idle human: only dismiss banners
         emu.set_keys(p, keys)
@@ -140,19 +155,39 @@ def run_game(args):
 def run_flow(args):
     """Drive the real selector. `--script` is a space-separated list of
     tokens: A B S(tart) U D L R (port 1), a digit prefix selects the port
-    (2A = port 2 presses A), wN waits N frames, shot saves a screenshot."""
+    (2A = port 2 presses A), wN waits N frames, mN mashes for N frames with
+    the --humans ports, shot saves a screenshot. After the script the driver
+    keeps mashing for --frames frames; whenever a game module is loaded it
+    presses START (then a lone A, which closes the pause menu if the game
+    was already running) to leave the instruction screen."""
     tag = f"flow_{args.name}"
     rom = os.path.join(args.scratch, f"s1_{tag}.z64")
     patched_rom(args.rom, rom, BOOT_KIDS_CLUB + SAVE_STUBS)
     btn = {"A": A, "B": B, "S": START, "U": stick(0, 80), "D": stick(0, -80),
            "L": stick(-80, 0), "R": stick(80, 0)}
     notes = []
+    humans = [int(c) - 1 for c in args.humans] if args.humans not in ("", "0") else []
     with Emulator(rom, emu_dir=args.emu_dir, video=not args.no_video) as emu:
+        games = []          # (frame, module id) for every mini-game module load
+        selector = []       # frames at which the launcher re-entered the selector
+
+        def on_load(e, pc):
+            mod = (e.reg("a0") & 0xFFFF) + 0x810
+            if 0x860 <= mod <= 0x86F:
+                games.append((e.frame, mod))
+            return False
+
+        emu.add_exec_breakpoint(0x80004454, on_load)
+        emu.add_exec_breakpoint(0x8002F38C, lambda e, pc: selector.append(e.frame) and False)
         emu.run_frames(args.boot_frames)
         n = 0
         for tok in args.script.split():
-            if tok[0] == "w":
-                emu.run_frames(int(tok[1:]))
+            if tok[0] in "wm" and tok[1:].isdigit():
+                if tok[0] == "w":
+                    emu.run_frames(int(tok[1:]))
+                else:
+                    for f in range(0, int(tok[1:]), 20):
+                        mash(emu, humans, 1000 + f, args.style)
             elif tok == "shot":
                 emu.screenshot(os.path.join(args.scratch, f"s1_{tag}_{n:02d}.png")); n += 1
             else:
@@ -160,32 +195,50 @@ def run_flow(args):
                 if tok[0].isdigit():
                     port = int(tok[0]) - 1; tok = tok[1:]
                 emu.press(btn[tok], port=port, hold=5, after=args.step)
-        humans = [int(c) - 1 for c in args.humans] if args.humans not in ("", "0") else []
         f = 0
         info = None
+        seen, arm, tries = len(games), None, 0
+        left = False
         while f < args.frames:
-            mash(emu, humans, f, args.style)
-            f += 20
-            if args.shot_every and f % args.shot_every == 0:
+            if len(games) > seen:
+                seen, arm, tries = len(games), f + 300, 0
+            if arm is not None and f >= arm:
+                emu.press(START, hold=4, after=26)
+                emu.press(A, hold=4, after=26)
+                f += 60
+                tries += 1
+                arm = f + 180 if tries < 3 else None
+            else:
+                if args.idle:
+                    emu.run_frames(20)
+                else:
+                    mash(emu, humans, 1000 + f, args.style)
+                f += 20
+            if (not humans or args.style == 3) and not args.idle and f % 100 < 20:
+                emu.press(A, hold=4, after=0)
+            if args.shot_every and f % args.shot_every < 20:
                 emu.screenshot(os.path.join(args.scratch, f"s1_{tag}_f{f:06d}.png"))
             b = frag2(emu)
-            if b and f % 200 == 0:
+            if b and f % 200 < 20:
                 info = {"mode": emu.read16(b + 0xFA2A), "humans": emu.read16(b + 0xFA2C),
                         "difficulty": emu.read16(b + 0xFA38), "target": emu.read16(b + 0xFA3A),
                         "stars": emu.read(b + 0xFA40, 8).hex(), "played": emu.read(b + 0xFA50, 18).hex()}
             if emu.read32(STATE) != KIDS_CLUB:
                 notes.append(f"left Kids Club at frame {emu.frame}")
+                left = True
                 break
         last = len(emu.dma_log)
-        if emu.read32(STATE) != KIDS_CLUB:
+        if left:
             cut = emu.frame - 20
             while last and emu.dma_log[last - 1][0] >= cut:
                 last -= 1
         ext = extents_from_log(emu.dma_log, 0, last)
         doc = save_trace(os.path.join(args.out, f"{tag}.json"), tag, "s1_v10", ext, emu.frame, notes,
-                         {"script": args.script, "final_state": info, "video": not args.no_video})
+                         {"script": args.script, "humans": [h + 1 for h in humans], "style": args.style,
+                          "games_loaded": [[fr, f"{m:#x}"] for fr, m in games],
+                          "selector_entries": selector, "final_state": info, "video": not args.no_video})
     os.remove(rom)
-    print(tag, "frames", doc["frames"], "bytes", doc["bytes"], info, notes)
+    print(tag, "frames", doc["frames"], "bytes", doc["bytes"], "games", [f"{m:#x}" for _, m in games], info, notes)
 
 
 def main():
@@ -207,6 +260,7 @@ def main():
     ap.add_argument("--boot-frames", type=int, default=200)
     ap.add_argument("--step", type=int, default=50)
     ap.add_argument("--shot-every", type=int, default=0)
+    ap.add_argument("--idle", action="store_true", help="flow: no input at all after the script")
     args = ap.parse_args()
     args.scratch = args.scratch or args.out
     os.makedirs(args.scratch, exist_ok=True)
