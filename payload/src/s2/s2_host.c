@@ -11,6 +11,21 @@
  * Dynamo, Sushi-Go-Round, Ekans' Hoop Hurl, Rock Harden, Dig! Dig! Dig! */
 static const u8 s1_case[FOREIGN_COUNT] = { 1, 2, 3, 5, 6, 9, 13, 15, 16 };
 
+/* The other engine has used the console in between.  The switcher puts the
+ * hardware registers back; these two are libultra's own ideas about the
+ * hardware, which it cannot know:
+ *  - the PIF command block may no longer hold Stadium 2's "read buttons"
+ *    request, so make osContStartReadData write its request again;
+ *  - the DAC rate: program it again from the audio driver's current setting. */
+u8 s2_foreign_active;      /* the game being accounted for is not a Stadium 2 game */
+
+static void s2_after_resume(void) {
+    __osContLastCmd = 0xFF;
+    if (s2_audio_frequency != 0) {
+        osAiSetFrequency(s2_audio_frequency);
+    }
+}
+
 void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr) {
     volatile ControlBlock *cb = gControlBlock;
     int champion = ctx[CTX_MODE] == 1;
@@ -50,6 +65,8 @@ void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr) {
 
     rc = switcher_guest_call();       /* park, run Stadium 1, resume */
 
+    s2_after_resume();
+
     if (rc != CB_STATUS_DONE) {
         /* The player left the game from its pause menu, or nothing ran.
          * Same as leaving a native game: back to the top menu; in Champion
@@ -74,7 +91,11 @@ void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr) {
         }
     }
 
-    /* The call a native game's case makes with the module's return value. */
+    /* The call a native game's case makes with the module's return value.
+     * While it runs, entry.S keeps the engine from crediting a Stadium 2
+     * Pokemon for this game (hook "s2_award_guard"). */
+    s2_foreign_active = 1;
     s2_minigame_post_game(champion ? GAME_RET_CHAMPION_DONE : GAME_RET_FREE_PLAY_DONE,
                           next_ptr);
+    s2_foreign_active = 0;
 }

@@ -44,15 +44,26 @@ def build_engine(name: str, base: int, defines: tuple[str, ...] = ()) -> payload
            "BASE=0x%08X" % base, "SYMS=" + SYMS, "CROSS=" + cross]
     if defines:
         cmd.append("EXTRA_CFLAGS=" + " ".join("-D" + d for d in defines))
-    # Objects do not depend on BASE or the -D flags, so always start clean.
-    shutil.rmtree(payload.BUILD_DIR / name, ignore_errors=True)
-    for ext in (".elf", ".bin", ".sym", ".map"):
-        (payload.BUILD_DIR / (name + ext)).unlink(missing_ok=True)
-    proc = subprocess.run(cmd, capture_output=True, text=True)
-    if proc.returncode != 0:
-        raise payload.PayloadError("payload %s: build failed:\n%s%s"
-                                   % (name, proc.stdout, proc.stderr))
-    return payload.load(name)
+    payload.BUILD_DIR.mkdir(parents=True, exist_ok=True)
+    with open(payload.BUILD_DIR / ".lock", "w") as lock:
+        _lock(lock)       # parallel test runs share the build directory
+        # Objects do not depend on BASE or the -D flags, so always start clean.
+        shutil.rmtree(payload.BUILD_DIR / name, ignore_errors=True)
+        for ext in (".elf", ".bin", ".sym", ".map"):
+            (payload.BUILD_DIR / (name + ext)).unlink(missing_ok=True)
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        if proc.returncode != 0:
+            raise payload.PayloadError("payload %s: build failed:\n%s%s"
+                                       % (name, proc.stdout, proc.stderr))
+        return payload.load(name)
+
+
+def _lock(handle) -> None:
+    try:
+        import fcntl
+    except ImportError:      # Windows: single builds only
+        return
+    fcntl.flock(handle, fcntl.LOCK_EX)
 
 
 def build(defines: tuple[str, ...] = ()) -> payload.Payload:

@@ -34,7 +34,7 @@ s2_payload_table:
      nop
     j       s2_capture_hook          /* +0x28  hook s2_capture_result       */
      nop
-    j       s2_payload_table         /* +0x30  spare                        */
+    j       s2_award_guard           /* +0x30  hook s2_award_guard          */
      nop
     .word   0x53324D47               /* +0x38  "S2MG": payload is present   */
     .word   payload_end - s2_payload_table
@@ -102,6 +102,28 @@ s2_post_game_hook:
     li      $t1, NEXT_EXIT
     jr      $ra
      sw     $t1, 0($a1)
+
+/* ------------------------------------------------------------------------
+ * Hook "s2_award_guard": replaces `jal func_800723C4` inside func_800723FC
+ * (0x80072600).  The original credits the winner's Pokemon for the game in
+ * ctx+0x2183 through a table that only has entries for games 0..11; for any
+ * other id it would follow a pointer that is not there.  A Stadium 1 game
+ * has no Stadium 2 Pokemon to credit, so skip it.
+ * ---------------------------------------------------------------------- */
+    .globl s2_award_guard
+s2_award_guard:
+    lui     $t0, %hi(gMiniCtx + CTX_GAME)
+    lbu     $t0, %lo(gMiniCtx + CTX_GAME)($t0)
+    sltiu   $t0, $t0, S2_NATIVE_GAMES
+    beqz    $t0, 1f
+     lui    $t0, %hi(s2_foreign_active)
+    lbu     $t0, %lo(s2_foreign_active)($t0)
+    bnez    $t0, 1f
+     nop
+    j       func_800723C4
+     nop
+1:  jr      $ra
+     nop
 
 /* ------------------------------------------------------------------------
  * Hook "s2_host_dispatch": the launcher's dispatch reaches 0x800729B0 when

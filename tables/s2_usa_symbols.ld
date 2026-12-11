@@ -126,3 +126,7 @@ PROVIDE(s2_rom_read = 0x80003F74);
 PROVIDE(s2_game_thread_init = 0x80064ED0);
 PROVIDE(s2_game_one_time_init = 0x80064F54);
 PROVIDE(s2_minigame_set_humans = 0x80072070);
+PROVIDE(__osContLastCmd = 0x8012B590);
+PROVIDE(__osContPifRam = 0x8012B550);
+PROVIDE(s2_audio_frequency = 0x8012EA6E);
+PROVIDE(s2_audio_reset = 0x80011E7C);

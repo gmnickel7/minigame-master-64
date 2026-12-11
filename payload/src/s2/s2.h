@@ -60,11 +60,15 @@ extern u8  s2_guest_mask;
 extern s32 s2_last_ret;
 extern u32 s2_capture_count;
 extern u8  s2_won[4];
+extern u8  s2_foreign_active;
 
 /* Engine functions (addresses from tables/s2_usa_symbols.ld). */
 extern void s2_minigame_launcher(s32 arg);
 extern void s2_minigame_post_game(s32 ret, s32 *next);
 extern u8   gMiniCtx[];
+extern s32  osAiSetFrequency(u32 hz);
+extern volatile u8  __osContLastCmd;       /* libultra: format of the PIF command block */
+extern volatile u16 s2_audio_frequency;    /* rate the audio driver last asked for      */
 
 void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr);
 #endif
