@@ -30,16 +30,21 @@
 #define K_RNG_COUNTER  0xFA20   /* s32                                        */
 #define K_WINNERS      0xFC50   /* u8[4]: 1 = this port won the last game     */
 
-/* Two words of module 0x878 that the guest role changes in RAM so a game
+/* Three words of module 0x878 that the guest role changes in RAM so a game
  * ends after its result banner instead of showing the "play again" menu.
- * Neither word has a relocation entry.
+ * None of the words has a relocation entry.
  *   +0x53A8  li t9,3 -> li t9,6   banner dismissed: go straight to "finished"
+ *   +0x53B8  li t5,1 -> li t5,0   ... and do not draw the menu box while the
+ *                                 picture fades out
  *   +0xF990  3 -> 0               value the game returns for menu entry 0:
  *                                 "back to the selector" instead of "replay"
  */
 #define K_PATCH_CODE        0x53A8
 #define K_PATCH_CODE_OLD    0x24190003
 #define K_PATCH_CODE_NEW    0x24190006
+#define K_PATCH_MENU        0x53B8
+#define K_PATCH_MENU_OLD    0x240D0001
+#define K_PATCH_MENU_NEW    0x240D0000
 #define K_PATCH_DATA        0xF990
 #define K_PATCH_DATA_OLD    3
 #define K_PATCH_DATA_NEW    0
