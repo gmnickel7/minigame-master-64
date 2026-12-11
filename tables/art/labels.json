@@ -44,9 +44,9 @@
      "box": [51, 2, 57, 10], "cap_ref": [10, 2, 21, 22], "align": "top", "drop": 1}
   ],
   "labels": [
-    {"name": "minigame_master", "replaces_sprite": 4, "lines": ["MINIGAME", "MASTER"],
+    {"name": "minigame_master", "replaces_sprite": 0, "lines": ["MINIGAME", "MASTER"],
      "line_tops": [13, 28], "left": 7, "max_right": 84, "area": [3, 3, 100, 47]},
-    {"name": "whos_the_best", "replaces_sprite": 0, "lines": ["WHO'S THE", "BEST?"],
+    {"name": "whos_the_best", "replaces_sprite": 4, "lines": ["WHO'S THE", "BEST?"],
      "line_tops": [13, 28], "left": 7, "max_right": 84, "area": [3, 3, 100, 47]}
   ]
 }
