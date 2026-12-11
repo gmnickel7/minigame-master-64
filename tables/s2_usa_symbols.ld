@@ -122,3 +122,7 @@ PROVIDE(gMiniCtx_flow_state = 0x8012B364);
 PROVIDE(gMiniCtx_champion = 0x8012B368);
 PROVIDE(gMiniCtx_results = 0x8012B3E8);
 PROVIDE(s2_bss_end = 0x80134470);
+PROVIDE(s2_rom_read = 0x80003F74);
+PROVIDE(s2_game_thread_init = 0x80064ED0);
+PROVIDE(s2_game_one_time_init = 0x80064F54);
+PROVIDE(s2_minigame_set_humans = 0x80072070);

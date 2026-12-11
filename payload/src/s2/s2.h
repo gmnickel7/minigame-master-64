@@ -1,0 +1,72 @@
+/*
+ * Stadium 2 engine-side payload: shared declarations.
+ * Original code for this project.
+ *
+ * The payload is part of the "resident" image in Expansion Pak memory (see
+ * control_block.h): it is linked at RESIDENT_S2_BASE (0x807F5000), outside
+ * the 4 MB that either engine is allowed to use, so it is never parked,
+ * never reloaded with an engine and never overlaps anything a game
+ * allocates.  It only runs while Stadium 2 is the engine in the low 4 MB.
+ */
+#ifndef S2_PAYLOAD_H
+#define S2_PAYLOAD_H
+
+#include "control_block.h"
+
+#define S2_PAYLOAD_BASE    RESIDENT_S2_BASE
+#define S2_PAYLOAD_LIMIT   RESIDENT_END
+
+/* Roles this boot of the Stadium 2 engine can have. */
+#define S2_ROLE_HOST   0   /* menus, free play, Mini-Game Champion           */
+#define S2_ROLE_GUEST  1   /* run one mini-game for another engine, return   */
+
+/* Mini-game context (gMiniCtx) field offsets used here. */
+#define CTX_MODE        0x2180  /* u8: 0 free play, 1 champion, 4 demo       */
+#define CTX_COM_LEVEL   0x2181  /* s8: 0 easy, 1 normal, 2 hard, 3 very hard */
+#define CTX_HUMAN_MASK  0x2182  /* u8: bit i = port i is a human             */
+#define CTX_GAME        0x2183  /* s8: game picked on the select screen      */
+#define CTX_FLOW        0x2184  /* s32: 0 top menu, 1 free play, 2 champion  */
+#define CTX_CHAMP       0x2190  /* 4 records of 0x18 bytes                   */
+#define CHAMP_SIZE      0x18
+#define CHAMP_FLAGS     0x16    /* u8: 0x80 = won the last game              */
+
+/* Values of the launcher's `next` variable. */
+#define NEXT_MENU       (-1)
+#define NEXT_RESULTS    254
+#define NEXT_EXIT       255
+#define S2_NATIVE_GAMES 12
+#define FOREIGN_FIRST   12      /* 12..20 = Stadium 1 games, see s2_host.c   */
+#define FOREIGN_COUNT   9
+
+/* Values a mini-game module returns to the launcher. */
+#define GAME_RET_FREE_PLAY_DONE 0
+#define GAME_RET_QUIT           1
+#define GAME_RET_CHAMPION_DONE  2
+
+/* cb->mode values used between the two engine payloads. */
+#define CB_MODE_FREE_PLAY 0     /* a single game picked from a select screen */
+#define CB_MODE_MATCH     1     /* a round of a championship mode            */
+
+#ifndef _ASM
+
+typedef signed char s8;
+typedef signed short s16;
+
+extern u8  s2_role;
+extern u8  s2_guest_game;
+extern u8  s2_guest_mode;
+extern u8  s2_guest_level;
+extern u8  s2_guest_mask;
+extern s32 s2_last_ret;
+extern u32 s2_capture_count;
+extern u8  s2_won[4];
+
+/* Engine functions (addresses from tables/s2_usa_symbols.ld). */
+extern void s2_minigame_launcher(s32 arg);
+extern void s2_minigame_post_game(s32 ret, s32 *next);
+extern u8   gMiniCtx[];
+
+void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr);
+#endif
+
+#endif

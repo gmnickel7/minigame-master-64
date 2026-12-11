@@ -1,0 +1,116 @@
+/*
+ * Stadium 2 payload: role detection and the guest role.
+ * Original code for this project.
+ *
+ * Guest role: another engine (Stadium 1) is parked in Expansion Pak memory
+ * and has asked for one Stadium 2 mini-game.  This engine boots normally,
+ * goes straight into its mini-game launcher on the launcher's own "demo"
+ * path (the only path that sets players up without the menu), plays the one
+ * game, writes who won into the control block and hands back to the
+ * switcher.
+ */
+#include "s2.h"
+
+u8  s2_role;
+u8  s2_guest_game;
+u8  s2_guest_mode;
+u8  s2_guest_level;
+u8  s2_guest_mask;
+s32 s2_last_ret;
+u32 s2_capture_count;
+u8  s2_won[4];
+
+static int cb_request_is_for_us(void) {
+    const volatile ControlBlock *cb = gControlBlock;
+
+    if (cb->magic != CB_MAGIC) {
+        return 0;
+    }
+    if (cb->role != CB_ROLE_GUEST_CALL || cb->target_engine != ENGINE_S2) {
+        return 0;
+    }
+    return cb->native_id < S2_NATIVE_GAMES;
+}
+
+/* Called once per boot of the Stadium 2 engine (entry.S clears .bss first),
+ * on the game thread, after the engine's own game-thread init. */
+void s2_payload_init(void) {
+    volatile ControlBlock *cb = gControlBlock;
+    int i;
+    u8 mask = 0;
+
+    s2_role = S2_ROLE_HOST;
+    if (!cb_request_is_for_us()) {
+        return;
+    }
+
+    for (i = 0; i < 4; i++) {
+        if (cb->port[i] == CB_PORT_HUMAN) {
+            mask |= 1 << i;
+        }
+    }
+    s2_guest_game  = cb->native_id;
+    s2_guest_mode  = (cb->mode == CB_MODE_FREE_PLAY) ? 0 : 1;
+    s2_guest_level = cb->difficulty > CB_DIFF_TOP ? CB_DIFF_TOP : cb->difficulty;
+    s2_guest_mask  = mask;
+    s2_last_ret    = -1;
+    s2_role        = S2_ROLE_GUEST;
+
+    cb->status = CB_STATUS_RUNNING;
+    cb->checksum = cb_checksum(cb);
+}
+
+/* The shared mini-game library reports the outcome of every game through one
+ * function; entry.S forwards its arguments here.  The library ignores repeat
+ * calls for the same game object (bit 0 of obj+56), and so do we. */
+void s2_capture_result(const u32 *obj, u32 w1, u32 w2, u32 w3, u32 w4) {
+    if (obj[56 / 4] & 1) {
+        return;
+    }
+    s2_won[0] = w1 != 0;
+    s2_won[1] = w2 != 0;
+    s2_won[2] = w3 != 0;
+    s2_won[3] = w4 != 0;
+    s2_capture_count++;
+}
+
+/* Results of the game that just ran, into the control block. */
+static void s2_report_results(s32 ret) {
+    volatile ControlBlock *cb = gControlBlock;
+    int finished = (ret == GAME_RET_FREE_PLAY_DONE || ret == GAME_RET_CHAMPION_DONE)
+                   && s2_capture_count != 0;
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        u8 won = finished && s2_won[i];
+
+        cb->winner[i]  = won;
+        cb->placing[i] = !finished ? 0 : won ? 1 : 2;
+        cb->score[i]   = 0;          /* Stadium 2 games only report winners */
+    }
+    cb->native_result = ret;
+    /* A module that returns anything else, or that never reported an
+     * outcome, was left from its pause menu. */
+    cb->status = finished ? CB_STATUS_DONE : CB_STATUS_ABORTED;
+}
+
+/* Hook "s2_launcher": replaces `jal func_800727D4` in the state-10 handler
+ * (0x8006511C).  The original argument (0) is in a0 and ignored. */
+void s2_launcher_hook(void) {
+    volatile ControlBlock *cb = gControlBlock;
+
+    if (s2_role != S2_ROLE_GUEST) {
+        s2_minigame_launcher(0);
+        return;
+    }
+
+    s2_capture_count = 0;
+    s2_minigame_launcher(1);          /* returns when the game is over */
+
+    s2_report_results(s2_last_ret);
+    cb->role = CB_ROLE_GUEST_RETURN;
+    cb->checksum = cb_checksum(cb);
+    switcher_guest_return();
+    for (;;) {
+    }
+}
