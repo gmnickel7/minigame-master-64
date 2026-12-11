@@ -1,0 +1,31 @@
+{
+  "note": "Per-engine facts the switcher needs (payload/include/switcher_state.h, EngineConfig). Addresses only. text_start..text_end is the engine's read-only code: it is not parked with the rest of the engine's RAM but read from the cartridge again on resume, so it must never include anything the engine writes. ai_dacrate/ai_bitrate are the values the engine's one osAiSetFrequency(32000) call leaves in the write-only audio rate registers.",
+  "resident_rom": "0x3FF0000",
+  "resident_size": "0xC000",
+  "extent_rom": "0x3FFC000",
+  "extent_rom_limit": "0x4000000",
+  "engines": {
+    "s1_v10": {
+      "engine": 1,
+      "entry": "0x80000400",
+      "text_start": "0x80000400",
+      "text_end": "0x80065FC0",
+      "mem_top": "0x80400000",
+      "ai_dacrate": "0x5F0",
+      "ai_bitrate": "0xF",
+      "cont_lastcmd": "0",
+      "confirmed": "text_end: start of the boot segment's data in the pret/pokestadium split (ROM 0x66BC0); emulator: RAM text equals ROM text at every park in tools/switcher_tests.py. Audio: breakpoint on osAiSetFrequency from the first instruction, one call (32000) from 0x80038B94, register writes 0x5F0 and 0xF."
+    },
+    "s2": {
+      "engine": 2,
+      "entry": "0x80077164",
+      "text_start": "0x80000400",
+      "text_end": "0x800851A0",
+      "mem_top": "0x80400000",
+      "ai_dacrate": "0x5F0",
+      "ai_bitrate": "0xF",
+      "cont_lastcmd": "0",
+      "confirmed": "entry: the label after the switcher installer (tables/s2_switcher_hooks.json), which runs the two displaced instructions of the entry stub and continues in it. text_end: start of the boot segment's data in the pret/pokestadiumgs split (ROM 0x85DA0); emulator: RAM text equals ROM text at every park. Audio: one osAiSetFrequency(32000) call from 0x80011ECC through boot, menus and a game; register writes 0x5F0 and 0xF."
+    }
+  }
+}

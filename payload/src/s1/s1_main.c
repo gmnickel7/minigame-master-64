@@ -1,0 +1,192 @@
+/*
+ * Stadium 1 payload.
+ *
+ *   s1_dma_hook       every cartridge ROM read: translate the Stadium 1
+ *                     offset to where those bytes are in the output ROM;
+ *   s1_state_hook     top of the game-state loop: in the guest role, go
+ *                     straight to the Kids Club launcher;
+ *   s1_selector_hook  the launcher's call of the game-select screen: in the
+ *                     guest role, set up the players and name the game
+ *                     instead, and when the game is over hand the results
+ *                     to the switcher.
+ *
+ * Original code for this project.
+ */
+#include "s1.h"
+#include "switcher_state.h"
+
+/* Guest progress (gS1Vars->phase).  The variables survive engine switches,
+ * so this is reset by hand each time a request is picked up. */
+#define s1_phase       (gS1Vars->phase)
+#define PHASE_IDLE     0
+#define PHASE_STARTED  1    /* request accepted, launcher not reached yet */
+#define PHASE_PLAYING  2    /* the game has been handed to the launcher   */
+
+static int s1_is_guest(void) {
+    const volatile ControlBlock *cb = gControlBlock;
+    return cb->magic == CB_MAGIC && cb->role == CB_ROLE_GUEST_CALL
+        && cb->target_engine == ENGINE_S1;
+}
+
+/* ---- cartridge reads --------------------------------------------------- */
+
+typedef struct S1IoMesg {
+    u32 hdr[2];
+    void *dram_addr;
+    u32 dev_addr;
+    u32 size;
+} S1IoMesg;
+
+/* Replaces the four `jal osEPiStartDma` that read the game cartridge.  The
+ * message's device address is a Stadium 1 ROM offset (some callers leave the
+ * cartridge base 0xB0000000 in it; the driver ORs the base in anyway). */
+s32 s1_dma_hook(void *handle, S1IoMesg *mesg, s32 direction) {
+    const S1ExtentTable *table = gS1Extents;
+    u32 offset = mesg->dev_addr & 0x0FFFFFFF;
+    u32 lo = 0;
+    u32 hi = table->count;
+
+    /* Binary search: the last extent that starts at or before the offset. */
+    while (lo < hi) {
+        u32 mid = (lo + hi) / 2;
+        if (table->extent[mid].start <= offset) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    if (lo != 0 && offset + mesg->size <= table->extent[lo - 1].end) {
+        const S1Extent *e = &table->extent[lo - 1];
+        mesg->dev_addr = e->new_start + (offset - e->start);
+    } else if (gControlBlock->build_flags & (CB_BUILD_DEV_96MB | CB_BUILD_DEBUG)) {
+        switcher_panic(PANIC_UNMAPPED_READ, offset);
+    } else {
+        gS1Vars->unmapped_reads++;
+    }
+    return osEPiStartDma(handle, mesg, direction);
+}
+
+/* ---- guest role -------------------------------------------------------- */
+
+static u8 *kids_club(void) {
+    return gFragments[S1_FRAGMENT2_INDEX].vaddr;
+}
+
+#define K16(base, off)  (*(volatile s16 *)((base) + (off)))
+#define K32(base, off)  (*(volatile u32 *)((base) + (off)))
+
+static void s1_guest_finish(s32 native_result, u32 status) __attribute__((noreturn));
+static void s1_guest_finish(s32 native_result, u32 status) {
+    volatile ControlBlock *cb = gControlBlock;
+    u8 *k = kids_club();
+    u32 i;
+
+    for (i = 0; i < 4; i++) {
+        u8 won = 0;
+        if (status == CB_STATUS_DONE && k != 0) {
+            won = k[K_WINNERS + i] != 0;
+        }
+        cb->winner[i] = won;
+        cb->placing[i] = (status != CB_STATUS_DONE) ? 0 : won ? 1 : 2;
+        cb->score[i] = 0;
+    }
+    cb->native_result = native_result;
+    cb->status = status;
+    cb->role = CB_ROLE_GUEST_RETURN;
+    cb->checksum = cb_checksum(cb);
+    s1_phase = PHASE_IDLE;
+    switcher_guest_return();
+    for (;;) {
+    }
+}
+
+/* Players, difficulty and the two "leave after the banner" patches. */
+static int s1_guest_setup(void) {
+    volatile ControlBlock *cb = gControlBlock;
+    u8 *k = kids_club();
+    u32 humans = 0;
+    u32 seed;
+    u32 i;
+
+    if (k == 0) {
+        return 0;
+    }
+    for (i = 0; i < 4; i++) {
+        int human = cb->port[i] == CB_PORT_HUMAN;
+        K16(k, K_IS_COM + 2 * i) = human ? 0 : 1;
+        K16(k, K_STARS + 2 * i) = 0;
+        humans += human;
+    }
+    K16(k, K_SAVE_FLAGS) = 1;
+    K16(k, K_MODE) = 0;
+    K16(k, K_HUMANS) = (s16)humans;
+    K16(k, K_DIFFICULTY) = cb->difficulty > CB_DIFF_TOP ? CB_DIFF_TOP : cb->difficulty;
+    K16(k, K_WIN_TARGET) = 3;
+    K16(k, K_PICKER) = 0;
+
+    /* A cold-booted engine would otherwise play the same "random" game every
+     * time.  Use the caller's seed, or the free-running CPU counter. */
+    seed = cb->rng_seed;
+    if (seed == 0) {
+        seed = osGetCount() ^ (cb->switch_count * 0x9E3779B1u);
+    }
+    s1_guRandom_seed ^= seed;
+    K32(k, K_RNG_COUNTER) = seed >> 8;
+
+    if (K32(k, K_PATCH_CODE) != K_PATCH_CODE_OLD || K32(k, K_PATCH_DATA) != K_PATCH_DATA_OLD) {
+        return 0;
+    }
+    K32(k, K_PATCH_DATA) = K_PATCH_DATA_NEW;
+    K32(k, K_PATCH_CODE) = K_PATCH_CODE_NEW;
+    osWritebackDCache(k + K_PATCH_CODE, 4);
+    osInvalICache(k + K_PATCH_CODE, 4);
+    return 1;
+}
+
+/* Replaces `jal Game_DoCopyProtection` at the top of the game-state loop.
+ * Returns the state to dispatch. */
+s32 s1_state_hook(s32 state) {
+    volatile ControlBlock *cb = gControlBlock;
+
+    if (s1_is_guest()) {
+        if (cb->status == CB_STATUS_REQUESTED) {
+            cb->status = CB_STATUS_RUNNING;
+            cb->checksum = cb_checksum(cb);
+            s1_phase = PHASE_STARTED;
+            gCurrentGameState = S1_STATE_KIDS_CLUB;
+            return Game_DoCopyProtection(S1_STATE_KIDS_CLUB);
+        }
+        /* The launcher came back without passing through the selector hook
+         * again: the game cannot have finished normally. */
+        s1_guest_finish(-1, s1_phase == PHASE_PLAYING ? CB_STATUS_ABORTED : CB_STATUS_ERROR);
+    }
+    if (cb->magic == CB_MAGIC && (cb->build_flags & CB_BUILD_DEBUG)) {
+        volatile SwitcherState *st = gSwitcherState;
+        u32 cmd = st->debug_cmd;
+        if (cmd & DEBUG_CMD_COLD_BOOT) {
+            st->debug_cmd = 0;
+            cb->role = CB_ROLE_HOST_BOOT;
+            switcher_cold_boot(cmd & 3);
+        }
+    }
+    return Game_DoCopyProtection(state);
+}
+
+/* Replaces the launcher's `jal` that loads and runs the game-select screen
+ * (module 0x825).  The selector returns the launcher case to run, 0 to
+ * leave.  `code` is what the previous game returned (0 the first time). */
+s32 s1_selector_hook(s32 id, u32 rom_start, u32 rom_end, s32 code, s32 last) {
+    volatile ControlBlock *cb = gControlBlock;
+
+    if (!s1_is_guest() || s1_phase == PHASE_IDLE) {
+        return func_80029008(id, rom_start, rom_end, code, last);
+    }
+    if (s1_phase == PHASE_STARTED) {
+        if (!s1_guest_setup()) {
+            s1_guest_finish(-2, CB_STATUS_ERROR);
+        }
+        s1_phase = PHASE_PLAYING;
+        return cb->native_id;
+    }
+    s1_guest_finish(code, code == S1_RET_QUIT ? CB_STATUS_ABORTED : CB_STATUS_DONE);
+}

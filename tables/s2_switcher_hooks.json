@@ -1,0 +1,43 @@
+{
+  "note": "Stadium 2 (USA) hooks that install the switcher. The installer runs before anything else of the game on every console boot (power-on or reset): if the console reports 8 MB it reads the resident image (ROM 0x3FF0000, 0xC000 bytes) to 0x807F0000 with a raw cartridge transfer and calls SWITCHER_INIT (0x807F0018); then, or at once on a 4 MB console, it runs the two instructions it displaced and continues in the entry stub. The switcher itself starts Stadium 2 at the label after the installer (0x80077164), so the image is copied once per console boot. Addresses and the expected original words only.",
+  "rom": "s2",
+  "hooks": [
+    {
+      "name": "s2_switcher_entry",
+      "what": "first two instructions of the entry stub (lui t0,0x800A; lui t1,0x0008) become a jump to the installer",
+      "confirmed": "emulator: resident image and control block present before Main runs; game boots and plays (tools/switcher_tests.py install)",
+      "vaddr": "0x80000400",
+      "expect": ["0x3C08800A", "0x3C090008"],
+      "replace": ["j 0x80077120", "nop"]
+    },
+    {
+      "name": "s2_switcher_installer",
+      "what": "20 instructions in 24 words of zero padding between two libultra objects (ROM 0x77D20..0x77D80): 8 MB check, raw PI read of the resident image, call SWITCHER_INIT, displaced instructions, jump back to 0x80000408",
+      "confirmed": "ROM scan: the 24 words are zero and nothing jumps or points into them; emulator: as above, and with rdram_mb=4 the game boots without the switcher",
+      "asm": [
+        "lui t0,0x8000", "lw t0,0x318(t0)", "lui t1,0x0080", "bne t0,t1,resume", "lui t0,0xA460",
+        "lui t1,0x007F", "sw t1,0(t0)", "lui t1,0x13FF", "sw t1,4(t0)", "ori t1,zero,0xBFFF", "sw t1,12(t0)",
+        "wait: lw t1,16(t0)", "andi t1,t1,3", "bnez t1,wait", "nop",
+        "jal 0x807F0018", "nop",
+        "resume: lui t0,0x800A", "j 0x80000408", "lui t1,0x0008"
+      ],
+      "vaddr": "0x80077120",
+      "expect": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0",
+                 "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+      "replace": ["0x3C088000", "0x8D080318", "0x3C090080", "0x1509000D", "0x3C08A460",
+                  "0x3C09007F", "0xAD090000", "0x3C0913FF", "0xAD090004", "0x3409BFFF", "0xAD09000C",
+                  "0x8D090010", "0x31290003", "0x1520FFFD", "nop",
+                  "jal 0x807F0018", "nop",
+                  "0x3C08800A", "j 0x80000408", "0x3C090008",
+                  "keep", "keep", "keep", "keep"]
+    },
+    {
+      "name": "s2_force_4mb",
+      "what": "osGetMemSize call in Util_InitMainPools becomes lui v0,0x40: Stadium 2 never uses RAM above 4 MB, with or without an Expansion Pak",
+      "confirmed": "emulator: cached size reads 0x400000; no cartridge read lands above 0x803FFA90 in boot, menus or any of the 12 games",
+      "vaddr": "0x80003340",
+      "expect": ["0x0C01E858"],
+      "replace": ["0x3C020040"]
+    }
+  ]
+}
