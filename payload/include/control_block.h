@@ -87,8 +87,8 @@
 #define CB_ROLE_MODE_ENTRY   3   /* start a whole mode (no host is parked)     */
 
 /* Per-port player kind. */
-#define CB_PORT_NONE         0   /* nobody: a game that always has four players
-                                    fills the seat with a computer player     */
+/* nobody: a game that always has four players fills the seat with a computer player */
+#define CB_PORT_NONE         0
 #define CB_PORT_HUMAN        1
 #define CB_PORT_CPU          2
 
@@ -100,9 +100,9 @@
 
 /* return_menu (with role CB_ROLE_HOST_BOOT) */
 #define CB_RETURN_TITLE      0   /* normal start (power-on behaviour)         */
-#define CB_RETURN_MINIGAME_MASTER 1 /* Stadium 2: open the "Minigame Master"
-                                       submenu (WHO'S THE BEST? / MINI-GAME
-                                       CHAMPION) instead of the title         */
+/* Stadium 2: open the "Minigame Master" submenu (WHO'S THE BEST? / MINI-GAME CHAMPION) instead
+ * of the title */
+#define CB_RETURN_MINIGAME_MASTER 1
 
 /* return_reason */
 #define CB_EXIT_BACK         0   /* the player backed out of the mode's set-up */
@@ -231,27 +231,21 @@ static inline int switcher_present(void) {
 
 /* Fixed entry points at the start of the switcher (a table of jumps). */
 #define SWITCHER_COLD_BOOT    (SWITCHER_BASE + 0x00) /* void (u32 engine), no return */
-#define SWITCHER_GUEST_CALL   (SWITCHER_BASE + 0x08) /* s32 (void): park the caller,
-                                                        run cb->target_engine,
-                                                        resume, return status  */
+/* s32 (void): park the caller, run cb->target_engine, resume, return status */
+#define SWITCHER_GUEST_CALL   (SWITCHER_BASE + 0x08)
 #define SWITCHER_GUEST_RETURN (SWITCHER_BASE + 0x10) /* void (void), no return  */
-#define SWITCHER_INIT         (SWITCHER_BASE + 0x18) /* u32 (void): run by the boot
-                                                        hook after it copies the
-                                                        resident image into RAM */
-#define SWITCHER_TEMPLATE_CB  (SWITCHER_BASE + 0x20) /* builder-filled ControlBlock
-                                                        image, copied to
-                                                        CONTROL_BLOCK_ADDR by
-                                                        switcher_init           */
-#define SWITCHER_PANIC        (SWITCHER_BASE + 0xA0) /* void (u32 code, u32 arg),
-                                                        no return: solid colour
-                                                        screen, code in
-                                                        cb->last_error          */
-#define SWITCHER_CONFIG       (SWITCHER_BASE + 0xC0) /* builder-filled, see
-                                                        switcher_state.h        */
+/* u32 (void): run by the boot hook after it copies the resident image into RAM */
+#define SWITCHER_INIT         (SWITCHER_BASE + 0x18)
+/* builder-filled ControlBlock image, copied to CONTROL_BLOCK_ADDR by switcher_init */
+#define SWITCHER_TEMPLATE_CB  (SWITCHER_BASE + 0x20)
+/* void (u32 code, u32 arg), no return: solid colour screen, code in cb->last_error */
+#define SWITCHER_PANIC        (SWITCHER_BASE + 0xA0)
+/* builder-filled, see switcher_state.h */
+#define SWITCHER_CONFIG       (SWITCHER_BASE + 0xC0)
 
 /* Panic codes (cb->last_error = code << 24 | low bits of arg). */
-#define PANIC_UNMAPPED_READ   1   /* Stadium 1 asked for ROM data that is not
-                                     in the output ROM; arg = its offset     */
+/* Stadium 1 asked for ROM data that is not in the output ROM; arg = its offset */
+#define PANIC_UNMAPPED_READ   1
 #define PANIC_BAD_STATE       2
 #define PANIC_NO_RETURN       3
 

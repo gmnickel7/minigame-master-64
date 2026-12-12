@@ -71,30 +71,28 @@
 #define QUIET_AI_TIMEOUT  0x4   /* audio DAC still busy after the wait         */
 
 /* Debug trigger commands (ST_DEBUG_CMD), honoured only by debug builds. */
-#define DEBUG_CMD_CASE_MASK   0x0FF /* 1..16: run this Stadium 1 launcher case
-                                       (Stadium 2 host), or Stadium 2 game
-                                       id + 1 (Stadium 1 host), as a guest    */
-#define DEBUG_CMD_COLD_BOOT   0x100 /* | ENGINE_*: cold-boot that engine with
-                                       role CB_ROLE_HOST_BOOT                 */
-#define DEBUG_CMD_MODE_ENTRY  0x200 /* | ENGINE_*: cold-boot that engine with
-                                       role CB_ROLE_MODE_ENTRY                */
-#define DEBUG_CMD_FAKE_RETURN 0x400 /* Stadium 2 running as a guest without
-                                       its payload: report "port 1 won" and
-                                       return to the parked host              */
-#define DEBUG_CMD_FORCE_PICK  0x800 /* | combined game id + 1 (0..11 Stadium 2
-                                       game id, 12..20 Stadium 1 select slot
-                                       0..8): Stadium 1's Who's the best? lands
-                                       its next roulette or COM pick on it (a
-                                       human picker still picks by hand); the
-                                       payload clears the command when used */
+/* 1..16: run this Stadium 1 launcher case (Stadium 2 host), or Stadium 2 game id + 1 (Stadium
+ * 1 host), as a guest */
+#define DEBUG_CMD_CASE_MASK   0x0FF
+/* | ENGINE_*: cold-boot that engine with role CB_ROLE_HOST_BOOT */
+#define DEBUG_CMD_COLD_BOOT   0x100
+/* | ENGINE_*: cold-boot that engine with role CB_ROLE_MODE_ENTRY */
+#define DEBUG_CMD_MODE_ENTRY  0x200
+/* Stadium 2 running as a guest without its payload: report "port 1 won" and return to the
+ * parked host */
+#define DEBUG_CMD_FAKE_RETURN 0x400
+/* | combined game id + 1 (0..11 Stadium 2 game id, 12..20 Stadium 1 select slot 0..8): Stadium
+ * 1's Who's the best? lands its next roulette or COM pick on it (a human picker still picks by
+ * hand); the payload clears the command when used */
+#define DEBUG_CMD_FORCE_PICK  0x800
 
 /* ---- SwitcherConfig (SWITCHER_CONFIG, inside the blob) ---- */
 #define CFG_ENGINE_SIZE   0x20
 #define CFG_BOOT_ROM      0x00  /* output-ROM offset of the 1 MB boot image    */
 #define CFG_ENTRY         0x04  /* address the switcher jumps to               */
 #define CFG_TEXT_START    0x08  /* first address of read-only code             */
-#define CFG_TEXT_END      0x0C  /* end of read-only code; [start,end) is not
-                                   parked, it is reloaded from ROM on resume  */
+/* end of read-only code; [start,end) is not parked, it is reloaded from ROM on resume */
+#define CFG_TEXT_END      0x0C
 #define CFG_MEM_TOP       0x10  /* end of the engine's RAM (0x80400000)        */
 #define CFG_AI_DACRATE    0x14  /* value the engine keeps in AI_DACRATE        */
 #define CFG_AI_BITRATE    0x18  /* value the engine keeps in AI_BITRATE        */
