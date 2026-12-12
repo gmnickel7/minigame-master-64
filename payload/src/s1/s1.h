@@ -90,21 +90,54 @@
 #define K_FINISHED          0xFC96   /* u16 */
 #define K_PLAYED            0xFA50   /* s16[9]: slot already picked this session */
 
-/* Game-select module (0x825) data and code used for the 21-game grid. */
+/* Game-select module (0x825) data and code used for the 21-game grid
+ * (offsets from its load address; the module is linked at 0x82500000).
+ * docs/findings/whos_the_best.md has the design. */
 #define F39_INPUT_FUNC   0x0EE8   /* read the pads, per-player edge state        */
 #define F39_LOOP_INPUT   0x43EC   /* jal F39_INPUT_FUNC at the top of the loop    */
+#define F39_UPDATE_FUNC  0x1ED0   /* per-frame update of the 14 screen objects    */
+#define F39_LOOP_UPDATE  0x4404   /* jal F39_UPDATE_FUNC                          */
+#define F39_GRID_FUNC    0x416C   /* screen state 5: cursor, COM walk, roulette   */
+#define F39_LOOP_GRID    0x4554   /* jal F39_GRID_FUNC                            */
+#define F39_HAND_FUNC    0x088C   /* places the hand cursor for the screen state  */
+#define F39_HAND_CALL    0x0C08   /* jal F39_HAND_FUNC in the hand's draw node    */
+#define F39_HAND2D_X     0x2A08   /* addiu t7,t6,165: 2D hand x = col*96 + 165     */
+#define F39_HAND2D_X_OLD 0x25CF00A5
+#define F39_HAND2D_Y     0x2A44   /* addiu t3,t9,170: 2D hand y = row*96 + 170     */
+#define F39_HAND2D_Y_OLD 0x272B00AA
+#define F39_PANEL_DRAW   0x042C   /* draw callback of one grid panel              */
+#define F39_PANEL_GEO_FN 0x871C   /* the panel geo layout's callback word         */
+#define F39_SET_STATE    0x1B18   /* object state change, passed down its chain   */
+#define F39_STATE_IS     0x1CBC   /* object is in a given state                   */
+#define F39_LINK         0x1AE4   /* link two objects (back chain)                */
+#define F39_BANNER_MODE  0x5874   /* name banner: 1 in, 2 shown, 3 out            */
 #define F39_NAME_FUNC    0x57A8   /* name banner moves to a slot                  */
+#define F39_MENU_FUNC    0x4844   /* set-up menu panel                            */
+#define F39_FRAMES       0x8AF4   /* u32 frame counter (picture animation)        */
 #define F39_CASES        0x885C   /* s32[9]: launcher case of each slot           */
 #define F39_IMAGES       0x8914   /* u32[9][4]: picture of each slot, 4 frames    */
 #define F39_PADS         0x8B00   /* 4 x 12 bytes; +4 u16 buttons pressed         */
 #define F39_PAD_SIZE     12
 #define F39_PAD_PRESSED  4
+#define F39_MENU_OBJ     0xA230   /* object *[2]: set-up menu panels              */
 #define F39_PANELS       0xA240   /* panel *[9]; panel +2 s16 = 2 when shown      */
+#define F39_PANEL_GRAPH  0xA280   /* the panels' graph (geo layout, processed)    */
+#define F39_ENTRY        0xA26E   /* s16: how the screen was entered (0, 1, 4)    */
+#define F39_ROW          0xA288   /* s16: set-up cursor (0 = pick a game)         */
 #define F39_COM_TARGET   0xA292   /* s16: slot a computer picker walks to, -1     */
+#define F39_COM_TIMER    0xA294   /* s16: frames to the computer's next step      */
+#define F39_ROUL_TIMER   0xA296   /* s16: roulette frames left (0x78 at start)    */
+#define F39_ROUL_MODE    0xA298   /* s16: roulette shuffle 0..2                   */
 #define F39_BANNER       0xA498   /* name banner: +4/+6 x, +0xC/+0xE width,
                                      +0x10/+0x12 slot shown / slot coming        */
 #define F39_NAMES        0xA4B0   /* char *[9]: name of each slot                 */
 #define F39_STATE_GRID   5        /* F39_STATE while the grid takes a pick        */
+#define F39_STATE_PICKED 6
+#define F39_STATE_SETUP  2
+
+/* Kids Club module (0x878) helpers the select module calls. */
+#define K_FUNC_TICK      0x01D0   /* advances the Kids Club random counter       */
+#define K_FUNC_RAND      0x01E8   /* rand(n)                                     */
 
 /* Launcher cases the payload gives Stadium 2 games on the grid; the launcher
  * never sees them (the selector hook runs those games as guests). */
@@ -117,10 +150,20 @@
 #define S1_ART_RAM       0x807A0000
 #define S1_ART_VIRT      0x08000000
 #define S1_ART_TILE      0x2000
-#define S1_ART_EMPTY     (12 * S1_ART_TILE)
-#define S1_ART_NAMES     (13 * S1_ART_TILE)
+#define S1_ART_NAMES     (12 * S1_ART_TILE)
 #define S1_ART_MAGIC     0x4D4D5754   /* "MMWT" */
 #define S1_ART_NAME_SIZE 32
+
+/* The art blob ends with the grid's code (s1_grid_ovl.c, an overlay linked
+ * at S1_ART_RAM + art_s1.OVL_OFFSET; builder/art_s1.py checks the address and
+ * that it ends below S1_GRID_RAM), which starts with these two words: the
+ * magic and the address of s1_grid_prepare. */
+#define S1_OVL_MAGIC     0x4D4D5747   /* "MMWG" */
+
+/* The 21-panel grid's objects and state (s1_grid_ovl.c), set up again at
+ * every select screen, above the art blob. */
+#define S1_GRID_RAM      0x807BE000
+#define S1_GRID_RAM_END  0x807C1000
 
 #ifndef _ASM
 typedef signed short s16;
@@ -178,18 +221,18 @@ typedef struct S1Vars {
     s32 last_s2_result;     /* what the last guest call returned          */
     u32 back_patched;       /* 1 = the player-screen "B" patch was applied */
     /* 21-game grid (s1_wtb.c) */
-    u32 sel_page;           /* page the grid shows: 0 Stadium 1, 1 and 2 Stadium 2 */
-    u32 sel_pending;        /* page to show at the first frame, SEL_NONE = none     */
-    u32 sel_cursor;         /* slot for the cursor at the first frame, or SEL_NONE  */
-    u32 sel_roulette;       /* 1 = the roulette's random nine are on the grid       */
-    u32 sel_patched;        /* 1 = the loop's input call goes through the payload   */
-    u32 sel_saved;          /* 1 = orig_names holds this module's own names         */
+    u32 sel_pos;            /* grid position (0..20) under the cursor              */
+    u32 sel_target;         /* position a computer picker walks to, SEL_NONE = none */
+    u32 sel_hl;             /* game (combined id) whose panel animates             */
+    u32 sel_roul_game;      /* game the roulette shows now                          */
+    u32 sel_patched;        /* 1 = the module's calls go through the payload       */
+    u32 sel_init;           /* 1 = the 21 panels exist for this select screen      */
     u32 last_game;          /* combined id of the last pick, SEL_NONE = none        */
     u32 art_ok;             /* 1 = the art blob was read and its magic checked      */
-    u32 flips;              /* page flips by a human picker (stats)                 */
+    u32 moves;              /* cursor moves (stats)                                 */
     u32 results_runs;       /* end-of-game sequences run after Stadium 2 games      */
     s32 results_code;       /* what the last one returned (1 next, 4 set-up, 0 quit) */
-    u32 orig_images[36];    /* the module's own picture table (Stadium 1 page)      */
+    u32 orig_images[36];    /* the module's own picture table (Stadium 1's games)   */
     u32 orig_names[9];      /* the module's own name pointers                       */
 } S1Vars;
 
@@ -202,9 +245,18 @@ _Static_assert(sizeof(S1Vars) <= 0x200, "S1Vars must stay below 0x807FE800");
 #define K32(base, off)  (*(volatile u32 *)((u8 *)(base) + (off)))
 
 /* s1_wtb.c */
+extern const u8 s1_cases_w[9];
 s32 s1_game_of_case(s32 c);
 void s1_sel_prepare(u8 *k, u8 *f, s32 code, s32 picker_is_com);
+/* s1_grid_ovl.c (the overlay) */
+extern const u32 s1_ovl_head[2];
+extern u8 overlay_start[], overlay_end[];   /* ld/engine.ld */
+void s1_grid_prepare(u8 *k, u8 *f, s32 code, s32 picker_is_com);
 void s1_sel_frame(void);
+void s1_sel_update(void);
+void s1_grid_step(void);
+void s1_hand(u8 *hand);
+s32 s1_panel_draw(s32 arg0, void *node);
 s32 s1_wtb_results(u8 *k, s32 status);
 extern volatile u32 s1_cfg_art_rom;
 extern volatile u32 s1_cfg_art_size;

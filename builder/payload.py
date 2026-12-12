@@ -67,3 +67,11 @@ def load(name: str) -> Payload:
     if not blob.exists() or not sym.exists():
         raise PayloadError(f"payload {name} is missing; run make -C {PAYLOAD_DIR}")
     return Payload(name, blob.read_bytes(), load_symbols(sym))
+
+
+def load_overlay(name: str) -> bytes:
+    """The code of payload `name`'s *_ovl.c files (ld/engine.ld), b"" if none."""
+    path = BUILD_DIR / f"{name}.ovl"
+    if not path.exists():
+        raise PayloadError(f"payload {name} overlay is missing; run make -C {PAYLOAD_DIR}")
+    return path.read_bytes()
