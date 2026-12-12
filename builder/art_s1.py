@@ -19,9 +19,14 @@ design; the facts used:
 The blob the Stadium 1 payload loads (to S1_ART_RAM) is
 
     0x00000 + 0x2000 * id   Stadium 2 game id (0..11) in Stadium 1's frame
-    0x18000                 an empty panel: Stadium 1's frame, dark middle
-    0x1A000                 "MMWT", u32 count (12)
-    0x1A008 + 32 * id       game name, NUL-padded, Stadium 1 font characters
+    0x18000                 "MMWT", u32 count (12)
+    0x18008 + 32 * id       game name, NUL-padded, Stadium 1 font characters
+    0x18200                 the select screen's code (payload/src/s1/s1_grid_ovl.c,
+                            linked to run at S1_OVL_RAM), first word "MMWG"
+
+The code rides with the art because the Stadium 1 payload's resident span
+(8 KiB) is too small for it and it only runs while the select screen runs,
+right after the payload has read this blob.
 
 Stadium 2's icons are stills; Stadium 1 animates its own pictures (three
 frames).  All four frame entries of a Stadium 2 game use the one picture.
@@ -30,21 +35,24 @@ from __future__ import annotations
 
 import struct
 
-from . import art_names, sprites, sprites_select
+from . import art_names, sprites_select
 
 S2_GAMES = 12
 TILE = 64
 TILE_BYTES = TILE * TILE * 2
-EMPTY_OFFSET = S2_GAMES * TILE_BYTES            # 0x18000
-NAMES_OFFSET = (S2_GAMES + 1) * TILE_BYTES      # 0x1A000
+NAMES_OFFSET = S2_GAMES * TILE_BYTES            # 0x18000
 NAME_SIZE = 32
 MAGIC = b"MMWT"
-BLOB_SIZE = NAMES_OFFSET + 8 + S2_GAMES * NAME_SIZE
+OVL_OFFSET = 0x18200
+OVL_MAGIC = b"MMWG"
+ART_SIZE = NAMES_OFFSET + 8 + S2_GAMES * NAME_SIZE
 
 # Where the payload puts the blob (Expansion Pak RAM above the largest parked
-# Stadium 1 image, 0x80400000 + 0x39A440, and below the extent table).
+# Stadium 1 image, 0x80400000 + 0x39A440, and below the extent table).  The
+# grid's objects follow it (S1_GRID_RAM in payload/src/s1/s1.h).
 S1_ART_RAM = 0x807A0000
-S1_ART_RAM_LIMIT = 0x807E0000
+S1_OVL_RAM = S1_ART_RAM + OVL_OFFSET
+S1_ART_RAM_LIMIT = 0x807BE000      # S1_GRID_RAM
 
 # Characters Stadium 1's font prints in its own game names.
 NAME_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 '-!,.")
@@ -104,15 +112,6 @@ def restyle(s2_rows, s2_mask, frame_rows, frame_mask) -> list[list[int]]:
     return out
 
 
-def empty_panel(frame_rows, frame_mask) -> list[list[int]]:
-    """Stadium 1's frame around the frame's own darkest opaque colour."""
-    opaque = [v for y in range(TILE) for x in range(TILE)
-              if frame_mask[y][x] and v_alpha(v := frame_rows[y][x])]
-    dark = min(opaque, key=lambda v: sum(sprites.split5551(v)[:3]))
-    return [[frame_rows[y][x] if frame_mask[y][x] else dark for x in range(TILE)]
-            for y in range(TILE)]
-
-
 def v_alpha(v: int) -> int:
     return v & 1
 
@@ -132,8 +131,9 @@ def s1_names_for_s2(s2: bytes) -> list[bytes]:
     return out
 
 
-def build_select_art(s1: bytes, s2: bytes) -> bytes:
-    """The blob described in the module docstring."""
+def build_select_art(s1: bytes, s2: bytes, code: bytes = b"") -> bytes:
+    """The blob described in the module docstring; `code` is the select
+    screen's code (payload.load_overlay("s1")), empty for the art alone."""
     ui = sprites_select.s1_ui_segment(s1)
     frame_rows, frame_mask = s1_frame(ui)
     _bank, _sps, icons = sprites_select.s2_icons(s2)
@@ -141,11 +141,14 @@ def build_select_art(s1: bytes, s2: bytes) -> bytes:
     out = bytearray()
     for game in range(S2_GAMES):
         out += encode_linear(restyle(icons[SLOT_SPRITE[game]], s2_mask, frame_rows, frame_mask))
-    out += encode_linear(empty_panel(frame_rows, frame_mask))
     out += MAGIC + struct.pack(">I", S2_GAMES)
     for n in s1_names_for_s2(s2):
         out += n.ljust(NAME_SIZE, b"\0")
-    assert len(out) == BLOB_SIZE
+    assert len(out) == ART_SIZE <= OVL_OFFSET
+    if code:
+        if code[:4] != OVL_MAGIC:
+            raise S1ArtError("select screen code does not start with its magic")
+        out += bytes(OVL_OFFSET - len(out)) + code
     if S1_ART_RAM + len(out) > S1_ART_RAM_LIMIT:
         raise S1ArtError("select art does not fit its RAM region")
     return bytes(out + bytes(-len(out) % 16))
