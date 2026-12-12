@@ -215,6 +215,10 @@ The payload (`payload/src/s2`, linked at 0x807F5000 in the resident region) sees
   sets `next = 255`; the launcher returns, the payload writes winner[],
   placing[] (1 winner / 2 others), status (DONE when the module returned 0 or 2
   and a result was recorded, else ABORTED) and calls `switcher_guest_return`.
+- Sound (docs/findings/audio.md): the guest starts the sound-effect sequence
+  itself (the menu does it natively), `tables/s2_audio_hooks.json` skips the
+  after-banner music in the guest role, and the queued fade-out is handed to
+  the audio thread and given 10 fields before the return (E).
 
 Evidence: `tools/s2_tests.py guest` with a stand-in switcher that plants the
 request at power-on. Every game 0..11 with ports HCCC, HHHH and CCCC reached the

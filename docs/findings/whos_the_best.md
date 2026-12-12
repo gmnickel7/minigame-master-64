@@ -145,6 +145,12 @@ screen is Stadium 1's own nine (graceful fallback):
   one ambient light (F3DEX2 `G_MOVEWORD`/`G_MOVEMEM`). The colours are a
   choice (no game scene to inherit from); stars look gold, slightly dimmer
   than after a Stadium 1 game. **(E)**
+- Sound: before the guest call Stadium 1 fades and stops its select-screen
+  music and waits for the audio threads (34 fields), so nothing of it plays
+  after the resume; the guest has sound effects and does not start Stadium
+  2's after-banner music. Before this, a guest game had no sound effects and
+  a moment of two wrong songs came before "COM WINS". docs/findings/audio.md.
+  **(E)**
 - A Stadium 2 game left from its pause menu (ABORTED) ends the session like
   Stadium 1's pause-menu Quit (code 4 -> set-up). **(S)**
 - Quit in the end menu -> Stadium 2 boots on the Minigame Master page,
