@@ -19,7 +19,7 @@
  *
  *   panels   21 panel objects of the payload's own (S1_GRID_RAM), built like
  *            the module's (same graph, same draw code, scale 1.0 instead of
- *            1.2, 82 units apart instead of 96).  The module's nine panels
+ *            1.2, 78 units apart instead of 96).  The module's nine panels
  *            still run their state machine (flip in, the pick's fly-away,
  *            flip out) but draw nothing; every frame each of the 21 copies
  *            the rotation, visibility and strip fade of a module panel and
@@ -85,7 +85,7 @@
 #define CENTRE     (COLS + COLS / 2)          /* position 10: the middle panel */
 
 /* Grid geometry, in the module's 640 x 480 screen units. */
-#define PITCH      82.0f                      /* module: 96 */
+#define PITCH      78.0f                      /* module: 96 */
 #define SCALE      1.0f                       /* module: 1.2 */
 #define PANEL_Z    (-579.0f)
 
@@ -379,9 +379,10 @@ s32 s1_panel_draw(s32 arg0, void *node) {
 }
 
 /* Where the hand points for grid position pos (the module: 59 left of and
- * 14 below a panel's centre, at its 1.2 scale; here 49 and 12). */
+ * 14 below a panel's centre, at its 1.2 scale; here 45 and 12, so the
+ * picker's badge left of the hand stays on screen at the left column). */
 static s32 hand_x(u32 pos) {
-    return (s32)(320.0f + base_x(pos)) - 49;
+    return (s32)(320.0f + base_x(pos)) - 45;
 }
 
 static s32 hand_y(u32 pos) {
