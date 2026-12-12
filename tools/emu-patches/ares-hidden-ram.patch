@@ -1,0 +1,15 @@
+diff --git a/ares/n64/vulkan/vulkan.cpp b/ares/n64/vulkan/vulkan.cpp
+index 3f463a9..1e438ec 100644
+--- a/ares/n64/vulkan/vulkan.cpp
++++ b/ares/n64/vulkan/vulkan.cpp
+@@ -67,7 +67,9 @@ auto Vulkan::load(Node::Object) -> bool {
+     }
+   } else {
+     platform->status("Vulkan Disabled: No RDP rendering support");
+-    rdram.hidden.data = nullptr;
++    static std::vector<u8> softwareHidden;   //aresh: the CPU still writes the hidden bits
++    softwareHidden.assign(rdram.ram.size / 2 + 16, 0);
++    rdram.hidden.data = softwareHidden.data();
+   }
+ 
+   return true;
