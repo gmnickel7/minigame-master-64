@@ -83,7 +83,8 @@
                                        return to the parked host              */
 #define DEBUG_CMD_FORCE_PICK  0x800 /* | Stadium 2 game id + 1: Stadium 1's
                                        Who's the best? (mode entry) plays this
-                                       Stadium 2 game as its next random pick */
+                                       Stadium 2 game as its next random pick;
+                                       any other value: keeps Stadium 1's pick */
 
 /* ---- SwitcherConfig (SWITCHER_CONFIG, inside the blob) ---- */
 #define CFG_ENGINE_SIZE   0x20

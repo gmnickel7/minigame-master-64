@@ -315,9 +315,7 @@ static int s1_extend_pick(int roulette) {
     if ((gControlBlock->build_flags & CB_BUILD_DEBUG) && (st->debug_cmd & DEBUG_CMD_FORCE_PICK)) {
         g = (int)(st->debug_cmd & DEBUG_CMD_CASE_MASK) - 1;
         st->debug_cmd = 0;
-        if (g >= 0 && g < S2_GAMES) {
-            return g;
-        }
+        return g >= 0 && g < S2_GAMES ? g : -1;   /* anything else: keep the Stadium 1 pick */
     }
     if (roulette) {
         r = s1_random(ALL_GAMES);
