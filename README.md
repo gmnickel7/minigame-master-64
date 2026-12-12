@@ -5,13 +5,13 @@ Minigame Master 64 is a builder that turns two N64 ROMs you already own,
 64 MiB N64 ROM that plays the mini-games of both games as if they had always
 been one game.
 
-- **Play a Mini-Game:** pick any of the 21 mini-games, 1 to 4 players. Stadium
-  2's twelve are on the first page of Stadium 2's select screen; R flips to a
-  second page with Stadium 1's nine.
+- **Play a Mini-Game:** pick any of the 21 mini-games, 1 to 4 players, all on
+  one Stadium 2 select screen (a 7 x 3 grid of icons under the name plate, with
+  the preview model above the grid).
 - **Minigame Master**
   - **Mini-Game Champion:** Stadium 2's mode with its die, coins and
-    tie-break quiz. The roulette, the CPU picker and human pickers draw from all
-    21 games.
+    tie-break quiz. The roulette, the CPU picker and human pickers use the same
+    one-screen grid of all 21 games.
   - **Who's the best?:** Stadium 1's mode with its stars, its own results
     screens and its champion ceremony. Its 3x3 grid gets two more pages (R and
     L) holding Stadium 2's twelve games, and the roulette draws from all 21.
@@ -42,13 +42,13 @@ interface, on a flash cart or on a real console yet.
   and B goes back.
 - All 12 Stadium 2 games and all 9 Stadium 1 games play to their result
   screens in free play, at every difficulty, with 1 to 4 humans. After a
-  game, the select screen comes back on the page you picked from.
+  game, the select screen comes back with the cursor on the game just played.
 - **Engine switching:** while a game from the other title runs, the running
   game is parked in Expansion Pak memory and then resumed. Its 4 MB of RAM is
   byte-identical before and after (checked by SHA-1 on every trip). Both
   directions work.
 - **Mini-Game Champion:** full matches to 7 and to 5 coins mixing both titles.
-  A human picks a Stadium 1 game from page 2, the CPU walks to a Stadium 1
+  A human picks a Stadium 1 game by hand, the CPU walks to a Stadium 1
   game, and the tie-break quiz runs after a tied Stadium 1 game.
 - **Who's the best?:** full matches mixing both titles. After every Stadium 2
   game, Stadium 1's own results and star screens run, and the champion
@@ -71,9 +71,11 @@ interface, on a flash cart or on a real console yet.
   they come from other Stadium 2 lettering, scaled and outlined to match.
   They are close but not pixel-identical. The two new buttons still show the
   quiz buttons' animated Pokémon.
-- **Stadium 2 select screen page 2:** the three right-hand slots are empty
-  frames. There is no 3D preview model for Stadium 1 games, and their icons do
-  not animate.
+- **Stadium 2 select screen:** to fit 21 games on one screen the icons are a
+  little smaller (36 instead of 40 units), laid out as a 7 x 3 grid instead of
+  Stadium 2's U, and the preview model is shown smaller above the grid. There is
+  no 3D preview model for Stadium 1 games (the space above the grid stays
+  empty), and their icons do not animate.
 - **Who's the best? with a Stadium 2 game:** the star board is drawn on black
   rather than over a dimmed game scene, and its lighting values are our own
   choice.
@@ -174,7 +176,7 @@ engine it was written for, unmodified.
 |---|---|
 | `build.py` | The builder's command line |
 | `builder/` | ROM handling, CIC-6103 checksum, Yay0, FRAGMENT modules, layout planner (`fit.py`), hook writer, art composers |
-| `payload/` | Original MIPS C and assembly: switcher, Stadium 1 and Stadium 2 payloads, select-page code, no-Pak screen |
+| `payload/` | Original MIPS C and assembly: switcher, Stadium 1 and Stadium 2 payloads, select-screen code, no-Pak screen |
 | `tables/` | Addresses, hook sites with expected words, extent and reclaim tables, art recipes |
 | `tests/` | Unit tests (`STADIUM_ROM_DIR=dir-with-roms python3 -m unittest`); ROM-dependent tests skip without ROMs |
 | `tools/` | Headless emulator harness (`build_emu.sh`, `harness.py`), end-to-end tests (`e2e_tests.py`), trace and test tools, ares harness |
