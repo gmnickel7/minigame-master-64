@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from . import art, art_text, sprites
+from . import art, art_text, payload, sprites, sprites_select
 
 
 @dataclass(frozen=True)
@@ -56,3 +56,72 @@ def install(image: bytearray, asset: Asset, rom_offset: int, base: int = 0) -> N
         raise sprites.SpriteError("menu assets must be 16-byte aligned")
     image[rom_offset:rom_offset + len(asset.data)] = asset.data
     sprites.repoint_entry(image, base + asset.archive_rom, asset.entry, rom_offset, len(asset.data))
+
+
+# -- select screen, second page ------------------------------------------------
+
+NAME_BANKS = (395, 400, 396, 405, 374, 408, 383, 411, 417, 375, 403, 388)  # per slot
+PAGE2_SLOTS = (0, 1, 2, 3, 4, 5, 6, 7, 8, -1, -1, -1)   # slot -> Stadium 1 game (payload too)
+SELECT_CODE_ROM = 0x3FEE000      # fixed: the loader hook in s2_menu_hooks.json reads it from here
+SELECT_CODE_SIZE = 0x1000
+
+
+def _name_bank_with(s2: bytes, bank_index: int, extra: bytes) -> bytes:
+    bank = sprites.load_bank(s2, bank_index)
+    sps = sprites.parse_bank(bank)
+    if len(sps) != 1 or (sps[0].width, sps[0].height, sps[0].fmt) != (240, 17, sprites.FMT_IA8):
+        raise sprites.SpriteError("name bank %d is not one 240x17 IA8 plate" % bank_index)
+    s = sps[0]
+    raw = sprites.build_bank([(s.width, s.height, s.fmt, bank[s.offset:s.offset + s.byte_size]),
+                              (240, 17, sprites.FMT_IA8, extra)])
+    return sprites.pack_persszp(raw)
+
+
+def select_page_assets(s1: bytes, s2: bytes, names=None) -> list[Asset]:
+    """Bank 370 with the Stadium 1 icons and the nine name banks with a second plate.
+
+    `names(s1, s2)` returns nine 240x17 IA8 plates (raw sprite bytes) for
+    launcher ids 12..20; the default is builder.art_names.s1_name_plates."""
+    icons = sprites_select.build_icon_bank(s1, s2)
+    out = [Asset("s2 sprite bank 370 (select icons + Stadium 1)", sprites.SPRITE_ARCHIVE_ROM,
+                 sprites_select.ICON_BANK, icons.packed)]
+    if names is None:
+        from . import art_names
+        names = art_names.s1_name_plates
+    plates = names(s1, s2)
+    for slot, game in enumerate(PAGE2_SLOTS):
+        if game < 0:
+            continue
+        bank = NAME_BANKS[slot]
+        out.append(Asset("s2 sprite bank %d (name plate + Stadium 1 game %d)" % (bank, 12 + game),
+                         sprites.SPRITE_ARCHIVE_ROM, bank, _name_bank_with(s2, bank, plates[game])))
+    return out
+
+
+def select_page_code() -> bytes:
+    """The select-page code blob, zero-padded to SELECT_CODE_SIZE.  Store it at
+    SELECT_CODE_ROM of the output image (Stadium 2 at offset 0)."""
+    _make_select_code()
+    code = payload.load("s2menu")
+    blob = code.data
+    end = code.symbols.get("payload_end", 0)
+    if len(blob) > SELECT_CODE_SIZE or not 0x807FF000 < end <= 0x807FF000 + SELECT_CODE_SIZE:
+        raise sprites.SpriteError("select-page code and data exceed their 4 KiB region")
+    return blob + bytes(SELECT_CODE_SIZE - len(blob))
+
+
+def _make_select_code() -> None:
+    import os
+    import shutil
+    import subprocess
+    cross = os.environ.get("CROSS", "mips-linux-gnu-")
+    target = payload.BUILD_DIR / "s2menu.bin"
+    if shutil.which(cross + "gcc") is None:
+        if target.exists():
+            return
+        raise payload.PayloadError("select-page code not built and no MIPS compiler found")
+    proc = subprocess.run(
+        ["make", "-C", str(payload.PAYLOAD_DIR), "CROSS=" + cross, "engine", "NAME=s2menu",
+         "BASE=0x807FF000", "SYMS=../tables/s2_usa_symbols.ld"], capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise payload.PayloadError("select-page code build failed:\n" + proc.stdout + proc.stderr)

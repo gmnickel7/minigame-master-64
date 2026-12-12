@@ -1,9 +1,15 @@
 {
   "rom": "s2",
-  "comment": "Stadium 2 mini-game menu fragment (module 0x87E, ROM 0x303970). Two-button top menu and Minigame Master page. See docs/findings/ui.md. Words that sit on a relocation entry are either an in-fragment jal or have bits 25..22 clear, which the loader leaves alone.",
+  "comment": "Stadium 2 mini-game menu fragment (module 0x87E, ROM 0x303970). Two-button top menu and Minigame Master page; select screen second page with the Stadium 1 games (code blob payload/src/s2menu, ROM 0x3FEE000, RAM 0x807FF000). See docs/findings/ui.md. Words that sit on a relocation entry are either an in-fragment jal or have bits 25..22 clear, which the loader leaves alone.",
   "handoff": {
     "whos_the_best_next": 191,
     "what": "WHO'S THE BEST? makes the menu fragment return 191 (0xBF) as the launcher's `next`, with ctx+0x2180 (mode byte) = 3. The launcher dispatch reaches 0x800729B0 with t7 = 191 and s3 = &next. The host stub there must act on it (start Stadium 1 as host) or store -1 to *s3 to show the menu again; the unpatched launcher loops forever on any unknown `next`."
+  },
+  "select_page": {
+    "code_rom": "0x3FEE000",
+    "code_size": "0x1000",
+    "code_ram": "0x807FF000",
+    "what": "The select-page code blob (payload/src/s2menu, make engine NAME=s2menu BASE=0x807FF000) padded with zeros to code_size must be stored at code_rom; the hook sel_loader copies it to code_ram. builder.sprites_select.install() does both."
   },
   "segments": {
     "menu": {
@@ -147,6 +153,132 @@
       "segment": "menu",
       "expect": ["0x00000001", "0x00000002", "0x00000003", "0x00000001", "0x00000003", "0x00000003"],
       "replace": ["nop", "keep", "nop", "nop", "keep", "nop"]
+    },
+    {
+      "name": "quiz_entry_off",
+      "what": "select page: the quiz start (only reachable from the removed quiz buttons and the quiz flow states 5/6) now shows the top menu instead; this makes every quiz-only function dead (one of them holds the loader below)",
+      "confirmed": "planned; see docs/findings/ui.md (select screen, second page)",
+      "vaddr": "0x87E00100",
+      "segment": "menu",
+      "expect": ["0x3C0387E2", "0x2463BA20"],
+      "replace": ["0x10000011", "nop"]
+    },
+    {
+      "name": "sel_loader",
+      "what": "select page: loader in dead quiz code: read the select-page blob (ROM 0x3FEE000, 0x1000 bytes) to 0x807FF000 with the engine ROM reader 0x80003F74, invalidate the I-cache, call sel_init(widget)",
+      "confirmed": "planned; see docs/findings/ui.md (select screen, second page)",
+      "vaddr": "0x87E18CD8",
+      "segment": "menu",
+      "expect": ["0xE7A80010", "0x8E100004", "0x5600FFA8", "0x8E0E0038", "0x8FBF006C", "0xD7B40028", "0xD7B60030", "0xD7B80038", "0xD7BA0040", "0xD7BC0048", "0xD7BE0050", "0x8FB00058", "0x8FB1005C", "0x8FB20060", "0x8FB30064", "0x8FB40068", "0x03E00008", "0x27BD0070", "0x27BDFF98", "0xAFBF0064"],
+      "replace": ["0x27BDFFE8", "0xAFBF0014", "0xAFA40018", "0x3C04807F", "0x3484F000", "0x3C0503FE", "0x34A5E000", "0x3C0603FE", "0x34C6F000", "0x0C000FDD", "0x00003825", "0x3C04807F", "0x3484F000", "0x0C01F078", "0x24051000", "0x0C1FFC00", "0x8FA40018", "0x8FBF0014", "0x03E00008", "0x27BD0018"]
+    },
+    {
+      "name": "sel_init_call",
+      "what": "select page: select widget set-up calls the loader where it called an empty function (0x87E06D84), a0 = widget",
+      "confirmed": "planned; see docs/findings/ui.md (select screen, second page)",
+      "vaddr": "0x87E06DDC",
+      "segment": "menu",
+      "expect": ["0x0DF81B61"],
+      "replace": ["0x0DF86336"]
+    },
+    {
+      "name": "sel_icon_index",
+      "what": "select page: icon loop asks sel_icon(slot) for the bank 370 sprite instead of the slot table accessor 0x87E067F0",
+      "confirmed": "planned; see docs/findings/ui.md (select screen, second page)",
+      "vaddr": "0x87E068A4",
+      "segment": "menu",
+      "expect": ["0x0DF819FC"],
+      "replace": ["0x0C1FFC02"]
+    },
+    {
+      "name": "sel_nb_com",
+      "what": "select page: computer pick reads the neighbour table from the blob (page dependent)",
+      "confirmed": "planned; see docs/findings/ui.md (select screen, second page)",
+      "vaddr": "0x87E074E8",
+      "segment": "menu",
+      "expect": ["0x3C0F87E2", "0x25EF9B7C"],
+      "replace": ["0x3C0F8080", "0x25EFF040"]
+    },
+    {
+      "name": "sel_nb_hand",
+      "what": "select page: hand pick reads the neighbour table from the blob (page dependent)",
+      "confirmed": "planned; see docs/findings/ui.md (select screen, second page)",
+      "vaddr": "0x87E076F0",
+      "segment": "menu",
+      "expect": ["0x3C1887E2", "0x27189B7C"],
+      "replace": ["0x3C188080", "0x2718F040"]
+    },
+    {
+      "name": "sel_input",
+      "what": "select page: hand pick: buttons go through sel_input (L, R or Z flips the page); the stub sets v1 = a1 = buttons, t6 = widget+396 as the two replaced words did",
+      "confirmed": "planned; see docs/findings/ui.md (select screen, second page)",
+      "vaddr": "0x87E0774C",
+      "segment": "menu",
+      "expect": ["0x8E0E018C", "0x00602825"],
+      "replace": ["0x0C1FFC04", "0x00602025"]
+    },
+    {
+      "name": "sel_commit_a",
+      "what": "select page: choice made (state 2): sel_commit stores the game id (12..20 on the second page) to ctx+0x2183",
+      "confirmed": "planned; see docs/findings/ui.md (select screen, second page)",
+      "vaddr": "0x87E079AC",
+      "segment": "menu",
+      "expect": ["0x8E180170", "0x8E0F0008", "0x10000009", "0xA30F2183"],
+      "replace": ["0x0C1FFC06", "0x02002025", "keep", "nop"]
+    },
+    {
+      "name": "sel_commit_b",
+      "what": "select page: choice made (state 3): same as sel_commit_a",
+      "confirmed": "planned; see docs/findings/ui.md (select screen, second page)",
+      "vaddr": "0x87E079D0",
+      "segment": "menu",
+      "expect": ["0x8E090170", "0x8E080008", "0xA1282183"],
+      "replace": ["0x0C1FFC06", "0x02002025", "nop"]
+    },
+    {
+      "name": "sel_reset_start",
+      "what": "select page: select reset takes the starting slot from sel_reset (maps a context game id 12..20 to its slot on the second page and never lets an id >= 12 index the 12-slot tables)",
+      "confirmed": "planned; see docs/findings/ui.md (select screen, second page)",
+      "vaddr": "0x87E07AD8",
+      "segment": "menu",
+      "expect": ["0x81CF2183"],
+      "replace": ["0x0C1FFC08"]
+    },
+    {
+      "name": "sel_preview_a",
+      "what": "select page: preview records come from the blob (first of two lookups, HI16)",
+      "confirmed": "planned; see docs/findings/ui.md (select screen, second page)",
+      "vaddr": "0x87E05DD8",
+      "segment": "menu",
+      "expect": ["0x3C1187E2"],
+      "replace": ["0x3C118080"]
+    },
+    {
+      "name": "sel_preview_a_lo",
+      "what": "select page: preview records come from the blob (first lookup, LO16)",
+      "confirmed": "planned; see docs/findings/ui.md (select screen, second page)",
+      "vaddr": "0x87E05DF4",
+      "segment": "menu",
+      "expect": ["0x8E319F64"],
+      "replace": ["0x8E31F070"]
+    },
+    {
+      "name": "sel_preview_b",
+      "what": "select page: preview records come from the blob (second lookup, HI16)",
+      "confirmed": "planned; see docs/findings/ui.md (select screen, second page)",
+      "vaddr": "0x87E05F84",
+      "segment": "menu",
+      "expect": ["0x3C1187E2"],
+      "replace": ["0x3C118080"]
+    },
+    {
+      "name": "sel_preview_b_lo",
+      "what": "select page: preview records come from the blob (second lookup, LO16)",
+      "confirmed": "planned; see docs/findings/ui.md (select screen, second page)",
+      "vaddr": "0x87E05F98",
+      "segment": "menu",
+      "expect": ["0x8E319F64"],
+      "replace": ["0x8E31F070"]
     }
   ]
 }
