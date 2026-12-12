@@ -300,6 +300,20 @@
    "enabled": true
   },
   {
+   "name": "s2_invalicache_hit",
+   "what": "osInvalICache (0x8007C1E0): the branch to the whole-cache path for lengths of 16 KB or more (Index_Invalidate_I over 0x80000000..0x80004000) becomes nop, so every call invalidates exactly the lines of the range it was given (Hit_Invalidate_I). Same effect on the cache for the range; Project64's recompiler (SMM-Cache, on by default) only drops compiled code for the lines named by a CACHE op, so without this the fragments Stadium 2 decompresses and relocates into the heap kept running the previous fragment's code under advanced block linking (docs/findings/emulators.md)",
+   "confirmed": "NOT YET CONFIRMED",
+   "vaddr": "0x8007C1F0",
+   "segment": "boot",
+   "expect": [
+    "0x1020000F"
+   ],
+   "replace": [
+    "nop"
+   ],
+   "enabled": true
+  },
+  {
    "name": "s2_very_hard_unlocked",
    "what": "COM level screen (menu module 0x87E + 0x43F0, ROM 0x307D60): the function that tells whether Very Hard is offered returns 1 instead of bit 2 of the save file's unlock word, so all four COM levels are available from first boot (delay-slot word sltu v0,zero,v0 becomes addiu v0,zero,1; no relocation entry on it)",
    "confirmed": "E: with a blank save the COM level screen shows Very Hard, Hard, Normal, Easy; each gives ctx+0x2181 = 3, 2, 1, 0 and the same cb->difficulty (s2_tests.py level)",
