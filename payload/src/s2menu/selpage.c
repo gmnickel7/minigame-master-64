@@ -23,7 +23,8 @@
  *             sel_fade() is the per-frame cross-fade, sel_names_draw()
  *             draws them into the name plate image
  *   previews  copies of the menu's preview records, scaled and moved to the
- *             band above the grid; Stadium 1 games have none (no model)
+ *             band above the grid, and one record of our own per Stadium 1
+ *             game (s1_preview below; two for Rock Harden)
  *   Champion  sel_cursor_id() and sel_goto() for the Stadium 2 payload
  */
 #include "selpage.h"
@@ -58,8 +59,64 @@ static const u16 name_bank[S2_GAMES] = {
     395, 400, 396, 405, 374, 408, 383, 411, 417, 375, 403, 388
 };
 
-static struct { void *sprite; u8 alpha; u8 pad[3]; } names[GAMES];
+/* Name plates: sprite pointer and alpha per game (two arrays: smaller than
+ * an array of padded pairs, and the blob is nearly full). */
+static void *name_spr[GAMES];
+static u8 name_alpha[GAMES];
 static u8 records[F_PREVIEW - F_PREVIEW_RECORDS];
+
+/* ---- Preview records for the Stadium 1 games ------------------------------
+ * Same 0x44-byte layout as the menu's own records (docs/findings/ui.md,
+ * "Preview records"):
+ *   +0x00  species (national dex number = member of the model archives)
+ *   +0x04  body animations, slot 0..3: idle repertoire.  Slot 0 plays when
+ *          the model appears; whenever the current one ends the menu picks
+ *          slot 0..3 at random (uniformly).
+ *   +0x14  body animation, slot 4: played (looping, at double speed) once
+ *          the game is picked, while the screen zooms in.
+ *   +0x18  face animations, slots 5..8: started with idle slot 0..3 (the
+ *          facial track that belongs to that body animation), -1 = none.
+ *   +0x28  face animation, slot 9: started at random (5 % a frame) while no
+ *          face animation runs: the blink.
+ *   +0x2C  scale; +0x30 rotation x, y, z (s16, 0x10000 = one turn);
+ *   +0x38  position x, y, z (z = 100).
+ * Body indices are bounded by the model's animation count (header byte 4),
+ * face indices by its face-track count (byte 5); the menu ignores an index
+ * at or above the count and treats -1 as "none".  builder/previews.py
+ * checks every index of these records against the user's ROM.
+ * Scale and position are given in the menu's own units and shrunk into the
+ * band above the grid exactly like the copied Stadium 2 records. */
+struct preview {
+    u32 species;
+    s32 body[5];        /* slots 0..4 */
+    s32 face[5];        /* slots 5..9 */
+    f32 scale;
+    s16 rot[3];
+    s16 pad;
+    f32 pos[3];
+};
+
+typedef char preview_size_check[sizeof(struct preview) == PREVIEW_RECORD ? 1 : -1];
+
+#define PV(sp, b0, b1, b2, b3, sel, f0, f1, f2, f3, blink, sc, ry, x) \
+    { sp, { b0, b1, b2, b3, sel }, { f0, f1, f2, f3, blink }, (sc) * PV_SCALE, \
+      { 0, ry, 0 }, 0, { (x) * PV_SCALE, -40.0f * PV_SCALE + PV_DY, 100.0f } }
+
+/* Indexed by launcher id - 12; the last one is Rock Harden's second model.
+ * entry.S points sel_preview[12..20] at these. */
+const struct preview s1_preview[S1_PREVIEWS] = {
+    /*   species        idle 0..3       picked   faces 0..3     blink  scale rot y   x */
+    PV(129 /* Magikarp  */, 0, 4, 0, 4,  2,   -1,  2, -1,  2,   0,  2.2f,     0,   0), /* Magikarp's Splash */
+    PV( 35 /* Clefairy  */, 0, 2, 3, 0,  4,   -1,  0,  1, -1,   3,  2.6f,     0,   0), /* Clefairy Says     */
+    PV( 19 /* Rattata   */, 0, 1, 2, 0,  3,   -1, -1, -1, -1,   0,  3.2f,     0,   0), /* Run, Rattata, Run */
+    PV( 96 /* Drowzee   */, 0, 2, 0, 0,  3,   -1, -1, -1, -1,   0,  1.6f,     0,   0), /* Snore War         */
+    PV( 25 /* Pikachu   */, 0, 3, 9, 0,  8,   -1,  0,  8, -1,  10,  3.4f,     0,   0), /* Thundering Dynamo */
+    PV(108 /* Lickitung */, 0, 0, 0, 0,  3,   -1, -1, -1, -1,   0, 0.95f,     0,   0), /* Sushi-Go-Round    */
+    PV( 23 /* Ekans     */, 0, 0, 0, 0,  2,   -1, -1, -1, -1,   2,  3.0f,     0,   0), /* Ekans' Hoop Hurl  */
+    PV( 14 /* Kakuna    */, 0, 0, 0, 0,  3,   -1, -1, -1, -1,   0,  2.2f, -4096,  40), /* Rock Harden, right */
+    PV( 27 /* Sandshrew */, 0, 2, 0, 0,  3,   -1,  1, -1, -1,   3,  2.1f,     0,   0), /* Dig! Dig! Dig!    */
+    PV( 11 /* Metapod   */, 0, 2, 0, 0,  3,   -1, -1, -1, -1,   0,  2.2f,  4096, -40), /* Rock Harden, left  */
+};
 static u8 *g_widget;
 
 extern void *s2_sprite_get(s32 bank, s32 index);
@@ -113,7 +170,8 @@ static void build_layout(void)
 }
 
 /* Copy the menu's preview records (Stadium 2 games), shrink them into the
- * band above the grid, and point the 21-entry table at the copies. */
+ * band above the grid, and point the table's first 12 entries at the
+ * copies. */
 static void build_previews(u32 base)
 {
     u32 first = base + F_PREVIEW_RECORDS;
@@ -128,9 +186,10 @@ static void build_previews(u32 base)
         pos[0] *= PV_SCALE;
         pos[1] = pos[1] * PV_SCALE + PV_DY;
     }
-    for (k = 0; k < GAMES; k++) {
+    /* Entries 12..20 (Stadium 1) are initialised in entry.S. */
+    for (k = 0; k < S2_GAMES; k++) {
         for (i = 0; i < 2; i++) {
-            u32 p = k < S2_GAMES ? (u32)orig[2 * k + i] : 0;
+            u32 p = (u32)orig[2 * k + i];
             sel_preview[k][i] = (p >= first && p < first + sizeof(records))
                                 ? (void *)(records + (p - first)) : 0;
         }
@@ -160,11 +219,11 @@ s32 sel_icon(s32 k)
 
 static void *name_sprite(s32 k)
 {
-    if (names[k].sprite == 0) {
-        names[k].sprite = k < S2_GAMES ? s2_sprite_get(name_bank[k], 0)
-                                       : s2_sprite_get(name_bank[k - S1_FIRST_ID], NAME_S1_SPRITE);
+    if (name_spr[k] == 0) {
+        name_spr[k] = k < S2_GAMES ? s2_sprite_get(name_bank[k], 0)
+                                   : s2_sprite_get(name_bank[k - S1_FIRST_ID], NAME_S1_SPRITE);
     }
-    return names[k].sprite;
+    return name_spr[k];
 }
 
 /* Entry +0x10 (through sel_fade_stub): the name plates' cross-fade, once a
@@ -179,12 +238,12 @@ void sel_fade(void)
         return;
     cur = *cursor(w);
     for (k = 0; k < GAMES; k++) {
-        u32 a = names[k].alpha;
+        u32 a = name_alpha[k];
         if (k == cur)
             a = a < 231 ? a + 25 : 255;
         else
             a = a < 25 ? 0 : a - 25;
-        names[k].alpha = (u8)a;
+        name_alpha[k] = (u8)a;
     }
 }
 
@@ -199,11 +258,11 @@ void sel_names_draw(void)
         u32 *dl;
         void *spr;
 
-        if (names[k].alpha == 0 || (spr = name_sprite(k)) == 0)
+        if (name_alpha[k] == 0 || (spr = name_sprite(k)) == 0)
             continue;
         dl = *DL_HEAD;
         dl[0] = 0xE7000000; dl[1] = 0;
-        dl[2] = 0xFB000000; dl[3] = PLATE_ENV | names[k].alpha;
+        dl[2] = 0xFB000000; dl[3] = PLATE_ENV | name_alpha[k];
         *DL_HEAD = dl + 4;
         s2_sprite_draw(9, 3, spr);
     }

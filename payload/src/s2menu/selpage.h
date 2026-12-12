@@ -24,6 +24,14 @@
 #define OFF_START           0x23C       /* f32[21][3]: fly-in / exit        */
 #define OFF_TABLES_END      0x338
 
+/* Preview records (0x44 bytes, the menu's own layout).  Our own records for
+ * the Stadium 1 games (selpage.c s1_preview): launcher id 12 + k shows record
+ * k; Rock Harden shows a second model, record S1_PREVIEW_PAIR_REC. */
+#define PREVIEW_RECORD      0x44
+#define S1_PREVIEWS         10
+#define S1_PREVIEW_PAIR_ID  19
+#define S1_PREVIEW_PAIR_REC 9
+
 #ifndef _ASM
 typedef unsigned char  u8;
 typedef signed char    s8;
@@ -42,7 +50,6 @@ typedef float          f32;
 #define F_PREVIEW           0x19F64     /* void *[12][2]: preview records    */
 #define F_PREVIEW_RECORDS   0x19BAC     /* first record                      */
 #define F_PREVIEW_LAST      0x19F20     /* last record                       */
-#define PREVIEW_RECORD      0x44
 #define PR_SCALE            44          /* f32                               */
 #define PR_POS              56          /* f32 x, y, z                       */
 

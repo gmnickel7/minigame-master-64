@@ -25,8 +25,8 @@ import struct
 import sys
 from pathlib import Path
 
-from builder import (art_assets, art_s1, control_block, crc, fit, hooks, payload, resident, rom,
-                     s2_payload, sprites)
+from builder import (art_assets, art_s1, control_block, crc, fit, hooks, payload, previews,
+                     resident, rom, s2_payload, sprites)
 from builder.layout import Layout, LayoutError
 
 REPO = Path(__file__).resolve().parent
@@ -134,6 +134,12 @@ def build(s1: rom.Rom, s2: rom.Rom, *, layout_kind: str = "release", debug: bool
     dev = layout_kind == "dev-96mb"
     debug = debug or debug_trigger
     blobs = _payloads(s1, log)
+    try:
+        pv = previews.check_blob(s2.data, blobs["select"])
+    except previews.PreviewError as exc:
+        raise BuildError("select-screen preview records: %s" % exc) from exc
+    log("  preview models for Stadium 1 games: %d records checked against the Stadium 2 models"
+        % len(pv))
     if not _is_padding(s2.data[TAIL_ROM:SWITCHER_ROM_LIMIT]):
         raise BuildError("the ROM span reserved for the switcher is not padding")
 
