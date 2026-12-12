@@ -170,6 +170,11 @@ class DevBuild(unittest.TestCase):
                          (0x1000, 0x80077174))
         at = cbm.RESIDENT_S1_BASE - cbm.RESIDENT_BASE
         self.assertEqual(image[at:at + len(s1_payload.data)], s1_payload.data)
+        # No-Pak screen: where the 4 MB branch of the installer reads it.
+        nopak = payload.load("nopak")
+        self.assertEqual(image[resident.NOPAK_OFFSET:resident.NOPAK_OFFSET + len(nopak.data)], nopak.data)
+        self.assertEqual(nopak.data[:4], b"NOPK")
+        self.assertLessEqual(len(switcher.data), resident.NOPAK_OFFSET)
         # Dev layout: one extent, all of Stadium 1 at 0x4000000.
         self.assertEqual(struct.unpack_from(">4I", self.image, ext), (1, 0, 0x2000000, 0x4000000))
         self.assertFalse(self.manifest["debug_trigger"])
