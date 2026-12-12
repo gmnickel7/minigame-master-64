@@ -26,6 +26,8 @@ sel_table:
     nop
     /* +0x20 */ j sel_reset_stub        /* a0 = widget, t6 = context          */
     nop
+    /* +0x28 */ j sel_plate_stub        /* name plate draw, s2 = plate index  */
+    nop
     /* Tables the menu fragment reads directly; fixed addresses. */
     .balign 0x40
     .globl sel_nb_active
@@ -69,5 +71,23 @@ sel_reset_stub:
     move  $t7, $v0
     lw    $a0, 20($sp)
     lw    $ra, 16($sp)
+    jr    $ra
+    addiu $sp, $sp, 24
+
+/*
+ * Called in place of "jal 0x8004D19C" (sprite draw) in the name plate loop
+ * of fragment 0x87E0664C, with the draw's arguments in a0..a3 and the loop
+ * index (0..11) in s2.  Draws the plate as before, then lets sel_plate()
+ * add the page indicator after the last plate.  s0..s7 survive.
+ */
+    .globl sel_plate_stub
+sel_plate_stub:
+    addiu $sp, $sp, -24
+    sw    $ra, 20($sp)
+    jal   0x8004D19C
+    sw    $zero, 16($sp)
+    jal   sel_plate
+    move  $a0, $s2
+    lw    $ra, 20($sp)
     jr    $ra
     addiu $sp, $sp, 24

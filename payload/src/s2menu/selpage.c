@@ -28,7 +28,7 @@
 #include "selpage.h"
 
 /* Which Stadium 1 game (0..8, launcher id 12 + n) each slot shows on page 1;
- * -1 = empty.  tables/art/select_page.json holds the same list. */
+ * -1 = empty.  builder/art_assets.PAGE2_SLOTS holds the same list. */
 static const s8 page2_slot[SLOTS] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, -1, -1, -1 };
 
 /* Name sprite bank of each slot (from the menu's own set-up code). */
@@ -49,6 +49,13 @@ static s32 page;
 static s32 applied = -1;
 
 extern void *s2_sprite_get(s32 bank, s32 index);
+/* Sprite bank load (returns at once if the bank is already loaded) and
+ * sprite draw into the current colour image, as the menu calls them. */
+#define s2_bank_load(bank) ((s32 (*)(s32))0x8004C8C0)(bank)
+#define s2_sprite_draw(x, y, spr) \
+    ((void (*)(s32, s32, void *, s32, s32))0x8004D19C)(x, y, spr, 0, 0)
+/* Display list write pointer (Gfx **) the menu's draw code appends to. */
+#define DL_HEAD             ((u32 **)0x800D0510)
 /* Menu sound effect by id (the menu itself calls it for 0xCF05). */
 #define s2_sound_play(id) ((void (*)(s32))0x800279C4)(id)
 
@@ -70,6 +77,12 @@ static inline s32 *cursor(u8 *w)
 static s32 page_allowed(u8 *w)
 {
     return ctx_of(w)[CTX_MODE] == 0;
+}
+
+/* Can a page flip happen now? (PLAY A MINI-GAME, picked by hand, open.) */
+static s32 flip_possible(u8 *w)
+{
+    return page_allowed(w) && *(s32 *)(w + W_PICK_MODE) == 1 && !(w[W_FLAGS] & 0x80);
 }
 
 static s32 slot_of_game(s32 n)
@@ -171,6 +184,7 @@ void sel_init(u8 *w)
             sel_preview_active[k][0] = sel_preview_active[k][1] = 0;
     }
     applied = -1;
+    s2_bank_load(BTN_BANK);
 }
 
 /* Entry +0x08: sprite of bank 370 for slot k (was the slot table lookup). */
@@ -191,7 +205,7 @@ u32 sel_input(u32 buttons, u8 *w)
     if (!(buttons & (BTN_L | BTN_R | BTN_Z)))
         return buttons;
     buttons &= ~(BTN_L | BTN_R | BTN_Z);
-    if (!page_allowed(w) || *(s32 *)(w + W_PICK_MODE) != 1 || (w[W_FLAGS] & 0x80))
+    if (!flip_possible(w))
         return buttons;
     page ^= 1;
     k = *cursor(w);
@@ -201,6 +215,32 @@ u32 sel_input(u32 buttons, u8 *w)
     apply_page();
     s2_sound_play(0xCF04);
     return buttons & ~0x0F00;   /* no D-pad move in the same frame */
+}
+
+/*
+ * Entry +0x28 (through sel_plate_stub), after plate `idx` was drawn into
+ * the name plate image (258 x 23 pixels; plates at x = 9, 240 wide, names
+ * centred, never wider than x = 27..232).  After the last plate, draw the
+ * Stadium 2 shoulder-button icon for the way to the other page in the
+ * margin on that side: R on the right on page 0, L on the left on page 1.
+ * The plate's own colour (env 0x643C00) is used at full opacity.
+ */
+void sel_plate(s32 idx)
+{
+    u8 *w = g_widget;
+    u32 *dl;
+    void *spr;
+
+    if (idx != SLOTS - 1 || w == 0 || !flip_possible(w))
+        return;
+    spr = s2_sprite_get(BTN_BANK, page ? BTN_SPRITE_L : BTN_SPRITE_R);
+    if (spr == 0)
+        return;
+    dl = *DL_HEAD;
+    dl[0] = 0xE7000000; dl[1] = 0;              /* pipe sync     */
+    dl[2] = 0xFB000000; dl[3] = PLATE_ENV;      /* env colour    */
+    *DL_HEAD = dl + 4;
+    s2_sprite_draw(page ? IND_X_LEFT : IND_X_RIGHT, IND_Y, spr);
 }
 
 /* Entry +0x18: store the chosen game in the context (was sb +8 -> ctx). */

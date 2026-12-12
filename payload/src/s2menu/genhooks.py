@@ -89,7 +89,7 @@ hook('menu_help_table',0x87E197B4,[0,2,0,0,3,0],
 # SEL_BASE and copied there from ROM by the loader below every time the select screen is set up.
 SEL_BASE=0x807FF000; SEL_SIZE=0x1000          # Expansion Pak RAM 0x807FF000..0x80800000 (unclaimed)
 SEL_ROM=0x3FEE000                               # Stadium 2 trailing padding, before the switcher span
-SEL_INIT, SEL_ICON, SEL_INPUT, SEL_COMMIT, SEL_RESET = (SEL_BASE+o for o in (0,8,0x10,0x18,0x20))
+SEL_INIT, SEL_ICON, SEL_INPUT, SEL_COMMIT, SEL_RESET, SEL_PLATE = (SEL_BASE+o for o in (0,8,0x10,0x18,0x20,0x28))
 SEL_NB=SEL_BASE+0x40; SEL_PV=SEL_BASE+0x70
 def hi(a): return ((a+0x8000)>>16)&0xFFFF
 def lo(a): return a-(hi(a)<<16)
@@ -140,6 +140,9 @@ hook('sel_commit_b',0x87E079D0,f'jal 0x{SEL_COMMIT:x}\n move $a0,$s0\n nop',
 hook('sel_reset_start',0x87E07AD8,f'jal 0x{SEL_RESET:x}',
      S+'select reset takes the starting slot from sel_reset (maps a context game id 12..20 to its slot on the second page and never lets an id >= 12 index the 12-slot tables)',P,
      expect=[0x81CF2183])
+hook('sel_plate_draw',0x87E06794,f'jal 0x{SEL_PLATE:x}',
+     S+'name plate loop: each plate is drawn through sel_plate_stub (same sprite draw 0x8004D19C, then after the last plate the page indicator: bank 30 R or L button icon in the plate margin, only while a page flip is possible)',P,
+     expect=[0x0C013467])
 hook('sel_preview_a',0x87E05DD8,f'lui $s1,0x{hi(SEL_PV):x}',S+'preview records come from the blob (first of two lookups, HI16)',P,expect=[0x3C1187E2])
 hook('sel_preview_a_lo',0x87E05DF4,f'lw $s1,{lo(SEL_PV)}($s1)',S+'preview records come from the blob (first lookup, LO16)',P,expect=[0x8E319F64])
 hook('sel_preview_b',0x87E05F84,f'lui $s1,0x{hi(SEL_PV):x}',S+'preview records come from the blob (second lookup, HI16)',P,expect=[0x3C1187E2])
@@ -148,7 +151,7 @@ doc=dict(rom='s2',
   comment='Stadium 2 mini-game menu fragment (module 0x87E, ROM 0x303970). Two-button top menu and Minigame Master page; select screen second page with the Stadium 1 games (code blob payload/src/s2menu, ROM 0x%X, RAM 0x%08X).'%(SEL_ROM,SEL_BASE)+' See docs/findings/ui.md. Words that sit on a relocation entry are either an in-fragment jal or have bits 25..22 clear, which the loader leaves alone.',
   handoff={'whos_the_best_next':191,'what':"WHO'S THE BEST? makes the menu fragment return 191 (0xBF) as the launcher's `next`, with ctx+0x2180 (mode byte) = 3. The launcher dispatch reaches 0x800729B0 with t7 = 191 and s3 = &next. The host stub there must act on it (start Stadium 1 as host) or store -1 to *s3 to show the menu again; the unpatched launcher loops forever on any unknown `next`."},
   select_page=dict(code_rom='0x%X'%SEL_ROM,code_size='0x%X'%SEL_SIZE,code_ram='0x%08X'%SEL_BASE,
-    what='The select-page code blob (payload/src/s2menu, make engine NAME=s2menu BASE=0x807FF000) padded with zeros to code_size must be stored at code_rom; the hook sel_loader copies it to code_ram. builder.sprites_select.install() does both.'),
+    what='The select-page code blob (payload/src/s2menu, make engine NAME=s2menu BASE=0x807FF000) padded with zeros to code_size must be stored at code_rom; the hook sel_loader copies it to code_ram. builder.art_assets.select_page_code() builds the padded blob; the builder stores it at code_rom.'),
   segments={'menu':{'vaddr':'0x87E00000','rom':'0x303970','size':'0x1F300'}},hooks=hooks)
 out=sys.argv[2] if len(sys.argv)>2 else DEFAULT_OUT
 s=json.dumps(doc,indent=2)
