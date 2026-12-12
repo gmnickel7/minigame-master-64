@@ -118,7 +118,7 @@ involved.
 **Fixes.**
 
 - `tables/s2_audio_hooks.json`: both `jal 0x80021ED8` with music 0x50 in the
-  result banner go through payload slot +0x80 (`s2_guest_bgm`,
+  result banner go through payload slot +0x88 (`s2_guest_bgm`,
   `payload/src/s2/entry.S`), which skips the call in the guest role and makes
   it otherwise. Native free play is unchanged (verified on the final build,
   see Tests).
