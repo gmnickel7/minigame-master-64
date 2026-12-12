@@ -29,7 +29,9 @@ RESIDENT_SIZE = 0xC000
 RESIDENT_ROM = 0x3FF0000  # inside Stadium 2's trailing 0xFF padding;
 # hard-coded in the "s2_bootstrap" hook
 S2_PAYLOAD_BASE = 0x807F5000  # RESIDENT_S2_BASE
-S2_PAYLOAD_LIMIT = 0x807FC000  # RESIDENT_END
+# RESIDENT_END minus the select screen's scratch (SEL_SCRATCH,
+# payload/include/control_block.h), which the menu blob fills at set-up
+S2_PAYLOAD_LIMIT = 0x807FBA00
 S2_PAYLOAD_MARKER = b"S2MG"  # at +0x38 of the blob
 SYMS = "../tables/s2_usa_symbols.ld"
 

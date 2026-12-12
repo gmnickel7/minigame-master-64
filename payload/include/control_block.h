@@ -19,6 +19,9 @@
  *   0x807F0000  switcher code and data          (RESIDENT_SWITCHER, <= 0x3000)
  *   0x807F3000  Stadium 1 engine payload        (RESIDENT_S1_BASE,  <= 0x2000)
  *   0x807F5000  Stadium 2 engine payload        (RESIDENT_S2_BASE,  <= 0x7000)
+ *   0x807FBA00  select screen scratch (SEL_SCRATCH): the menu blob's copy of
+ *               the preview records (+0) and the hand neighbours (+0x500),
+ *               filled at set-up; the Stadium 2 payload stays below it
  *   0x807FC000  end of the image copied from ROM; switcher stack above it
  *   0x807FE000  ControlBlock (this file)
  *   0x807FE100  switcher private state (saved registers and so on)
@@ -60,6 +63,7 @@
 #define RESIDENT_S1_BASE        0x807F3000 /* Stadium 1 payload is linked here */
 #define RESIDENT_S2_BASE        0x807F5000 /* Stadium 2 payload is linked here */
 #define RESIDENT_END            0x807FC000 /* end of the image copied from ROM */
+#define SEL_SCRATCH             0x807FBA00 /* select screen scratch, to 0x807FC000 */
 #define RESIDENT_SIZE           (RESIDENT_END - RESIDENT_BASE)
 #define SWITCHER_STACK_TOP      0x807FDFF0 /* switcher's private stack       */
 #define CONTROL_BLOCK_ADDR      0x807FE000 /* this structure                 */

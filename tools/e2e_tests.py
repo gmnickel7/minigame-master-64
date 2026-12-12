@@ -91,8 +91,8 @@ LEVELS = ["Easy", "Normal", "Hard", "Very Hard"]
 STATUS = {0: "IDLE", 1: "REQUESTED", 2: "RUNNING", 3: "DONE", 4: "ABORTED", 0x80: "ERROR"}
 # Select screen (s2-onescreen): one screen, slot k = launcher id k (0..11
 # Stadium 2, 12..20 Stadium 1) in a 7 x 3 grid, row by row.  Up/down wrap
-# within the column; left/right step through the ids (the end of a row goes on
-# to the next row, 20 -> 0).
+# within the column; left/right wrap within the row (the computer picker still
+# steps through the ids in order: its walk needs that).
 GRID_COLS, GRID_ROWS, GRID_GAMES = 7, 3, 21
 
 
@@ -101,8 +101,8 @@ def grid_neighbours(k: int) -> dict:
     return {
         "U": k - GRID_COLS if row > 0 else k + GRID_COLS * (GRID_ROWS - 1),
         "D": k + GRID_COLS if row < GRID_ROWS - 1 else k - GRID_COLS * (GRID_ROWS - 1),
-        "L": k - 1 if k > 0 else GRID_GAMES - 1,
-        "R": k + 1 if k < GRID_GAMES - 1 else 0,
+        "L": k - 1 if k % GRID_COLS > 0 else k + GRID_COLS - 1,
+        "R": k + 1 if k % GRID_COLS < GRID_COLS - 1 else k - (GRID_COLS - 1),
     }
 
 
@@ -2538,6 +2538,48 @@ def test_nopak(args) -> int:
     return s.finish("nopak")
 
 
+def test_topback(args) -> int:
+    """B on the top page does nothing (stock Stadium 2 left for its main
+    menu, which this ROM does not have); B on the Minigame Master page goes
+    back to the top page."""
+    s = Session(args)
+    emu = s.emu
+    s.to_top_menu()
+    emu.run_frames(60)
+    base = emu.read32(MENU_FRAG)
+    m0, x0 = menu_state(emu), s.ctx()
+    s.shot("topback_before")
+    for _ in range(3):
+        s.keys("B", wait=100)
+    m1, x1 = menu_state(emu), s.ctx()
+    s.shot("topback_after_B")
+    s.result["top"] = [m0, x0, m1, x1]
+    s.check(
+        x1["mode"] == x0["mode"] and emu.read32(MENU_FRAG) == base,
+        "B on the top page: no exit, no reload (ctx mode %d -> %d)" % (x0["mode"], x1["mode"]),
+    )
+    s.check(
+        m1 is not None and m0 is not None and m1["screen"] == m0["screen"],
+        "same menu screen after B (%s -> %s)" % (m0 and m0["screen"], m1 and m1["screen"]),
+    )
+    s.check(emu.read32(S2_STATE) == 10, "Stadium 2 still in its mini-game menu")
+    s.keys("D", wait=110)
+    s.keys("A", wait=140)  # MINIGAME MASTER page
+    xm = s.ctx()
+    s.shot("topback_master")
+    s.keys("B", wait=140)
+    xb = s.ctx()
+    s.shot("topback_master_B")
+    s.result["master"] = [xm, xb]
+    s.check(
+        xm["mode"] & 1 == 1 and xb["mode"] & 1 == 0,
+        "B on the Minigame Master page returns to the top page (ctx mode %d -> %d)"
+        % (xm["mode"], xb["mode"]),
+    )
+    s.check(emu.read32(MENU_FRAG) == base, "page change without reloading the menu")
+    return s.finish("topback")
+
+
 TESTS = {
     "boot": test_boot,
     "free": test_free,
@@ -2550,6 +2592,7 @@ TESTS = {
     "quit": test_quit,
     "nopak": test_nopak,
     "grid": test_grid,
+    "topback": test_topback,
 }
 
 
