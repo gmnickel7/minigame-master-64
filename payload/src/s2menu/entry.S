@@ -25,7 +25,7 @@ sel_table:
     nop
     /* +0x20 */ j sel_reset_stub        /* a0 = widget, t6 = context          */
     nop
-    /* +0x28 */ jr $ra                  /* (unused)                           */
+    /* +0x28 */ j sel_icon_clear        /* a0 = Gfx **, a1 = fill colour      */
     nop
     /* +0x30 */ j sel_cursor_id         /* -> game id 0..20 under the cursor  */
     nop

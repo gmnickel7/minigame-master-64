@@ -94,8 +94,12 @@ reloc entry survives loading. All 88 fragment headers are listed in the JSON.
 copy-protection check: it reads the ROM word at 0xB0000E38 and wants a fixed low
 half, otherwise it forces a bad state. That ROM word must stay where it is.
 
-- State 17 (boot): N64-logo fragment (ROM 0x10CF70–0x10D470, which also runs the
-  one-time init), then the intro fragment (ROM 0x33CB00–0x357D20), then state 1.
+- State 17 (boot, `func_80065B20`): N64-logo fragment (ROM 0x10CF70–0x10D470,
+  which also runs the one-time init), then the intro fragment (ROM
+  0x33CB00–0x357D20), then state 1. In this ROM the intro is skipped
+  (`s2_skip_intro`), state 1 becomes 10 (`s2_boot_to_minigames`), and on a boot
+  by the switcher the logo is replaced by its lasting work (`s2_boot_logo`, see
+  "N64 logo" below).
 - State 1: title and attract loop.
 - State 10: `func_800354B4(6,0,0); func_800727D4(0); set_state(3); func_800355D4()`
   – the whole mini-game mode is one call.
@@ -107,6 +111,7 @@ half, otherwise it forces a bad state. That ROM word must stay where it is.
 | `s2_force_4mb` | 0x80003340 | 0x0C01E858 | 0x3C020040 | never use RAM above 4 MB |
 | `s2_skip_intro` | 0x80065B88 | 0x0C01933A | nop | no intro movie |
 | `s2_boot_to_minigames` | 0x80065B94 | 0x24040001 | 0x2404000A | boot lands on the mini-game top menu about 200 frames after power-on (N64 logo still shows) |
+| `s2_boot_logo` | 0x80065B54 | 0x0C01933A | `jal` payload slot 16 | power-on and RESET: the logo as before; a boot by the switcher: no logo, about 120 frames sooner (see "N64 logo") |
 | `s2_loop_minigames` | 0x80065128 | 0x24040003 | 0x2404000A | B at the top menu reloads the same menu instead of leaving to the main game |
 
 The full, current hook list with the evidence for each is `tables/s2_hooks.json`
@@ -210,6 +215,10 @@ The payload (`payload/src/s2`, linked at 0x807F5000 in the resident region) sees
   sets `next = 255`; the launcher returns, the payload writes winner[],
   placing[] (1 winner / 2 others), status (DONE when the module returned 0 or 2
   and a result was recorded, else ABORTED) and calls `switcher_guest_return`.
+- Sound (docs/findings/audio.md): the guest starts the sound-effect sequence
+  itself (the menu does it natively), `tables/s2_audio_hooks.json` skips the
+  after-banner music in the guest role, and the queued fade-out is handed to
+  the audio thread and given 10 fields before the return (E).
 
 Evidence: `tools/s2_tests.py guest` with a stand-in switcher that plants the
 request at power-on. Every game 0..11 with ports HCCC, HHHH and CCCC reached the
@@ -218,11 +227,12 @@ guest return with `status = DONE` and winner flags equal to the captured ones
 2, 3 arrive in ctx+0x2181. Game 2 with four humans needs calm input (a human who
 holds A never lets Clear Cut Challenge drop a log): `--calm`.
 
-Guest boot time (E): from power-on of the Stadium 2 engine to the requested
-game's player set-up is 163 frames (about 2.7 s), the same in every run; the
-game's instruction screen is up by frame 330. The N64 logo of Stadium 2's boot is
-still shown in that time (no attempt to skip it). A switcher cold boot skips the
-IPL3 part, so on hardware it should be a little shorter.
+Guest boot time (E): with the stand-in switcher (boot from power-on), from
+power-on of the Stadium 2 engine to the requested game's player set-up was 163
+frames (about 2.7 s), the instruction screen up by frame 330, the N64 logo shown
+on the way. With the real switcher and `s2_boot_logo` the logo is gone and the
+instruction screen is up about 90 frames after the jump to the engine (see "N64
+logo" for the before/after numbers).
 
 ## Host role: Stadium 1 games inside Stadium 2's launcher (E, high)
 
@@ -412,6 +422,92 @@ the builder copies the nine names from the user's Stadium 1 ROM (Kids Club text
 at ROM 0x791B90, checked by SHA-1; "'S " written "'s " as Stadium 2 writes
 FURRET's). E: "COM wins CLEFAIRY SAYS!!" after a tie on id 13.
 
+## N64 logo on switcher boots (E, high)
+
+Problem: every cold boot of Stadium 2 by the switcher (a guest game picked in
+Who's the best?, or the host boot that ends Who's the best?) showed the
+"NINTENDO 64" logo screen, as at power-on.
+
+**The fragment** (ROM 0x10CF70–0x10D470, linked at 0x83F00000, entry +0x2F4,
+read from the ROM, R): inside a pool push/pop with tag `LGVW` it
+
+1. allocates the two display-list buffers (`func_80006CD0(0x10000, 0)`, tags
+   `DYN0`/`DYN1`) and a screen context (`func_800082E0(1,0,2,0,2,1)`);
+2. starts the message system with text banks 1 and 2 (`func_8004C09C(3)`,
+   pointer at 0x80097120);
+3. loads sprite bank 237 (the logo), a print buffer (`func_80047588(24, 0)`,
+   tag `PRNT`) and asset segment 1 from ROM 0x436E30–0x437D00;
+4. runs a frame loop with a four-step state machine: fade in; then the audio
+   preset `func_8002596C(10)` (four 0x0602xx00 commands to the audio thread);
+   two frames later the time is taken and the **one-time init
+   `func_80064F54`** runs; the logo stays until at least one second has passed
+   since that time; fade out;
+5. tears down everything from 1–3 (`func_80008574`, `func_80047610`,
+   `func_8004C398`, `func_80006D3C`) and pops `LGVW`.
+
+`func_80064F54` runs once per boot (flag 0x8009DE90, cleared by the game
+thread's init): `func_8004B6E0` (a 0xFD0-byte table from ROM into
+0x801270B0, own pool push `PMDB`), `func_80050BE0` (save data and settings,
+own push `BKUP`; it formats 14 strings with the message system), then
+`func_8005AEA0` inside its own push `GPAK`. The only call to it in the ROM is
+the fragment's (R).
+
+**Answer to the open question** (E): calling `func_80064F54` on its own is not
+enough. The first try (pool push, audio preset, init, pool pop) stopped the
+game thread (OSThread state 1, pc 0x8004C680 under `func_80050BE0`) on both
+the guest and the host boot: the init uses the message system the fragment
+starts. A static check of the init's call tree (268 functions) against what
+the fragment's set-up writes found only that pointer (0x80097120) besides
+heap and clock bookkeeping. With the message system around it, it works.
+
+**Hook `s2_boot_logo`** (0x80065B54, the `jal` of the fragment call, expects
+0x0C01933A; payload slot 16, `s2_boot_logo_hook` in `payload/src/s2/s2_main.c`):
+
+- `cb->switch_count == 0` (power-on or RESET: the switcher's init has just
+  copied the template; every switcher boot increments it): the original call,
+  same arguments (the fifth is already at 16(sp)). **Power-on is unchanged:
+  the logo still shows.** This was a choice: dropping the condition would skip
+  it at power-on too through the same code, but there the init would run right after the
+  game thread's start-up (`osContInit`) instead of after the logo's fade-in,
+  and that was not tried on hardware with a Transfer Pak or Controller Pak.
+- otherwise: push `LGVW`, `func_8004C09C(3)`, `func_8002596C(10)`,
+  `func_80064F54()`, `func_8004C398()`, pop `LGVW`. Same order as the
+  fragment, nothing drawn, no frames waited. Display lists, the logo's
+  sprites and segment and the print buffer are left out: nothing under the
+  init reads them, and the fragment frees them before it returns anyway.
+
+Evidence (`tools/e2e_tests.py --film 450`: a screenshot every 10 frames from
+each engine boot by the switcher, sheets `film*_sheet.png`):
+
+| Boot | Before (frames after the jump to the engine) | After |
+|---|---|---|
+| Stadium 2 guest, Rampage Rollout (forced pick, `--debug-trigger` build, `wtb_match --target 1 --picks s2:6`) | logo +40..+140, game dispatched +156, instruction screen +210 | no logo, dispatched +34, instruction screen +90 |
+| Stadium 2 guest, Barrier Ball picked by hand (`wtb_match --target 2 --hand s2:4`, release build) | (not run before) | no logo, dispatched +34, instruction screen +150 |
+| Stadium 2 guest, Eager Eevee / Pichu's Power Plant (release, roulette) | logo, instruction screen +260 / +220 | – |
+| Stadium 2 host after Quit in Who's the best? (`wtb_match --target 1 --quit-after 1`) | logo +40..+140, menu +220 | no logo, menu +100 |
+| power-on | logo +50..+140, menu +220 | unchanged |
+
+The guest's results came back as before (DONE, Stadium 1's results and star
+screens ran, `wtb_match` PASS), and the host boot opened the Minigame Master
+page. Also passing on the same release build: `boot`, `free`, `free --s1 0`,
+`champion`, `quit`, `reset`, `reset --phase s1game --after-s1`, `wtb` (its
+host boot: no logo, menu +100). `wtb_match --target 1 --hand s2:4` made no hand
+pick in these runs (the first pick was the roulette's every time, and a
+target of 1 ends the match after one game), hence the `--target 2` run.
+
+**One field of RAM on the screen at every engine start** (E, not fixed): both
+engines' libultra start the VI with the 320×240 mode at origin 0x80000280
+(`framep` = K0BASE) and turn it black one frame later. For one field the VI
+shows 0x80000280.., which is the engine's own code after a switcher boot. A
+per-frame trace of the VI registers after Stadium 1's cold boot: frame +3
+status 0x311E, origin 0x280, H_VIDEO 0x6C02EC; from +4 H_VIDEO 0 (blank) until
+the game's first picture. On a television that is one field of coloured
+noise; the same happens at power-on (where that RAM holds whatever IPL3 left).
+The harness's video core keeps returning its last picture while the VI is
+blanked, so in plain screenshots the noise seemed to last up to 60 frames;
+`--film` writes black for blanked fields (what a television shows). Removing
+the field would need a hook in each engine's VI start-up; not done.
+
 ## Large spans
 
 | ROM range | What | Evidence |
@@ -437,7 +533,6 @@ champion award scenes and the quiz modes will read more.
 - Which audio tables reference 0x4FB680–0x1550000, and whether mini-game mode
   ever reads below 0x107D810.
 - Module 0x86C.
-- Whether the N64 logo can be dropped by calling the one-time init directly.
 
 ## Not verified
 

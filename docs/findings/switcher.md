@@ -152,6 +152,19 @@ cartridge read went through the extent table to 0x4000000 and up), START,
 cold boot Stadium 2 (logo and intro play). Screenshots only; the intro movies
 were not compared frame by frame with the originals.
 
+Since `s2_boot_logo` (tables/s2_hooks.json; docs/findings/stadium2.md, "N64
+logo") a boot of Stadium 2 by the switcher shows no N64 logo: the boot state
+runs only the logo fragment's lasting work, about 120 frames sooner. The
+hook tells a switcher boot from power-on and RESET by `cb->switch_count`
+(non-zero after any `switcher_cold_boot` or `switcher_guest_call`; the
+switcher's init copies the template, which has 0). **(E)** `tools/e2e_tests.py
+--film`: Stadium 2 guest and host boots without the logo; Stadium 1 booted as
+a guest (`free --s1 0`) or for Who's the best? shows no logo or intro either
+(its payload goes from the top of its state loop to the launcher or Kids
+Club). Both engines show one field of their own RAM when their libultra starts
+the VI (stadium2.md, "One field of RAM on the screen"), which the switcher
+cannot prevent; not fixed.
+
 ## Guest call: parking the host
 
 `switcher_guest_call()` is an ordinary function call for the host. The caller
@@ -203,7 +216,10 @@ Details that mattered:
   with an empty DAC and simply queues its next buffer. **(E)** After each
   resume the host wrote AI_LEN 120 times in 120 frames and never rewrote the
   rate registers; no hang. Whether there is an audible click cannot be judged
-  in the harness **(N)**.
+  in the harness **(N)**. What each engine still plays at the park and
+  resume is now measured with the audio capture (docs/findings/audio.md):
+  both sides of a Stadium 2 guest call are faded and silent at the switch
+  **(E)**; a Stadium 2 host still cuts its menu music at the park **(E)**.
 - **Controllers.** The saved PIF RAM is the host's last command block with
   answers. The error bits are cleared, the block is written back with the
   "new commands" flag, and the interface parses it again. **(E)** The resumed

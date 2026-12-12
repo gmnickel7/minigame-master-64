@@ -10,6 +10,7 @@
  * switcher.
  */
 #include "s2.h"
+#include "os_sleep.h"
 
 u8  s2_role;
 u8  s2_guest_game;
@@ -110,7 +111,24 @@ void s2_launcher_hook(void) {
     }
 
     s2_capture_count = 0;
+    /* Sound effects.  The engine plays them through a sequence of its own
+     * (seq 9 on sequence player 2), which the mini-game menu starts when it
+     * opens (module 0x87E's entry: play-sound with the special id 0xFFF).
+     * The guest goes from the boot straight to the game without the menu,
+     * so start it the same way here; without it every effect that goes
+     * through that player is silent (e.g. Rampage Rollout's hits).  The
+     * state-10 handler has already reset the audio heap for the mini-game
+     * mode and started the other players, as on a native launch. */
+    s2_sound_play(S2_SOUND_SFX_START);
     s2_minigame_launcher(1);          /* returns when the game is over */
+    /* The launcher's exit has queued a fade-out (6 frames) for every
+     * sequence player, but queued audio commands only reach the audio
+     * thread when a frame hands them over, and no frame follows here.  Hand
+     * them over, then let the fade happen before the switcher stops the
+     * audio interface, instead of cutting whatever still sounds (the
+     * winner's fanfare, still ringing when A dismissed the banner). */
+    s2_audio_flush();
+    os_sleep_fields(S2_GUEST_EXIT_WAIT);
 
     s2_report_results(s2_last_ret);
     cb->role = CB_ROLE_GUEST_RETURN;
@@ -140,4 +158,50 @@ void s2_return_menu_hook(u8 *ctx) {
     ctx[CTX_MODE] = 3;
     cb->return_menu = CB_RETURN_TITLE;
     cb->checksum = cb_checksum(cb);
+}
+
+/* Hook "s2_boot_logo": the boot state's (17) call of the N64-logo fragment
+ * (func_80065B20 at 0x80065B54: s2_fragment_load_and_call(idx, 0x10CF70,
+ * 0x10D470, 0, 0); the fifth argument is at 16(sp) of the caller).
+ *
+ * Inside its own pool push/pop ("LGVW") the fragment sets up display lists,
+ * the message system (func_8004C09C(3): text banks 1 and 2), the logo's
+ * sprite bank and asset segment and a print buffer, fades the logo in,
+ * queues the audio preset func_8002596C(10), runs the engine's one-time init
+ * func_80064F54 (flag 0x8009DE90: save data and settings, Pokemon data
+ * table, Game Pak check; it formats 14 strings with the message system, so
+ * that system must be up), holds the logo for at least a second, fades out
+ * and tears everything down again (func_8004C398 ends the message system).
+ *
+ * When the switcher has booted this engine (a guest game, or the host after
+ * a mode of the other engine; cb->switch_count != 0) the console was
+ * switched on long ago and the logo has been seen: run only the parts that
+ * last, in the fragment's order, and show nothing.  At power-on and after
+ * RESET (switch_count is 0: the switcher's init has just copied the
+ * template) the original fragment runs. */
+#define POOL_TAG_LGVW 0x4C475657u               /* "LGVW", the fragment's tag */
+#define MSG_BANKS_1_2 3                         /* func_8004C09C flags         */
+#define AUDIO_PRESET_LOGO 10
+
+extern s32  s2_fragment_load_and_call(s32 idx, u32 rom_start, u32 rom_end, s32 a, s32 b);
+extern void main_pool_push_state(u32 tag);
+extern void main_pool_pop_state(u32 tag);
+extern void s2_msg_system_start(s32 flags);
+extern void s2_msg_system_end(void);
+extern void s2_audio_preset(s32 preset);
+extern void s2_game_one_time_init(void);
+
+void s2_boot_logo_hook(s32 idx, u32 rom_start, u32 rom_end, s32 a, s32 b) {
+    const volatile ControlBlock *cb = gControlBlock;
+
+    if (cb->magic != CB_MAGIC || cb->switch_count == 0) {
+        s2_fragment_load_and_call(idx, rom_start, rom_end, a, b);
+        return;
+    }
+    main_pool_push_state(POOL_TAG_LGVW);
+    s2_msg_system_start(MSG_BANKS_1_2);
+    s2_audio_preset(AUDIO_PRESET_LOGO);
+    s2_game_one_time_init();
+    s2_msg_system_end();
+    main_pool_pop_state(POOL_TAG_LGVW);
 }

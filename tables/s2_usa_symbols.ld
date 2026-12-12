@@ -37,6 +37,9 @@ PROVIDE(func_800354B4 = 0x800354B4);
 PROVIDE(func_800355D4 = 0x800355D4);
 PROVIDE(s2_menu_rng_seed = 0x80035700);
 PROVIDE(s2_menu_rng_next = 0x8003570C);
+PROVIDE(s2_audio_preset = 0x8002596C);       /* func_8002596C(n): queues four audio commands (0x0602xx00) for preset n */
+PROVIDE(s2_msg_system_start = 0x8004C09C);   /* func_8004C09C(flags): message system up (bit 0 text bank 1, bit 1 bank 2); pointer at 0x80097120 */
+PROVIDE(s2_msg_system_end = 0x8004C398);     /* func_8004C398(): clears that pointer (memory goes with the caller's pool pop) */
 PROVIDE(s2_text_get = 0x8004C874);           /* (bank, entry) -> text of a message file entry */
 PROVIDE(s2_sprite_bank_load = 0x8004C8C0);
 PROVIDE(s2_sprite_get = 0x8004C990);
@@ -131,3 +134,6 @@ PROVIDE(__osContLastCmd = 0x8012B590);
 PROVIDE(__osContPifRam = 0x8012B550);
 PROVIDE(s2_audio_frequency = 0x8011EA6E);
 PROVIDE(s2_audio_reset = 0x80011E7C);
+PROVIDE(s2_bgm_play = 0x80021ED8);       /* background music by the game's music id (sequence = table[id] + 39) */
+PROVIDE(s2_audio_flush = 0x800187AC);    /* send the queued audio commands to the audio thread (osSendMesg, no block) */
+PROVIDE(s2_sound_play = 0x80027EE0);     /* play-sound wrapper; ids 0xFFD/0xFFE/0xFFF restart/stop/start the SFX sequence (docs/findings/audio.md) */

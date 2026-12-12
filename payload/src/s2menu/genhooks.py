@@ -90,7 +90,7 @@ hook('menu_help_table',0x87E197B4,[0,2,0,0,3,0],
 # the select screen is set up.  Slot k shows launcher id k; tables at fixed offsets (selpage.h).
 SEL_BASE=0x807FF000; SEL_SIZE=0x1000          # Expansion Pak RAM 0x807FF000..0x80800000 (unclaimed)
 SEL_ROM=0x3FEE000                               # Stadium 2 trailing padding, before the switcher span
-SEL_INIT, SEL_ICON, SEL_FADE, SEL_NAMES, SEL_RESET = (SEL_BASE+o for o in (0,8,0x10,0x18,0x20))
+SEL_INIT, SEL_ICON, SEL_FADE, SEL_NAMES, SEL_RESET, SEL_CLEAR = (SEL_BASE+o for o in (0,8,0x10,0x18,0x20,0x28))
 SEL_NB=SEL_BASE+0x40; SEL_PV=SEL_BASE+0x98; SEL_REST=SEL_BASE+0x140; SEL_START=SEL_BASE+0x23C
 GAMES=21
 SLOT_SCALE=0x3F10                               # f32 0.5625 (was 0.625): 36-unit icons on a 40-unit grid
@@ -135,6 +135,10 @@ hook('sel_slot_init_loop',0x87E06C54,f'li $s3,{GAMES}',S+'slot set-up loop (one 
 hook('sel_icon_loop',0x87E0685C,f'li $s7,{GAMES}',S+'icon render loop (icon into each slot texture) runs for 21 slots',P,expect=[0x2417000C])
 hook('sel_icon_index',0x87E068A4,f'jal 0x{SEL_ICON:x}',
      S+'icon loop asks sel_icon(slot) for the bank 370 sprite instead of the 12-entry slot table accessor 0x87E067F0 (12..20: the Stadium 1 icons)',P,expect=[0x0DF819FC])
+hook('sel_icon_clear',0x87E06870,f'jal 0x{SEL_CLEAR:x}',
+     S+'icon loop clears the slot texture through sel_icon_clear (only on the first pass after set-up) instead of calling the fill 0x80007820 every frame: '
+       'a per-frame clear followed by the sprite and, later in the same display list, the load of that texture shows the cleared rows as stripes on renderers that run RDP commands in parallel batches (angrylion-plus: slot 17)',
+     'emulator: angrylion-plus default settings, 21 slots over many frames and cursor positions, free play and Champion (docs/findings/ui.md)',expect=[0x0C001E08])
 hook('sel_ready_loop',0x87E06E5C,f'slti $at,$a1,{GAMES}',S+'"all slots in place" test checks 21 slots',P,expect=[0x28A1000C])
 hook('sel_slot_scale',0x87E063A4,f'lui $at,0x{SLOT_SCALE:x}',S+'slot nodes are drawn at scale 0.5625 (was 0.625) so 21 fit',P,expect=[0x3C013F20])
 hook('sel_slot_tables',0x87E063E4,f'lui $t0,0x{hi(SEL_START):x}\n lui $t1,0x{hi(SEL_REST):x}\n addiu $t1,$t1,{lo(SEL_REST)}\n addiu $t0,$t0,{lo(SEL_START)}',

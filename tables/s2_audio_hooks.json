@@ -1,0 +1,34 @@
+{
+ "note": "Stadium 2 (USA) hooks for sound in the guest role (a Stadium 2 game run for Stadium 1's Who's the best?). Targets are slots of the Stadium 2 payload's fixed jump table (payload/src/s2/entry.S, slot +0x88 = 0x807F5088). docs/findings/audio.md has the evidence. Addresses and the expected original words only.",
+ "rom": "s2",
+ "hooks": [
+  {
+   "name": "s2_guest_bgm_after_banner_1",
+   "what": "shared mini-game library (module 0x87F + 0xA530, ROM 0x32D1A0), result banner update: the `jal` that starts the after-banner music (music id 0x50 -> sequence 119) 120 frames after the banner goes through payload slot +0x88, which skips it in the guest role and calls the engine's music function (0x80021ED8) otherwise. The delay slot (li a0,80) is kept. The jal target is below 0x81000000, so the fragment loader does not relocate the word",
+   "confirmed": "E: e2e wtb_match --audio --picks s2:N --target 1 on a debug-trigger build, guest games 0..11: no music 0x50 / sequence 119 between the result and the guest return (before the hook: started 222 frames after the result and heard for 26 frames until the switch cut it); e2e free --s2 1 --audio on the release build: music 0x50 still starts 228 frames after the result, through this hook",
+   "rom_offset": "0x32D1A0",
+   "expect": [
+    "0x0C0087B6",
+    "0x24040050"
+   ],
+   "replace": [
+    "jal 0x807F5088",
+    "keep"
+   ]
+  },
+  {
+   "name": "s2_guest_bgm_after_banner_2",
+   "what": "same function (module 0x87F + 0xA598, ROM 0x32D208): the `jal` that starts the same music when A dismisses the banner before the 120 frames are up; same payload slot",
+   "confirmed": "E: as s2_guest_bgm_after_banner_1",
+   "rom_offset": "0x32D208",
+   "expect": [
+    "0x0C0087B6",
+    "0x24040050"
+   ],
+   "replace": [
+    "jal 0x807F5088",
+    "keep"
+   ]
+  }
+ ]
+}
