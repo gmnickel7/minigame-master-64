@@ -288,7 +288,7 @@ static s32 s1_run_game_select(u8 *k, s32 id, u32 rom_start, u32 rom_end, s32 cod
 
 /* Run Stadium 2 game `id` as a guest, with this session's players and
  * difficulty.  Returns the guest call's result. */
-static s32 s1_play_s2_game(u8 *k, int id) {
+__attribute__((unused)) static s32 s1_play_s2_game(u8 *k, int id) {
     volatile ControlBlock *cb = gControlBlock;
     u8 mode = cb->mode, host = cb->host_engine;
     u32 humans = 0, i;
@@ -397,7 +397,15 @@ static s32 s1_wtb_selector(s32 id, u32 rom_start, u32 rom_end, s32 code, s32 las
          * select screen has faded out and freed everything), Stadium 2 runs
          * the game, this engine resumes here and shows the end of the game
          * the way its own games do. */
+#ifdef S1_TEST_FAKE_S2
+        /* Test builds only (EXTRA_CFLAGS): no engine switch, port 4 "won". */
+        for (i = 0; i < 4; i++) {
+            cb->winner[i] = i == 3;
+        }
+        code = s1_wtb_results(k, CB_STATUS_DONE);
+#else
         code = s1_wtb_results(k, s1_play_s2_game(k, g));
+#endif
         if (code == S1_CODE_TOP_MENU) {
             cb->return_reason = CB_EXIT_QUIT;
             return 0;

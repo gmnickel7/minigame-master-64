@@ -365,6 +365,26 @@ void s1_sel_frame(void) {
 
 /* ---- the end-of-game sequence after a Stadium 2 game -------------------- */
 
+/* A Kids Club game's scene graph loads its lights every frame before the
+ * overlay draws; the overlay's lit, environment-mapped stars rely on that
+ * (without any light state the RSP task never finishes).  The pseudo-game
+ * has no scene, so it loads one directional light and an ambient light:
+ * F3DEX2 gSPNumLights(1), gSPLight(dir, 1), gSPLight(amb, 2). */
+static const u8 results_lights[32] __attribute__((aligned(16))) = {
+    0xC8, 0xC8, 0xC8, 0, 0xC8, 0xC8, 0xC8, 0, 0x28, 0x28, 0x5A, 0, 0, 0, 0, 0,   /* directional */
+    0x50, 0x50, 0x50, 0, 0x50, 0x50, 0x50, 0, 0, 0, 0, 0, 0, 0, 0, 0,            /* ambient */
+};
+
+static void results_lights_load(void) {
+    u32 **head = (u32 **)DISPLAY_LIST_HEAD;
+    u32 *p = *head;
+    u32 phys = (u32)results_lights & 0x1FFFFFFF;
+    p[0] = 0xDB020000; p[1] = 24;              /* G_MOVEWORD G_MW_NUMLIGHT NUML(1) */
+    p[2] = 0xDC08060A; p[3] = phys;            /* G_MOVEMEM G_MV_LIGHT light 1 */
+    p[4] = 0xDC08090A; p[5] = phys + 16;       /* G_MOVEMEM G_MV_LIGHT light 2 */
+    *head = p + 6;
+}
+
 static void results_frame(u8 *k) {
     if (fade_state() == 0) {
         cont_start_read();
@@ -374,6 +394,7 @@ static void results_frame(u8 *k) {
     frame_begin();
     clear_colour(DISPLAY_LIST_HEAD, 0);
     clear_depth(DISPLAY_LIST_HEAD, 0, 0, 320, 240);
+    results_lights_load();
     ((void (*)(void))(k + K_FUNC_OVERLAY))();
     frame_end();
 }
