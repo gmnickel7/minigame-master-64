@@ -21,6 +21,9 @@
  *   preview   the menu reads its preview records from sel_preview_active;
  *             page 1 has none, so no model is shown
  *   result    sel_commit() stores 12..20 for a Stadium 1 game
+ *   Champion  the Stadium 2 payload's roulette, played mask and CPU picker
+ *             work with game ids 0..20 through sel_cursor_id() and
+ *             sel_goto(), which turn the page as an id crosses 11/12
  *
  * The blob is reloaded from the cartridge each time the screen is set up,
  * so every variable below starts from its initial value then.
@@ -74,9 +77,12 @@ static inline s32 *cursor(u8 *w)
     return (s32 *)(w + W_CURSOR);
 }
 
+/* PLAY A MINI-GAME (0) and MINI-GAME CHAMPION (1): both pick from all 21
+ * games (the Stadium 2 payload's Champion pick counts 21 when this blob is
+ * in the ROM). */
 static s32 page_allowed(u8 *w)
 {
-    return ctx_of(w)[CTX_MODE] == 0;
+    return ctx_of(w)[CTX_MODE] <= 1;
 }
 
 /* Can a page flip happen now? (PLAY A MINI-GAME, picked by hand, open.) */
@@ -263,4 +269,44 @@ s32 sel_reset(u8 *w)
         applied = -1;
     copy_bytes(sel_nb_active, page ? nb_page1 : nb_page0, sizeof(sel_nb_active));
     return k;
+}
+
+/* Entry +0x30: game id 0..20 under the cursor of the current select
+ * widget (what sel_commit would store). */
+s32 sel_cursor_id(void)
+{
+    u8 *w = g_widget;
+    s32 k;
+
+    if (w == 0)
+        return 0;
+    k = *cursor(w);
+    if (page && k >= 0 && k < SLOTS && page2_slot[k] >= 0)
+        return S1_FIRST_ID + page2_slot[k];
+    return k;
+}
+
+/*
+ * Entry +0x38: show the page that holds game `id` (0..20) and return its
+ * slot there.  move != 0: also put the cursor on it (roulette step).
+ * move == 0: the cursor stays (a CPU picker walks to the slot), but if its
+ * slot is empty on the new page it goes to the nearest used one.
+ */
+s32 sel_goto(s32 id, s32 move)
+{
+    u8 *w = g_widget;
+    s32 want = id >= S1_FIRST_ID ? 1 : 0;
+    s32 slot = want ? slot_of_game(id - S1_FIRST_ID) : id;
+
+    if (w == 0 || id < 0 || id >= S1_FIRST_ID + S1_GAMES)
+        return 0;
+    if (want != page) {
+        page = want;
+        if (page && page2_slot[*cursor(w)] < 0)
+            *cursor(w) = slot_of_game(S1_GAMES - 1);
+        apply_page();
+    }
+    if (move)
+        *cursor(w) = slot;
+    return slot;
 }

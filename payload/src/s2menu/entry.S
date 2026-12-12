@@ -28,6 +28,10 @@ sel_table:
     nop
     /* +0x28 */ j sel_plate_stub        /* name plate draw, s2 = plate index  */
     nop
+    /* +0x30 */ j sel_cursor_id         /* -> game id 0..20 under the cursor  */
+    nop
+    /* +0x38 */ j sel_goto              /* a0 = id, a1 = move cursor -> slot  */
+    nop
     /* Tables the menu fragment reads directly; fixed addresses. */
     .balign 0x40
     .globl sel_nb_active
