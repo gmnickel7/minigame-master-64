@@ -6,7 +6,7 @@ the console's whole RAM, the CPU registers, where the CPU is stuck, and the
 last 600 frames of game state. It needs Project64 3.0.x on Windows and the
 script `tools/pj64/mm64_capture.js`.
 
-Files go to `C:\Users\garre\Claude\MinigameMaster64\captures\<tag>\`
+Files go to `C:\Users\garre\Claude\NetplayScratch\captures\<tag>\`
 (change `OUT_DIR` at the top of the script for another folder):
 
 | File | Contents |
@@ -23,7 +23,7 @@ Files go to `C:\Users\garre\Claude\MinigameMaster64\captures\<tag>\`
    A **Debugger** menu appears.
 3. Copy `mm64_capture.js` into Project64's `Scripts` folder (next to
    `Project64.exe`; create it if missing). The kit folder
-   `C:\Users\garre\Claude\MinigameMaster64` always has the latest copy.
+   `C:\Users\garre\Claude\NetplayScratch` always has the latest copy.
 
 ## Each capture
 

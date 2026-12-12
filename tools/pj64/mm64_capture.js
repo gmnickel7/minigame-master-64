@@ -8,7 +8,7 @@
 //
 // Set OUT_DIR below if your folder is different.
 
-var OUT_DIR = "C:/Users/garre/Claude/MinigameMaster64/captures";
+var OUT_DIR = "C:/Users/garre/Claude/NetplayScratch/captures";
 
 var RING = 600;
 var ring = [];
