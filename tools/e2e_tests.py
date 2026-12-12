@@ -164,10 +164,10 @@ class Session:
             else:
                 self.emu.press(KEYS[ch], hold=hold, after=wait)
 
-    def mash(self, frames: int, ports=(0,)):
+    def mash(self, frames: int, ports=(0,), choices=None):
         """Random input on the human ports for `frames` frames (A often)."""
-        choices = [H.A, H.A, H.B, 0, H.A | H.D_UP, H.D_LEFT, H.D_RIGHT, H.D_DOWN, H.Z,
-                   H.A, H.C_LEFT, H.C_RIGHT, H.R, 0]
+        choices = choices or [H.A, H.A, H.B, 0, H.A | H.D_UP, H.D_LEFT, H.D_RIGHT, H.D_DOWN, H.Z,
+                              H.A, H.C_LEFT, H.C_RIGHT, H.R, 0]
         done = 0
         while done < frames:
             for p in ports:
@@ -693,6 +693,8 @@ K_STARS = 0xFA40
 K_OVERLAY_STATE = 0xFC40
 DEBUG_CMD = ST + 4
 FORCE_PICK = 0x800
+F39_S1 = 0x15                            # Stadium 1 gFragments slot of the select module 0x825
+SEL_NONE = 0xFFFFFFFF
 
 
 def game_name(g: int) -> str:
@@ -709,11 +711,28 @@ def _parse_picks(text: str | None) -> list[int]:
     return out
 
 
-def _wtb_setup(s: Session, level: int, target: int, first_pick: int | None = None):
-    s.keys("D", wait=110)
-    s.keys("A", wait=140)
-    s.keys("A", wait=10)                  # WHO'S THE BEST?
+def _wtb_setup(s: Session, level: int, target: int, first_pick: int | None = None,
+               orig: bool = False):
+    if orig:
+        # the unmodified Stadium 1 (docs/findings/harness.md): power-on to
+        # Kids Club's "Pick a game / Who's the best?", then the lower button
+        s.emu.run_frames(700)
+        s.keys("S", wait=120)
+        s.keys("S", wait=120)
+        s.keys("A", wait=150)             # main menu
+        s.keys("A", wait=150)             # map
+        s.keys("RDL", wait=60)            # Kids Club
+        s.keys("A", wait=300)
+        s.emu.press(H.stick(0, -70), hold=12, after=60)   # this menu reads the stick
+        s.shot("m_orig_kids_club")
+        s.keys("A", wait=10)              # WHO'S THE BEST?
+    else:
+        s.to_top_menu()
+        s.keys("D", wait=110)
+        s.keys("A", wait=140)
+        s.keys("A", wait=10)              # WHO'S THE BEST?
     s.emu.run_frames(600)
+    s.shot("m_player_screen")
     s.keys("A", wait=120)                 # Ready! -> COM LEVEL (cursor on Normal)
     moves = 1 - level
     s.keys(("D" if moves > 0 else "U") * abs(moves), wait=40)
@@ -741,18 +760,32 @@ def test_wtb_match(args) -> int:
     instead, which must leave to Stadium 2's Minigame Master page."""
     s = Session(args)
     emu = s.emu
-    s.to_top_menu()
+    orig = bool(args.orig)
     w = Watch(s)
-    emu.add_exec_breakpoint(s.sym["s1_wtb_results"], lambda e, pc: (w.add("s1_results"), False)[1])
+    if orig:
+        emu.clear_breakpoints()           # the payload's addresses mean nothing there
+    else:
+        emu.add_exec_breakpoint(s.sym["s1_wtb_results"],
+                                lambda e, pc: (w.add("s1_results"), False)[1])
     picks = _parse_picks(args.picks)
     debug = bool(s.manifest.get("debug_trigger") or s.manifest.get("debug"))
-    if picks and not debug:
+    if picks and (orig or not debug):
         s.check(False, "--picks needs a --debug-trigger build")
         return s.finish(args.name or "wtb_match")
-    _wtb_setup(s, args.level, args.target, picks[0] if picks else None)
+    # --s1-only: no L/R/Z in the mashed input, so a human picker stays on
+    # Stadium 1's page (for the comparison with the unmodified Stadium 1)
+    choices = [H.A, H.A, H.B, 0, H.A | H.D_UP, H.D_LEFT, H.D_RIGHT, H.D_DOWN, H.A,
+               H.C_LEFT, H.C_RIGHT, 0] if args.s1_only else None
+    _wtb_setup(s, args.level, args.target, picks[0] if picks else None, orig)
+    k = _kids(s)
+    mode = struct.unpack(">h", emu.read(k + K_MODE, 2))[0] if k else None
+    s.check(mode == 1, "Kids Club in Who's the best? mode (K_MODE %s)" % mode)
     played, stars, pi = [], [0, 0, 0, 0], 1 if picks else 0
-    last = emu.read32(V_LAST_GAME)
-    frames, started, shots = 0, set(), 0
+    flow: list = []                       # per game: overlay states seen, in order
+    last_ov = 0
+    sel_slot, sel_seen = -1, False
+    last = SEL_NONE if orig else emu.read32(V_LAST_GAME)
+    frames, started, shots, s1_start, sel_shots = 0, set(), 0, [], 0
     champion = quit_sent = False
     end_frame = None
     while frames < args.max_frames:
@@ -762,12 +795,12 @@ def test_wtb_match(args) -> int:
                 s.log("  force next pick: %s" % game_name(picks[pi]))
                 pi += 1
         k = _kids(s)
-        ov = struct.unpack(">h", emu.read(k + K_OVERLAY_STATE, 2))[0] if k else 0
+        ov = struct.unpack(">i", emu.read(k + K_OVERLAY_STATE, 4))[0] if k else 0
         in_s2 = False
         call = w.last("guest_call")
         if call is not None and call["cb"]["target"] == 2:
             in_s2 = not any(ev["kind"] == "guest_return" for ev in w.events[w.events.index(call):])
-        if ov != 0 and not in_s2:
+        if 1 <= ov <= 5 and not in_s2:   # 6 = finished; it stays until the next game
             # Stadium 1's end-of-game overlay: A only (B/Down would reach Quit)
             if ov == 3 and args.quit_after and len(played) >= args.quit_after and not quit_sent:
                 emu.run_frames(30)
@@ -779,24 +812,58 @@ def test_wtb_match(args) -> int:
             else:
                 emu.press(H.A, after=26)
             frames += 30
+            if args.verbose:
+                s.shot("m_ov_%05d_s%d" % (emu.frame, ov))
         else:
-            s.mash(60)
+            s.mash(60, choices=choices)
             frames += 60
+        if k and ov != last_ov:
+            if ov != 0:
+                if last_ov in (0, 6) or not flow:
+                    flow.append([])
+                flow[-1].append(ov)
+            last_ov = ov
         if in_s2:
             d = next((ev for ev in w.events[w.events.index(call):] if ev["kind"] == "dispatch"
                       and 0 <= ev["next"] < 12), None)
             if d is not None and d["frame"] not in started and emu.frame >= d["frame"] + 330:
                 started.add(d["frame"])
                 emu.press(H.START, after=60)
-        # no START in Stadium 1's games: mashing in their pause menu can reach
-        # Quit, which ends the session (set-up screen, stars cleared)
-        g = emu.read32(V_LAST_GAME)
+        elif s1_start and emu.frame >= s1_start[0]:
+            # a Stadium 1 game's instruction screen wants START; a pause menu
+            # that START opens instead is closed by A ("Continue" is first)
+            s1_start.pop(0)
+            emu.press(H.START, after=20)
+            for _ in range(3):
+                emu.press(H.A, after=12)
+        if orig:
+            # the unmodified game: the select module's cursor slot when it is
+            # freed is the pick (page 0 only: slot j = Stadium 1 game j)
+            fv = emu.read32(G_FRAGMENTS_S1 + F39_S1 * 8)
+            if 0x80000000 <= fv < 0x80400000:
+                sel_seen = True
+                sel_slot = struct.unpack(">h", emu.read(fv + 0xA28E, 2))[0]
+                g = last
+            elif sel_seen:
+                sel_seen = False
+                g = 12 + sel_slot if 0 <= sel_slot < 9 else last
+            else:
+                g = last
+        else:
+            g = emu.read32(V_LAST_GAME)
         if g != last and g < 21:
+            if g >= 12:
+                s1_start = [emu.frame + 300, emu.frame + 650]
             played.append(g)
             s.log("  [%d] pick %d: %s" % (emu.frame, len(played), game_name(g)))
             s.shot("m_pick_%02d" % len(played))
         last = g
-        if k:
+        fv = emu.read32(G_FRAGMENTS_S1 + F39_S1 * 8)
+        if not in_s2 and 0x80000000 <= fv < 0x80400000 and sel_shots < 4 * (len(played) + 1) \
+                and frames % 120 == 0:
+            s.shot("m_sel_%02d_%d" % (len(played) + 1, sel_shots % 4))
+            sel_shots += 1
+        if k and not in_s2:
             st = list(struct.unpack(">4h", emu.read(k + K_STARS, 8)))
             if st != stars and all(0 <= x <= 9 for x in st):
                 stars = st
@@ -812,8 +879,12 @@ def test_wtb_match(args) -> int:
             break
         if quit_sent and w.last("cold_boot") and w.last("cold_boot")["engine"] == 2:
             break
-    s.result.update(picks=played, stars=stars, events=w.events)
+    s.result.update(picks=played, stars=stars, events=w.events, flow=flow)
     s.log("  played: %s" % [game_name(g) for g in played])
+    s.log("  end-of-game overlay states per game: %s" % flow)
+    if orig:
+        s.check(champion, "a player reached the win target %d: stars %s" % (args.target, stars))
+        return s.finish(args.name or "wtb_match")
     s2_calls = [ev for ev in w.events if ev["kind"] == "guest_call" and ev["cb"]["target"] == 2]
     s2_played = [g for g in played if g < 12]
     s.check(emu.read32(V_ART_OK) == 1, "Stadium 2 select art read and its magic checked")
@@ -984,6 +1055,10 @@ def main() -> int:
     ap.add_argument("--picks", help="wtb_match: forced picks, e.g. s2:10,s1:7 (debug-trigger builds)")
     ap.add_argument("--target", type=int, default=3, help="wtb_match: win target")
     ap.add_argument("--quit-after", type=int, default=0, help="wtb_match: Quit after game N")
+    ap.add_argument("--orig", action="store_true", help="wtb_match: --rom is the unmodified "
+                    "Stadium 1 (any manifest; power-on through its own menus)")
+    ap.add_argument("--s1-only", action="store_true", help="wtb_match: no page flips in the "
+                    "mashed input")
     ap.add_argument("test", choices=sorted(TESTS))
     args = ap.parse_args()
     return TESTS[args.test](args)

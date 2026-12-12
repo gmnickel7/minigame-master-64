@@ -81,10 +81,12 @@
 #define DEBUG_CMD_FAKE_RETURN 0x400 /* Stadium 2 running as a guest without
                                        its payload: report "port 1 won" and
                                        return to the parked host              */
-#define DEBUG_CMD_FORCE_PICK  0x800 /* | Stadium 2 game id + 1: Stadium 1's
-                                       Who's the best? (mode entry) plays this
-                                       Stadium 2 game as its next random pick;
-                                       any other value: keeps Stadium 1's pick */
+#define DEBUG_CMD_FORCE_PICK  0x800 /* | combined game id + 1 (0..11 Stadium 2
+                                       game id, 12..20 Stadium 1 select slot
+                                       0..8): Stadium 1's Who's the best? lands
+                                       its next roulette or COM pick on it (a
+                                       human picker still picks by hand); the
+                                       payload clears the command when used */
 
 /* ---- SwitcherConfig (SWITCHER_CONFIG, inside the blob) ---- */
 #define CFG_ENGINE_SIZE   0x20
