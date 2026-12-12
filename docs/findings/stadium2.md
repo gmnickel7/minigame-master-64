@@ -243,9 +243,12 @@ After a foreign game:
   `cb->winner[]`, then `func_800723FC(2)`: one winner gets the coins the die
   promised and the next die is rolled; a tie or no winner runs the engine's own
   tie-break quiz among the flagged players (or everybody), then coins.
-- ABORTED (Quit from Stadium 1's pause menu): free play → `func_800723FC(0)`
-  (what "Play a different game" does: back to the select screen); Champion →
-  `func_800723FC(1)` (what "Quit" does in a native game: the match ends, top menu).
+- ABORTED (Quit from Stadium 1's pause menu): `func_800723FC(1)`, what "Quit"
+  does in a native game, in free play and Champion alike: back to the top menu
+  (a Champion match ends). Until champ-verify, free play used
+  `func_800723FC(0)` ("Play a different game", back to the select screen);
+  changed so both land where a native game's Quit does (E, e2e `quit`, see
+  integration.md).
 - `s2_award_guard` (0x80072600): the Champion post-game credits the winner's
   Pokémon through a 12-entry per-game pointer table; for 12..20 it would follow a
   null pointer and hang (E). The guard skips the call for ids ≥ 12.

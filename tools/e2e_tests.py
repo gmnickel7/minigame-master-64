@@ -243,6 +243,7 @@ class Watch:
         self.s = s
         self.events: list[dict] = []
         self.hash_ram = hash_ram
+        self.force_winner = None          # champ_full --force-tie
         emu = s.emu
         emu.clear_breakpoints()
         emu.add_exec_breakpoint(DISPATCH, self.on_dispatch)
@@ -297,6 +298,12 @@ class Watch:
                 kw["s1_difficulty"] = struct.unpack(">h", e.read(k + K_DIFFICULTY, 2))[0]
                 kw["s1_mode"] = struct.unpack(">h", e.read(k + K_MODE, 2))[0]
             kw["s1_unmapped"] = e.read32(S1_UNMAPPED)
+            if self.force_winner and kw["cb"]["status"] == 3:
+                # test injection: a tie as Stadium 1's result, so that the
+                # Champion post-game has to run its tie-break quiz
+                e.write(CB + C.CB_WINNER, bytes(self.force_winner))
+                kw["forced_winner"] = list(self.force_winner)
+                self.force_winner = None
         self.add("guest_return", **kw)
         return False
 
@@ -828,6 +835,9 @@ def test_champ_full(args) -> int:
     emu = s.emu
     s.to_top_menu()
     w = Watch(s, hash_ram=False)
+    if args.force_tie:
+        w.force_winner = [1, 1, 0, 0]
+        s.log("  --force-tie: the first Stadium 1 game's winners become 1P and COM 2 (a tie)")
     picks: list[dict] = []
     sym = s.s2sym
 
@@ -901,6 +911,8 @@ def test_champ_full(args) -> int:
     hand_tries = 0
     board_best = 0
     match_over = None
+    quiz_rounds: list[int] = []
+    tie_states: list[int] = []
     while frames < args.max_frames:
         since = len(w.events)
         pk0 = len(picks)
@@ -918,6 +930,8 @@ def test_champ_full(args) -> int:
                 last_screen = m["screen"]
                 if m["screen"] in (5, 6):
                     s.shot("cf_r%d_scr%d_%d" % (len(rounds), m["screen"], emu.frame))
+                if m["screen"] == 6 and rounds and (len(rounds) - 1) not in quiz_rounds:
+                    quiz_rounds.append(len(rounds) - 1)
             if m and m["screen"] == 5:
                 board_best = max(board_best, max(x["coins"]))
             if m and m["screen"] == 0 and x["flow"] != 2 and rounds:
@@ -1013,6 +1027,12 @@ def test_champ_full(args) -> int:
                 break
             if n % 1500 == 600:
                 s.shot("cf_r%d_play%02d" % (len(rounds), n // 1500))
+            ret = w.last("guest_return")
+            if ret and ret.get("forced_winner") and ret["frame"] >= got["frame"] and n % 100 == 0:
+                s.shot("cf_r%d_tie%05d" % (len(rounds), n))   # the tie-break, frame by frame
+                st = emu.read32(S2_STATE)
+                if not tie_states or tie_states[-1] != st:
+                    tie_states.append(st)
         if menu_state(emu) is None and n >= 15000:
             s.check(False, "round %d: game over within 15000 frames" % len(rounds))
         frames += n
@@ -1028,7 +1048,7 @@ def test_champ_full(args) -> int:
             if ret is not None:
                 s.check(ret.get("s1_difficulty") == args.level, "round %d: Stadium 1 difficulty %s"
                         % (len(rounds), ret.get("s1_difficulty")))
-        s.log("  after round %d: coins %s, played %04X" % (len(rounds), x["coins"], x["played"]))
+        s.log("  after round %d: coins %s (before its award on the board), played %04X" % (len(rounds), x["coins"], x["played"]))
         rounds.append(info)
         if w.last("panic"):
             break
@@ -1046,11 +1066,19 @@ def test_champ_full(args) -> int:
     s.log("end: ctx %s menu %s" % (x, m))
     s.check(not w.last("panic"), "no switcher panic")
     s.result["match_over"] = match_over
+    s.result["quiz_rounds"] = quiz_rounds
     s.result["board_best"] = board_best
     s.check(m is not None and m["screen"] in (0, 1),
             "back on the menu after the match (%s screen)" % (m and SCREENS.get(m["screen"])))
     best = max([board_best] + [max(r["coins"]) for r in rounds if r["coins"]])
     s.check(best >= target, "a player reached the coin target (%d >= %d)" % (best, target))
+    if args.force_tie:
+        tie = next((i for i, r in enumerate(rounds) if r["game"] >= 12), None)
+        # the quiz is its own module (not the menu's screen 6): judged from
+        # the cf_r<N>_tie* screenshots; the S2 states passed are logged
+        s.log("  forced tie in round %s: S2 states after the return %s, menu quiz screen in rounds %s"
+              % (tie, tie_states, quiz_rounds))
+        s.result["tie_states"] = tie_states
     s1 = [r for r in rounds if r["game"] >= 12]
     s.check(bool(s1) and len(s1) < len(rounds), "both engines' games played (%d Stadium 1 of %d)"
             % (len(s1), len(rounds)))
@@ -1361,6 +1389,8 @@ def main() -> int:
     ap.add_argument("--engine", default="s1", choices=["s1", "s2"], help="quit: whose game")
     ap.add_argument("--expect", help="quit: screen name the ROM must land on (top, select, players...)")
     ap.add_argument("--states", action="store_true", help="champ_full: savestate per round")
+    ap.add_argument("--force-tie", action="store_true",
+                    help="champ_full: make the first Stadium 1 game a tie (1P and port 2) to reach the quiz")
     ap.add_argument("--fix-memsize", action="store_true",
                     help="reset: put the real RAM size in osMemSize before RESET (proposed fix)")
     ap.add_argument("--orig", action="store_true", help="champ_full: --rom is the unmodified "
