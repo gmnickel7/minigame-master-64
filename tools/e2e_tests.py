@@ -807,7 +807,9 @@ def test_wtb_match(args) -> int:
             if ov == 3 and args.quit_after and len(played) >= args.quit_after and not quit_sent:
                 emu.run_frames(30)
                 s.shot("m_end_menu_quit")
-                s.keys("D", wait=30)
+                # Continue / Restart / Quit, or Play again / Quit for a champion
+                s.keys("D" if champion else "DD", wait=30)
+                s.shot("m_end_menu_quit_sel")
                 s.keys("A", wait=60)
                 quit_sent = True
                 s.log("  Quit chosen after game %d" % len(played))
