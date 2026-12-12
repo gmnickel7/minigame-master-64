@@ -68,12 +68,12 @@ void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr) {
     s2_after_resume();
 
     if (rc != CB_STATUS_DONE) {
-        /* The player left the game from its pause menu, or nothing ran.
-         * Champion: what "Quit" in a native game's pause menu does (module
-         * returns 1): the match ends, back to the top menu.  Free play: what
-         * "Play a different game" does (module returns 0 without a result):
-         * back to the select screen. */
-        s2_minigame_post_game(champion ? GAME_RET_QUIT : GAME_RET_FREE_PLAY_DONE, next_ptr);
+        /* The player left the game from its pause menu ("Quit", the only
+         * way out Stadium 1's pause offers), or nothing ran: what "Quit" in
+         * a native game's pause menu does (module returns 1), in free play
+         * and in Champion alike.  Back to the two-button top menu; a
+         * Champion match ends. */
+        s2_minigame_post_game(GAME_RET_QUIT, next_ptr);
         return;
     }
 
