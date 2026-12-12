@@ -187,7 +187,10 @@ host of its "Who's the Best?" mode, or store −1 to `*next_ptr` so the menu is 
 again. In the tests a RAM stand-in at 0x80400000 did the latter; the release
 build's stub (`s2_host_whos_the_best`, payload/src/s2) does the former.
 
-### Evidence (scratch ROM `m2.z64` = user ROM + boot-to-menu patches + this table + label bank + help text)
+### Evidence
+
+Scratch ROM `m2.z64` = user ROM + boot-to-menu patches + this table + label bank +
+help text.
 
 - `t_menu.py`: boot lands on page 0 with PLAY A MINI-GAME / MINIGAME MASTER; down
   highlights MINIGAME MASTER; A flies the buttons out and shows WHO'S THE BEST? /
@@ -235,7 +238,7 @@ build's stub (`s2_host_whos_the_best`, payload/src/s2) does the former.
   right, right column 9..11 bottom to top.
 - Table 0x87E19B4C = [4, 6, 5, 8, 0, 9, 2, 10, 11, 1, 7, 3], read only through the
   accessor 0x87E067F0, is **slot → bank 370 sprite index** (the earlier note here said
-  "index = game id"; that was wrong). Neighbour table 0x87E19B7C (u8[12][4]: up,
+  "index = game id"; that was wrong). Neighbour table 0x87E19B7C (`u8[12][4]`: up,
   down, left, right). Preview record pointers 0x87E19F64 (12 × 2 pointers to 0x44-byte
   records, +0 = species), read at 0x87E05DD8/05DF4 and 0x87E05F84/05F98.
 - Name plates: one IA8 240x17 bank per slot, ids 0..11 → banks 395, 400, 396, 405,
@@ -286,7 +289,8 @@ build's stub (`s2_host_whos_the_best`, payload/src/s2) does the former.
 
 ### Design (implemented): one 7 x 3 grid
 
-Screenshots (not committed): `/home/user/work/scratch/s2-onescreen/e2e/grid1/grid_slots_sheet.png` (one picture per slot).
+Screenshots (not committed): `/home/user/work/scratch/s2-onescreen/e2e/grid1/grid_slots_sheet.png`
+(one picture per slot).
 
 - **Slot k = launcher id k** (0..11 Stadium 2 in their original order, 12..20 Stadium 1
   in theirs), laid out row by row in a 7 x 3 grid: row 1 ids 0..6, row 2 ids 7..13,
@@ -417,7 +421,8 @@ See integration.md, "One select screen (s2-onescreen)".
   ours: the positions (a grid instead of the U), the smaller icons (36 instead of 40
   units) and the smaller preview (0.55) placed higher.
 - Stadium 1 games show Stadium 2's own model of the Pokémon of their game, with
-  animations, size and placement chosen by us (below). Stadium 1 icons are the first frame of Stadium 1's animated icon, in
+  animations, size and placement chosen by us (below). Stadium 1 icons are the first frame of
+  Stadium 1's animated icon, in
   Stadium 2's frame. K, ! and the comma on Stadium 1 name plates are approximations
   (see above).
 - Left/Right crossing to the next row is our choice (needed by the CPU walk); the
@@ -536,7 +541,8 @@ went from 21 padded {pointer, alpha} pairs to two arrays. `payload_end` = 0x807F
   segment's ROM offset has to follow.
 - Select screen: the builder must (1) install `art_assets.select_page_assets(s1, s2)`
   (ten assets, about 140 KB packed: bank 370 with 22 icons about 110 KB, nine name
-  banks about 3 KB each) with `art_assets.install` at free, 16-byte aligned offsets, and (2) write `art_assets.select_page_code()` (4 KiB)
+  banks about 3 KB each) with `art_assets.install` at free, 16-byte aligned offsets, and (2)
+  write `art_assets.select_page_code()` (4 KiB)
   at ROM 0x3FEE000 of the output image (`select_page.code_rom` in the hook table).
   Moving it means regenerating the hook table. The host stub at 0x800729B0 accepts
   ids 12..20 (Stadium 1 games in the order above) and 191 (`s2_host_dispatch`).

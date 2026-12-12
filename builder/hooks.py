@@ -29,13 +29,14 @@ TARGET is a hex address or a symbol exported by a payload.  Offsets are
 offsets in the *source* ROM; the caller supplies `locate` to translate them
 into the output image.
 """
+
 from __future__ import annotations
 
 import json
 import struct
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Mapping
 
 from . import mips
 
@@ -80,7 +81,7 @@ def _segments(doc: dict) -> dict[str, dict[str, int]]:
 
 def parse_table(doc: dict, path: str = "<memory>") -> HookTable:
     if "rom" not in doc:
-        raise HookError(f"{path}: missing \"rom\"")
+        raise HookError(f'{path}: missing "rom"')
     segs = _segments(doc)
     hooks = []
     seen = set()
@@ -91,7 +92,7 @@ def parse_table(doc: dict, path: str = "<memory>") -> HookTable:
         seen.add(name)
         for key in ("what", "confirmed", "expect", "replace"):
             if key not in raw:
-                raise HookError(f"{path}: hook {name}: missing \"{key}\"")
+                raise HookError(f'{path}: hook {name}: missing "{key}"')
         vaddr = None
         if "rom_offset" in raw:
             rom_offset = _int(raw["rom_offset"])
@@ -104,31 +105,39 @@ def parse_table(doc: dict, path: str = "<memory>") -> HookTable:
                 raise HookError(f"{path}: hook {name}: unknown segment {seg_name!r}")
             seg = segs[seg_name]
             if not seg["vaddr"] <= vaddr < seg["vaddr"] + seg["size"]:
-                raise HookError(
-                    f"{path}: hook {name}: 0x{vaddr:08X} is outside segment {seg_name}")
+                raise HookError(f"{path}: hook {name}: 0x{vaddr:08X} is outside segment {seg_name}")
             rom_offset = seg["rom"] + (vaddr - seg["vaddr"])
         else:
-            raise HookError(f"{path}: hook {name}: needs \"rom_offset\" or \"vaddr\"")
+            raise HookError(f'{path}: hook {name}: needs "rom_offset" or "vaddr"')
         if rom_offset & 3:
             raise HookError(f"{path}: hook {name}: offset is not word aligned")
         expect = tuple(_int(w) for w in raw["expect"])
-        replace = tuple(str(w) if not isinstance(w, int) else "0x%08X" % w
-                        for w in raw["replace"])
+        replace = tuple(str(w) if not isinstance(w, int) else "0x%08X" % w for w in raw["replace"])
         if len(expect) != len(replace) or not expect:
             raise HookError(
-                f"{path}: hook {name}: \"expect\" and \"replace\" must be the same "
-                "non-zero length")
-        hooks.append(Hook(name, raw["what"], raw["confirmed"], rom_offset, vaddr,
-                          expect, replace, bool(raw.get("enabled", True))))
+                f'{path}: hook {name}: "expect" and "replace" must be the same non-zero length'
+            )
+        hooks.append(
+            Hook(
+                name,
+                raw["what"],
+                raw["confirmed"],
+                rom_offset,
+                vaddr,
+                expect,
+                replace,
+                bool(raw.get("enabled", True)),
+            )
+        )
     ordered = sorted(hooks, key=lambda h: h.rom_offset)
-    for a, b in zip(ordered, ordered[1:]):
+    for a, b in zip(ordered, ordered[1:], strict=False):
         if a.rom_offset + 4 * len(a.expect) > b.rom_offset:
             raise HookError(f"{path}: hooks {a.name} and {b.name} overlap")
     return HookTable(doc["rom"], path, tuple(hooks))
 
 
 def load_table(path: str | Path) -> HookTable:
-    with open(path, "r", encoding="utf-8") as fh:
+    with open(path, encoding="utf-8") as fh:
         try:
             doc = json.load(fh)
         except json.JSONDecodeError as exc:
@@ -172,9 +181,12 @@ def assemble(hook: Hook, symbols: Mapping[str, int]) -> list[int]:
     return words
 
 
-def apply_table(image: bytearray, table: HookTable,
-                symbols: Mapping[str, int] | None = None,
-                locate: Callable[[int, int], int] | None = None) -> list[str]:
+def apply_table(
+    image: bytearray,
+    table: HookTable,
+    symbols: Mapping[str, int] | None = None,
+    locate: Callable[[int, int], int] | None = None,
+) -> list[str]:
     """Apply every enabled hook.  All hooks are checked before any byte changes.
 
     `locate(rom_offset, size)` maps a source ROM offset to an offset in
@@ -194,12 +206,17 @@ def apply_table(image: bytearray, table: HookTable,
         if found != hook.expect:
             raise HookError(
                 "hook %s: refusing to patch 0x%X (source offset 0x%X).\n"
-                "  expected %s\n  found    %s" % (
-                    hook.name, where, hook.rom_offset,
+                "  expected %s\n  found    %s"
+                % (
+                    hook.name,
+                    where,
+                    hook.rom_offset,
                     " ".join("%08X" % w for w in hook.expect),
-                    " ".join("%08X" % w for w in found)))
+                    " ".join("%08X" % w for w in found),
+                )
+            )
         todo.append((hook, where, assemble(hook, symbols)))
-    for hook, where, words in todo:
+    for _hook, where, words in todo:
         struct.pack_into(">%dI" % len(words), image, where, *words)
     return [hook.name for hook, _, _ in todo]
 
@@ -211,14 +228,14 @@ def load_symbols(path: str | Path) -> dict[str, int]:
     file serves both the payload link and the builder.
     """
     out: dict[str, int] = {}
-    with open(path, "r", encoding="utf-8") as fh:
+    with open(path, encoding="utf-8") as fh:
         for line in fh:
             line = line.split("/*")[0].split("//")[0].strip().rstrip(";")
             if "=" not in line:
                 continue
             name, value = (p.strip() for p in line.split("=", 1))
             if name.startswith("PROVIDE"):
-                name = name[name.index("(") + 1:].strip()
+                name = name[name.index("(") + 1 :].strip()
                 value = value.rstrip(")").strip()
             try:
                 out[name] = int(value, 0)

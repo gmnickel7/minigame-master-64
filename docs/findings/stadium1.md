@@ -4,7 +4,8 @@ Scope: everything the combined ROM needs to know about Pokémon Stadium 1 v1.0 t
 run its nine Kids Club mini-games as a guest. Machine-readable versions:
 
 - `tables/s1_v10_symbols.ld` – 186 linker `PROVIDE()` symbols
-- `tables/s1_v10.json` – hook sites (vaddr, ROM offset, expected original words), state layout, game table
+- `tables/s1_v10.json` – hook sites (vaddr, ROM offset, expected original words), state
+  layout, game table
 - `tables/s1_extents_static.json` – ROM extents with sizes
 
 Only addresses, sizes and short expected-instruction words are recorded here.

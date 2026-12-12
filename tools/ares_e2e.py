@@ -17,10 +17,11 @@ TEST:
               difficulty = level), DONE, Stadium 2 resumes on the select screen
     reset     the console's RESET during menu / guest game: back to the menu
 """
+
 from __future__ import annotations
 
 import argparse
-import hashlib
+import contextlib
 import random
 import struct
 import subprocess
@@ -31,16 +32,23 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "tools"))
 
-from builder import control_block as C    # noqa: E402
-import e2e_tests as E                      # noqa: E402  (constants, navigation tables)
-import harness as H                        # noqa: E402  (button bits only)
+import e2e_tests as E  # noqa: E402  (constants, navigation tables)
+import harness as H  # noqa: E402  (button bits only)
+
+from builder import control_block as C  # noqa: E402
 
 
 class Ares:
     def __init__(self, aresh: str, rom: str, interpreter: bool = False):
         cmd = [aresh, rom] + (["--interpreter"] if interpreter else [])
-        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                  stderr=subprocess.DEVNULL, text=True, bufsize=1)
+        self.p = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            bufsize=1,
+        )
         hello = self.p.stdout.readline()
         while hello and not hello.startswith(("ok", "err")):
             hello = self.p.stdout.readline()
@@ -54,7 +62,7 @@ class Ares:
         self.p.stdin.write(line + "\n")
         self.p.stdin.flush()
         r = self.p.stdout.readline().strip()
-        while r and not r.startswith(("ok", "err")):   # ares' own messages
+        while r and not r.startswith(("ok", "err")):  # ares' own messages
             self.messages.append(r)
             r = self.p.stdout.readline().strip()
         if not r.startswith("ok"):
@@ -96,10 +104,8 @@ class Ares:
         self.cmd("reset")
 
     def close(self):
-        try:
+        with contextlib.suppress(Exception):
             self.cmd("quit")
-        except Exception:                 # noqa: BLE001
-            pass
         self.p.wait(10)
 
 
@@ -123,17 +129,34 @@ class T:
 
     def cb(self) -> dict:
         d = self.emu.read(E.CB, C.SIZE)
-        u32 = lambda o: struct.unpack_from(">I", d, o)[0]
-        return dict(magic=u32(0), role=u32(C.CB_ROLE), host=d[C.CB_HOST_ENGINE],
-                    target=d[C.CB_TARGET_ENGINE], native=d[C.CB_NATIVE_ID], game=d[0x36],
-                    diff=d[C.CB_DIFFICULTY], mode=d[0x3E], status=u32(C.CB_STATUS),
-                    switches=u32(C.CB_SWITCH_COUNT), last_error=u32(C.CB_LAST_ERROR),
-                    winner=list(d[C.CB_WINNER:C.CB_WINNER + 4]), real_mem=u32(0x2C))
+
+        def u32(o):
+            return struct.unpack_from(">I", d, o)[0]
+
+        return dict(
+            magic=u32(0),
+            role=u32(C.CB_ROLE),
+            host=d[C.CB_HOST_ENGINE],
+            target=d[C.CB_TARGET_ENGINE],
+            native=d[C.CB_NATIVE_ID],
+            game=d[0x36],
+            diff=d[C.CB_DIFFICULTY],
+            mode=d[0x3E],
+            status=u32(C.CB_STATUS),
+            switches=u32(C.CB_SWITCH_COUNT),
+            last_error=u32(C.CB_LAST_ERROR),
+            winner=list(d[C.CB_WINNER : C.CB_WINNER + 4]),
+            real_mem=u32(0x2C),
+        )
 
     def ctx(self) -> dict:
         b = self.emu.read(E.CTX + 0x2180, 8)
-        return {"mode": b[0], "level": struct.unpack_from(">b", b, 1)[0], "game": b[3],
-                "flow": struct.unpack_from(">i", b, 4)[0]}
+        return {
+            "mode": b[0],
+            "level": struct.unpack_from(">b", b, 1)[0],
+            "game": b[3],
+            "flow": struct.unpack_from(">i", b, 4)[0],
+        }
 
     def calls(self) -> int:
         return self.emu.read32(E.ST + C.ST_CALLS)
@@ -146,18 +169,37 @@ class T:
                 self.emu.press(E.KEYS[ch], after=wait)
 
     def mash(self, frames: int):
-        choices = [H.A, H.A, H.B, 0, H.A | H.D_UP, H.D_LEFT, H.D_RIGHT, H.D_DOWN, H.Z,
-                   H.A, H.C_LEFT, H.C_RIGHT, H.R, 0]
+        choices = [
+            H.A,
+            H.A,
+            H.B,
+            0,
+            H.A | H.D_UP,
+            H.D_LEFT,
+            H.D_RIGHT,
+            H.D_DOWN,
+            H.Z,
+            H.A,
+            H.C_LEFT,
+            H.C_RIGHT,
+            H.R,
+            0,
+        ]
         for _ in range(frames // 5):
-            self.emu.set_keys(0, self.rnd.choice(choices)
-                              | H.stick(self.rnd.choice([-70, 0, 70]), self.rnd.choice([-70, 0, 70])))
+            self.emu.set_keys(
+                0,
+                self.rnd.choice(choices)
+                | H.stick(self.rnd.choice([-70, 0, 70]), self.rnd.choice([-70, 0, 70])),
+            )
             self.emu.run_frames(3)
             self.emu.set_keys(0, 0)
             self.emu.run_frames(2)
 
     def finish(self, name) -> int:
         self.emu.close()
-        print("%s: %s" % (name, "PASS" if not self.failures else "FAIL: " + "; ".join(self.failures)))
+        print(
+            "%s: %s" % (name, "PASS" if not self.failures else "FAIL: " + "; ".join(self.failures))
+        )
         return 1 if self.failures else 0
 
 
@@ -169,9 +211,11 @@ def boot(t: T) -> None:
     c = t.cb()
     t.check(c["magic"] == C.MAGIC, "control block installed (magic %08X)" % c["magic"])
     t.check(c["real_mem"] == 0x800000, "switcher saw 8 MB (0x%X)" % c["real_mem"])
-    t.check(states[-1] == 10 and 1 not in states,
-            "Stadium 2 in its mini-game state by frame %d, no title (states %s)"
-            % (t.emu.frame, sorted(set(states))))
+    t.check(
+        states[-1] == 10 and 1 not in states,
+        "Stadium 2 in its mini-game state by frame %d, no title (states %s)"
+        % (t.emu.frame, sorted(set(states))),
+    )
 
 
 def menu(t: T):
@@ -190,16 +234,19 @@ def test_boot(args) -> int:
     boot(t)
     t.keys("D", wait=110)
     t.keys("A", wait=140)
-    t.check(t.ctx()["mode"] & 1 == 1, "MINIGAME MASTER opened the second page (ctx mode %d)" % t.ctx()["mode"])
+    t.check(
+        t.ctx()["mode"] & 1 == 1,
+        "MINIGAME MASTER opened the second page (ctx mode %d)" % t.ctx()["mode"],
+    )
     t.keys("B", wait=140)
     t.check(t.ctx()["mode"] & 1 == 0, "B back to the first page")
     return t.finish("ares boot")
 
 
 def to_select(t: T, level: int):
-    t.keys("A", wait=110)                 # PLAY A MINI-GAME
+    t.keys("A", wait=110)  # PLAY A MINI-GAME
     t.keys("D", wait=40)
-    t.keys("A", wait=100)                 # Ready -> COM level (cursor on Normal)
+    t.keys("A", wait=100)  # Ready -> COM level (cursor on Normal)
     moves = (3 - level) - 2
     t.keys(("D" if moves > 0 else "U") * abs(moves), wait=40)
     t.keys("A", wait=150)
@@ -214,8 +261,7 @@ def s1_round(t: T, slot: int, level: int) -> bool:
     calls0, sw0 = t.calls(), t.cb()["switches"]
     t.emu.press(H.A, after=10)
     seen = {}
-    s2_hash = None
-    for _ in range(300):                   # until Stadium 1 runs the game
+    for _ in range(300):  # until Stadium 1 runs the game
         c = t.cb()
         if c["status"] == 1 and "requested" not in seen:
             seen["requested"] = t.emu.frame
@@ -226,20 +272,28 @@ def s1_round(t: T, slot: int, level: int) -> bool:
         t.emu.run_frames(5)
     req = seen.get("request") or t.cb()
     t.log("  request at frame %s: %s" % (seen.get("requested"), req))
-    if not t.check("running" in seen, "Stadium 1 guest running (status RUNNING, target 1) at frame %s"
-                   % seen.get("running")):
+    if not t.check(
+        "running" in seen,
+        "Stadium 1 guest running (status RUNNING, target 1) at frame %s" % seen.get("running"),
+    ):
         t.log("  cb %s pc %08X" % (t.cb(), t.emu.pc))
         return False
-    t.check(req["target"] == 1 and req["native"] == E.S1_CASES[slot] and req["diff"] == level,
-            "request: Stadium 1 case %d difficulty %d (got %d, %d)"
-            % (E.S1_CASES[slot], level, req["native"], req["diff"]))
+    t.check(
+        req["target"] == 1 and req["native"] == E.S1_CASES[slot] and req["diff"] == level,
+        "request: Stadium 1 case %d difficulty %d (got %d, %d)"
+        % (E.S1_CASES[slot], level, req["native"], req["diff"]),
+    )
     t.emu.run_frames(240)
     k = t.emu.read32(E.G_FRAGMENTS_S1 + E.F2_S1 * 8)
-    diff = struct.unpack(">h", t.emu.read(k + E.K_DIFFICULTY, 2))[0] if 0x80000000 <= k < 0x80400000 else None
+    diff = (
+        struct.unpack(">h", t.emu.read(k + E.K_DIFFICULTY, 2))[0]
+        if 0x80000000 <= k < 0x80400000
+        else None
+    )
     t.check(diff == level, "Stadium 1 Kids Club difficulty %s (= level %d)" % (diff, level))
     t.emu.press(H.START, after=60)
     done = None
-    for i in range(12000 // 40):
+    for _i in range(12000 // 40):
         t.mash(40)
         c = t.cb()
         if c["status"] in (3, 4, 0x80) and t.calls() != calls0:
@@ -248,8 +302,11 @@ def s1_round(t: T, slot: int, level: int) -> bool:
         if c["last_error"]:
             break
     c = done or t.cb()
-    t.check(done is not None and c["status"] == 3, "%s finished: status %s, winner %s (frame %d)"
-            % (E.S1_NAMES[slot], E.STATUS.get(c["status"], c["status"]), c["winner"], t.emu.frame))
+    t.check(
+        done is not None and c["status"] == 3,
+        "%s finished: status %s, winner %s (frame %d)"
+        % (E.S1_NAMES[slot], E.STATUS.get(c["status"], c["status"]), c["winner"], t.emu.frame),
+    )
     t.check(c["last_error"] == 0, "no switcher error (last_error 0x%X)" % c["last_error"])
     back = None
     for _ in range(200):
@@ -284,8 +341,10 @@ def test_reset(args) -> int:
     boot(t)
     t.emu.reset()
     t.emu.run_frames(600)
-    t.check(t.emu.read32(E.S2_STATE) == 10 and t.cb()["magic"] == C.MAGIC,
-            "RESET on the menu: back in the mini-game menu (state %d)" % t.emu.read32(E.S2_STATE))
+    t.check(
+        t.emu.read32(E.S2_STATE) == 10 and t.cb()["magic"] == C.MAGIC,
+        "RESET on the menu: back in the mini-game menu (state %d)" % t.emu.read32(E.S2_STATE),
+    )
     to_select(t, 1)
     m = menu(t)
     t.keys(E.grid_move(m["cursor"], 12), wait=40)
@@ -304,8 +363,14 @@ def test_reset(args) -> int:
     for _ in range(40):
         t.emu.run_frames(30)
         states.append(t.emu.read32(E.S2_STATE))
-    t.log("  after RESET: states %s pc %08X osMemSize %08X cb %s" % (states, t.emu.pc, t.emu.read32(0x80000318), t.cb()))
-    t.check(states[-1] == 10, "RESET in the guest game: Stadium 2 mini-game menu again (state %d)" % states[-1])
+    t.log(
+        "  after RESET: states %s pc %08X osMemSize %08X cb %s"
+        % (states, t.emu.pc, t.emu.read32(0x80000318), t.cb())
+    )
+    t.check(
+        states[-1] == 10,
+        "RESET in the guest game: Stadium 2 mini-game menu again (state %d)" % states[-1],
+    )
     return t.finish("ares reset")
 
 
@@ -320,8 +385,11 @@ def main() -> int:
     ap.add_argument("--s1", default="0")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--interpreter", action="store_true")
-    ap.add_argument("--fix-memsize", action="store_true",
-                    help="reset: real RAM size in osMemSize before RESET (proposed fix)")
+    ap.add_argument(
+        "--fix-memsize",
+        action="store_true",
+        help="reset: real RAM size in osMemSize before RESET (proposed fix)",
+    )
     ap.add_argument("test", choices=sorted(TESTS))
     a = ap.parse_args()
     return TESTS[a.test](a)

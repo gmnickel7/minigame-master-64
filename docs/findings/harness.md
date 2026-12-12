@@ -5,7 +5,7 @@ GPU and no display. It was verified against both original ROMs on 2026-12-11.
 
 ## Build
 
-```
+```text
 sudo apt-get install build-essential git nasm pkg-config libsdl2-dev libpng-dev \
      zlib1g-dev libfreetype-dev binutils-dev libiberty-dev
 tools/build_emu.sh            # builds into ./emu (ignored by git)
@@ -31,23 +31,30 @@ rename; `PLUGINS=audio_capture tools/build_emu.sh --plugins DIR` builds just one
 ## Use
 
 ```python
-import sys; sys.path.insert(0, "tools")
+import sys
+
+sys.path.insert(0, "tools")
 from harness import Emulator, A, B, START, D_UP, stick
 
-with Emulator("roms/s2.z64", emu_dir="emu") as emu:      # video=False for speed
+with Emulator("roms/s2.z64", emu_dir="emu") as emu:  # video=False for speed
     emu.run_frames(900)
-    emu.press(START, after=150)            # port 0; hold 4 frames, then wait
-    emu.set_keys(1, A | stick(40, 0))      # port 1, held until changed
+    emu.press(START, after=150)  # port 0; hold 4 frames, then wait
+    emu.set_keys(1, A | stick(40, 0))  # port 1, held until changed
     emu.screenshot("shot.png")
-    emu.read32(0x80000318); emu.write32(0x80300000, 0x12345678)
-    emu.read(0x80000400, 0x100)            # bytes in N64 order
-    emu.reg("a0"); emu.set_reg("v0", 1); emu.pc
+    emu.read32(0x80000318)
+    emu.write32(0x80300000, 0x12345678)
+    emu.read(0x80000400, 0x100)  # bytes in N64 order
+    emu.reg("a0")
+    emu.set_reg("v0", 1)
+    emu.pc
     emu.add_exec_breakpoint(0x80003348, lambda e, pc: e.set_reg("v0", 0x400000))
-    emu.add_mem_breakpoint(0xA460000C, 4, write=True,
-                           callback=lambda e, pc, addr, rw: True)   # True = stop
-    reason = emu.cont(max_frames=600)      # 'frames' or ('breakpoint', pc, addr)
-    emu.save_state("menu.st"); emu.load_state("menu.st")
-    emu.write_dma_log("dma.tsv")           # frame, cart, ram, len, pc, ra, sp
+    emu.add_mem_breakpoint(
+        0xA460000C, 4, write=True, callback=lambda e, pc, addr, rw: True
+    )  # True = stop
+    reason = emu.cont(max_frames=600)  # 'frames' or ('breakpoint', pc, addr)
+    emu.save_state("menu.st")
+    emu.load_state("menu.st")
+    emu.write_dma_log("dma.tsv")  # frame, cart, ram, len, pc, ra, sp
 ```
 
 Command line: `python3 tools/harness.py rom.z64 --frames 1200 --shot-every 300
@@ -58,11 +65,11 @@ Command line: `python3 tools/harness.py rom.z64 --frames 1200 --shot-every 300
 ```python
 emu = Emulator(rom, emu_dir="emu", audio="/tmp/x/run.wav")  # plugin mupen64plus-audio-capture.so
 emu.run_frames(600)
-emu.audio_rms(300, 360)            # RMS (16-bit units, both channels) of frames 300..359
-emu.audio_log[-1]                  # (frame, sample frames so far, played this frame, rms, peak)
+emu.audio_rms(300, 360)  # RMS (16-bit units, both channels) of frames 300..359
+emu.audio_log[-1]  # (frame, sample frames so far, played this frame, rms, peak)
 emu.write_audio_log("run_audio.tsv")
-emu.trace_calls(0x80027BD4, "s2_sfx", regs=("a0",), expect=0x27BDFFE8)   # any function entry
-emu.close()                        # writes the WAV (16-bit stereo, at the game's DAC rate)
+emu.trace_calls(0x80027BD4, "s2_sfx", regs=("a0",), expect=0x27BDFFE8)  # any function entry
+emu.close()  # writes the WAV (16-bit stereo, at the game's DAC rate)
 ```
 
 - The plugin gets every piece of AI DMA the core's audio interface has

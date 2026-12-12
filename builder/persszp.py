@@ -9,6 +9,7 @@
 
 The decompressed payload is frequently a FRAGMENT module (see fragment.py).
 """
+
 from __future__ import annotations
 
 import struct
@@ -27,7 +28,7 @@ class PersSzpError(ValueError):
 class PersSzp:
     offset: int
     header_size: int
-    size: int            # decompressed size from the wrapper
+    size: int  # decompressed size from the wrapper
     size2: int
     yay0_offset: int
 
@@ -43,11 +44,11 @@ class PersSzp:
 
 
 def parse(buf: bytes, offset: int = 0) -> PersSzp:
-    if buf[offset:offset + 8] != MAGIC:
+    if buf[offset : offset + 8] != MAGIC:
         raise PersSzpError("missing PERS-SZP magic at 0x%X" % offset)
     header_size, size, size2 = struct.unpack_from(">3I", buf, offset + 8)
     y = offset + header_size
-    if buf[y:y + 4] != yay0.MAGIC:
+    if buf[y : y + 4] != yay0.MAGIC:
         raise PersSzpError("PERS-SZP at 0x%X does not wrap a Yay0 block" % offset)
     return PersSzp(offset, header_size, size, size2, y)
 

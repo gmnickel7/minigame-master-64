@@ -9,6 +9,7 @@ The layout tracks three things:
 * a mapping table from "source ROM offset" to "output offset" for data that
   was moved, which the run-time payload uses to redirect cartridge reads.
 """
+
 from __future__ import annotations
 
 import bisect
@@ -23,9 +24,9 @@ class LayoutError(Exception):
 @dataclass(frozen=True)
 class Region:
     start: int
-    end: int             # exclusive
+    end: int  # exclusive
     name: str
-    source: str = ""     # e.g. "s1" when the bytes came from an input ROM
+    source: str = ""  # e.g. "s1" when the bytes came from an input ROM
     source_offset: int = -1
 
     @property
@@ -37,7 +38,7 @@ class Region:
 class Mapping:
     source: str
     src_start: int
-    src_end: int         # exclusive
+    src_end: int  # exclusive
     dst_start: int
 
     def translate(self, offset: int) -> int:
@@ -52,7 +53,7 @@ class Layout:
     def __init__(self, size: int, fill: int = 0xFF):
         self.size = size
         self.image = bytearray([fill]) * size
-        self._regions: list[Region] = []      # sorted by start
+        self._regions: list[Region] = []  # sorted by start
         self._starts: list[int] = []
         self._free: list[tuple[int, int]] = []  # sorted, disjoint
         self._mappings: list[Mapping] = []
@@ -70,19 +71,22 @@ class Layout:
             return self._regions[i]
         return None
 
-    def reserve(self, start: int, size: int, name: str, source: str = "",
-                source_offset: int = -1) -> Region:
+    def reserve(
+        self, start: int, size: int, name: str, source: str = "", source_offset: int = -1
+    ) -> Region:
         end = start + size
         if size <= 0:
             raise LayoutError(f"{name}: empty region")
         if start < 0 or end > self.size:
             raise LayoutError(
-                f"{name}: 0x{start:X}..0x{end:X} is outside the 0x{self.size:X}-byte image")
+                f"{name}: 0x{start:X}..0x{end:X} is outside the 0x{self.size:X}-byte image"
+            )
         clash = self.overlapping(start, end)
         if clash is not None:
             raise LayoutError(
                 f"{name}: 0x{start:X}..0x{end:X} overlaps {clash.name} "
-                f"(0x{clash.start:X}..0x{clash.end:X})")
+                f"(0x{clash.start:X}..0x{clash.end:X})"
+            )
         region = Region(start, end, name, source, source_offset)
         i = bisect.bisect_left(self._starts, start)
         self._regions.insert(i, region)
@@ -90,10 +94,11 @@ class Layout:
         self._remove_free(start, end)
         return region
 
-    def place(self, start: int, data: bytes, name: str, source: str = "",
-              source_offset: int = -1) -> Region:
+    def place(
+        self, start: int, data: bytes, name: str, source: str = "", source_offset: int = -1
+    ) -> Region:
         region = self.reserve(start, len(data), name, source, source_offset)
-        self.image[start:region.end] = data
+        self.image[start : region.end] = data
         return region
 
     def release(self, name: str) -> None:
@@ -118,8 +123,9 @@ class Layout:
                 del self._starts[i]
                 pieces = []
                 if region.start < start:
-                    pieces.append(Region(region.start, start, name, region.source,
-                                         region.source_offset))
+                    pieces.append(
+                        Region(region.start, start, name, region.source, region.source_offset)
+                    )
                 if end < region.end:
                     off = region.source_offset
                     if off >= 0:
@@ -142,8 +148,7 @@ class Layout:
             return
         clash = self.overlapping(start, end)
         if clash is not None:
-            raise LayoutError(
-                f"cannot free 0x{start:X}..0x{end:X}: owned by {clash.name}")
+            raise LayoutError(f"cannot free 0x{start:X}..0x{end:X}: owned by {clash.name}")
         spans = self._free + [(start, end)]
         spans.sort()
         merged: list[tuple[int, int]] = []
@@ -169,8 +174,9 @@ class Layout:
     def free_bytes(self) -> int:
         return sum(e - s for s, e in self._free)
 
-    def alloc(self, data: bytes, name: str, align: int = 16, source: str = "",
-              source_offset: int = -1) -> Region:
+    def alloc(
+        self, data: bytes, name: str, align: int = 16, source: str = "", source_offset: int = -1
+    ) -> Region:
         """First-fit allocation from the free pool (deterministic)."""
         size = len(data)
         for s, e in self._free:
@@ -179,27 +185,39 @@ class Layout:
                 return self.place(start, data, name, source, source_offset)
         raise LayoutError(
             f"{name}: no free span holds 0x{size:X} bytes "
-            f"(0x{self.free_bytes():X} bytes free in {len(self._free)} spans)")
+            f"(0x{self.free_bytes():X} bytes free in {len(self._free)} spans)"
+        )
 
     # -- source mappings ---------------------------------------------------
     def add_mapping(self, source: str, src_start: int, size: int, dst_start: int) -> Mapping:
         m = Mapping(source, src_start, src_start + size, dst_start)
         for other in self._mappings:
-            if other.source == source and other.src_start < m.src_end and m.src_start < other.src_end:
+            if (
+                other.source == source
+                and other.src_start < m.src_end
+                and m.src_start < other.src_end
+            ):
                 raise LayoutError(
-                    f"{source}: source span 0x{m.src_start:X}..0x{m.src_end:X} is mapped twice")
+                    f"{source}: source span 0x{m.src_start:X}..0x{m.src_end:X} is mapped twice"
+                )
         self._mappings.append(m)
         return m
 
     def mappings(self, source: str) -> list[Mapping]:
-        return sorted((m for m in self._mappings if m.source == source),
-                      key=lambda m: m.src_start)
+        return sorted((m for m in self._mappings if m.source == source), key=lambda m: m.src_start)
 
-    def copy_extent(self, source: str, rom: bytes, src_start: int, size: int,
-                    name: str | None = None, align: int = 16) -> Mapping:
+    def copy_extent(
+        self,
+        source: str,
+        rom: bytes,
+        src_start: int,
+        size: int,
+        name: str | None = None,
+        align: int = 16,
+    ) -> Mapping:
         """Allocate space for rom[src_start:src_start+size] and record the mapping."""
         name = name or f"{source}:0x{src_start:X}"
-        region = self.alloc(rom[src_start:src_start + size], name, align, source, src_start)
+        region = self.alloc(rom[src_start : src_start + size], name, align, source, src_start)
         return self.add_mapping(source, src_start, size, region.start)
 
     def locate(self, source: str, offset: int, size: int = 1) -> int:
@@ -217,8 +235,11 @@ class Layout:
         """
         merged: list[list[int]] = []
         for m in self.mappings(source):
-            if merged and merged[-1][1] == m.src_start and \
-                    merged[-1][2] + (merged[-1][1] - merged[-1][0]) == m.dst_start:
+            if (
+                merged
+                and merged[-1][1] == m.src_start
+                and merged[-1][2] + (merged[-1][1] - merged[-1][0]) == m.dst_start
+            ):
                 merged[-1][1] = m.src_end
             else:
                 merged.append([m.src_start, m.src_end, m.dst_start])
@@ -238,10 +259,12 @@ class Layout:
             prev = region
         for m in self._mappings:
             clash = self.overlapping(m.dst_start, m.dst_start + (m.src_end - m.src_start))
-            if clash is None or not (clash.start <= m.dst_start and
-                                     m.dst_start + (m.src_end - m.src_start) <= clash.end):
+            if clash is None or not (
+                clash.start <= m.dst_start and m.dst_start + (m.src_end - m.src_start) <= clash.end
+            ):
                 raise LayoutError(
-                    f"{m.source}: mapping for 0x{m.src_start:X} does not sit inside one region")
+                    f"{m.source}: mapping for 0x{m.src_start:X} does not sit inside one region"
+                )
 
     def verify_sources(self, roms: dict[str, bytes]) -> None:
         """Check that every mapped span still holds the source bytes.
@@ -254,10 +277,11 @@ class Layout:
             if src is None:
                 continue
             size = m.src_end - m.src_start
-            if self.image[m.dst_start:m.dst_start + size] != src[m.src_start:m.src_end]:
+            if self.image[m.dst_start : m.dst_start + size] != src[m.src_start : m.src_end]:
                 raise LayoutError(
                     f"{m.source}: bytes for 0x{m.src_start:X}..0x{m.src_end:X} "
-                    f"did not land at 0x{m.dst_start:X}")
+                    f"did not land at 0x{m.dst_start:X}"
+                )
 
     def describe(self) -> str:
         lines = []

@@ -9,7 +9,7 @@
 /* Launcher ids 12..20 -> Stadium 1's own game numbers, in Stadium 1's order:
  * Magikarp's Splash, Clefairy Says, Run Rattata Run, Snore War, Thundering
  * Dynamo, Sushi-Go-Round, Ekans' Hoop Hurl, Rock Harden, Dig! Dig! Dig! */
-static const u8 s1_case[FOREIGN_COUNT] = { 1, 2, 3, 5, 6, 9, 13, 15, 16 };
+static const u8 s1_case[FOREIGN_COUNT] = {1, 2, 3, 5, 6, 9, 13, 15, 16};
 
 /* The other engine has used the console in between.  The switcher puts the
  * hardware registers back; these two are libultra's own ideas about the
@@ -17,7 +17,7 @@ static const u8 s1_case[FOREIGN_COUNT] = { 1, 2, 3, 5, 6, 9, 13, 15, 16 };
  *  - the PIF command block may no longer hold Stadium 2's "read buttons"
  *    request, so make osContStartReadData write its request again;
  *  - the DAC rate: program it again from the audio driver's current setting. */
-u8 s2_foreign_active;      /* the game being accounted for is not a Stadium 2 game */
+u8 s2_foreign_active; /* the game being accounted for is not a Stadium 2 game */
 
 static void s2_after_resume(void) {
     __osContLastCmd = 0xFF;
@@ -34,36 +34,36 @@ void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr) {
     s32 rc;
 
     if (next < FOREIGN_FIRST || next >= FOREIGN_FIRST + FOREIGN_COUNT) {
-        return;                       /* original behaviour: do nothing */
+        return; /* original behaviour: do nothing */
     }
 
     /* Request. */
-    cb->role          = CB_ROLE_GUEST_CALL;
-    cb->host_engine   = ENGINE_S2;
+    cb->role = CB_ROLE_GUEST_CALL;
+    cb->host_engine = ENGINE_S2;
     cb->target_engine = ENGINE_S1;
-    cb->game          = (u8)next;
-    cb->native_id     = s1_case[next - FOREIGN_FIRST];
+    cb->game = (u8)next;
+    cb->native_id = s1_case[next - FOREIGN_FIRST];
     for (i = 0; i < 4; i++) {
         int human = ctx[CTX_HUMAN_MASK] >> i & 1;
 
         humans += human;
-        cb->port[i]      = human ? CB_PORT_HUMAN : CB_PORT_CPU;
+        cb->port[i] = human ? CB_PORT_HUMAN : CB_PORT_CPU;
         cb->character[i] = 0;
-        cb->placing[i]   = 0;
-        cb->score[i]     = 0;
-        cb->winner[i]    = 0;
+        cb->placing[i] = 0;
+        cb->score[i] = 0;
+        cb->winner[i] = 0;
     }
     /* Stadium 2's COM level is already the shared index: 0 Easy, 1 Normal,
      * 2 Hard, 3 Very Hard (-> Stadium 1 Hyper). */
-    cb->difficulty    = level < 0 ? CB_DIFF_EASY : level > CB_DIFF_TOP ? CB_DIFF_TOP : level;
-    cb->num_players   = humans;
-    cb->mode          = champion ? CB_MODE_MATCH : CB_MODE_FREE_PLAY;
-    cb->rng_seed      = 0;
+    cb->difficulty = level < 0 ? CB_DIFF_EASY : level > CB_DIFF_TOP ? CB_DIFF_TOP : level;
+    cb->num_players = humans;
+    cb->mode = champion ? CB_MODE_MATCH : CB_MODE_FREE_PLAY;
+    cb->rng_seed = 0;
     cb->native_result = 0;
-    cb->status        = CB_STATUS_IDLE;
-    cb->checksum      = cb_checksum(cb);
+    cb->status = CB_STATUS_IDLE;
+    cb->checksum = cb_checksum(cb);
 
-    rc = switcher_guest_call();       /* park, run Stadium 1, resume */
+    rc = switcher_guest_call(); /* park, run Stadium 1, resume */
 
     s2_after_resume();
 
@@ -97,8 +97,7 @@ void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr) {
      * While it runs, entry.S keeps the engine from crediting a Stadium 2
      * Pokemon for this game (hook "s2_award_guard"). */
     s2_foreign_active = 1;
-    s2_minigame_post_game(champion ? GAME_RET_CHAMPION_DONE : GAME_RET_FREE_PLAY_DONE,
-                          next_ptr);
+    s2_minigame_post_game(champion ? GAME_RET_CHAMPION_DONE : GAME_RET_FREE_PLAY_DONE, next_ptr);
     s2_foreign_active = 0;
 }
 
@@ -121,26 +120,26 @@ void s2_host_whos_the_best(u8 *ctx, s32 *next_ptr) {
     int i;
 
     if (switcher_present()) {
-        cb->role          = CB_ROLE_MODE_ENTRY;
-        cb->host_engine   = ENGINE_S2;
+        cb->role = CB_ROLE_MODE_ENTRY;
+        cb->host_engine = ENGINE_S2;
         cb->target_engine = ENGINE_S1;
-        cb->game          = 0;
-        cb->native_id     = 0;
+        cb->game = 0;
+        cb->native_id = 0;
         for (i = 0; i < 4; i++) {
-            cb->port[i]      = (ctx[CTX_HUMAN_MASK] >> i & 1) ? CB_PORT_HUMAN : CB_PORT_CPU;
+            cb->port[i] = (ctx[CTX_HUMAN_MASK] >> i & 1) ? CB_PORT_HUMAN : CB_PORT_CPU;
             cb->character[i] = 0;
-            cb->placing[i]   = 0;
-            cb->score[i]     = 0;
-            cb->winner[i]    = 0;
+            cb->placing[i] = 0;
+            cb->score[i] = 0;
+            cb->winner[i] = 0;
         }
         /* Stadium 1 asks for its own difficulty; this is only a hint. */
-        cb->difficulty    = CB_DIFF_NORMAL;
-        cb->num_players   = 0;
-        cb->mode          = CB_S1_MODE_WHOS_THE_BEST;
-        cb->rng_seed      = 0;
+        cb->difficulty = CB_DIFF_NORMAL;
+        cb->num_players = 0;
+        cb->mode = CB_S1_MODE_WHOS_THE_BEST;
+        cb->rng_seed = 0;
         cb->native_result = 0;
-        cb->status        = CB_STATUS_IDLE;
-        cb->checksum      = cb_checksum(cb);
+        cb->status = CB_STATUS_IDLE;
+        cb->checksum = cb_checksum(cb);
         switcher_cold_boot(ENGINE_S1);
     }
     /* menu-ui's button set the mode byte to 3; the select screen does not

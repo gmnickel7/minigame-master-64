@@ -31,6 +31,7 @@ Stadium 1 (names from the pret/pokestadium decompilation):
 
 Nothing here contains game data.
 """
+
 from __future__ import annotations
 
 import json
@@ -59,12 +60,26 @@ POINTS = [
     (0x80039940, "s1", "MusStopAllSongs", 0x27BDFFB8, ()),
 ]
 
-S2_CMD_NAMES = {0x82: "seq_start", 0x83: "seq_stop", 0x41: "player_fade_volume",
-                0x46: "seqplayer_io", 0x47: "player_tempo", 0x48: "player_transpose",
-                0x49: "player_tempo_change", 0x4A: "player_fade_to", 0x4B: "player_fade_in",
-                0xF0: "sound_mode", 0xF1: "mute", 0xF2: "unmute", 0xF8: "stop_sfx",
-                0xF9: "reset", 0x81: "sync_load_seq_parts", 0x84: "async_load_font",
-                0x85: "async_load_sample_bank", 0x86: "async_load_seq"}
+S2_CMD_NAMES = {
+    0x82: "seq_start",
+    0x83: "seq_stop",
+    0x41: "player_fade_volume",
+    0x46: "seqplayer_io",
+    0x47: "player_tempo",
+    0x48: "player_transpose",
+    0x49: "player_tempo_change",
+    0x4A: "player_fade_to",
+    0x4B: "player_fade_in",
+    0xF0: "sound_mode",
+    0xF1: "mute",
+    0xF2: "unmute",
+    0xF8: "stop_sfx",
+    0xF9: "reset",
+    0x81: "sync_load_seq_parts",
+    0x84: "async_load_font",
+    0x85: "async_load_sample_bank",
+    0x86: "async_load_seq",
+}
 
 
 def describe(rec: dict) -> str:
@@ -74,7 +89,11 @@ def describe(rec: dict) -> str:
         op = cmd >> 24
         name = S2_CMD_NAMES.get(op, "op%02X" % op)
         if op == 0x82:
-            return "seq_start player %d seq %d (arg %d)" % (cmd >> 16 & 0xFF, cmd >> 8 & 0xFF, rec.get("arg", 0))
+            return "seq_start player %d seq %d (arg %d)" % (
+                cmd >> 16 & 0xFF,
+                cmd >> 8 & 0xFF,
+                rec.get("arg", 0),
+            )
         if op == 0x83:
             return "seq_stop player %d (fade %d)" % (cmd >> 16 & 0xFF, rec.get("arg", 0))
         return "%s %08X arg %08X" % (name, cmd, rec.get("arg", 0))
@@ -92,8 +111,14 @@ def describe(rec: dict) -> str:
 
 
 class AudioTrace:
-    def __init__(self, emu, points=POINTS, engines=("s1", "s2"), rom_path: str | None = None,
-                 manifest: dict | None = None):
+    def __init__(
+        self,
+        emu,
+        points=POINTS,
+        engines=("s1", "s2"),
+        rom_path: str | None = None,
+        manifest: dict | None = None,
+    ):
         """rom_path (and the build's manifest): the ROM being run; with it
         write() also classifies the cartridge reads (audio_reads) and writes
         NAME_dma.tsv."""
@@ -108,10 +133,13 @@ class AudioTrace:
     def install(self):
         """(Re)install the breakpoints, e.g. after emu.clear_breakpoints()."""
         emu = self.emu
-        for addr, eng, name, word, regs in self.points:
+        for addr, _eng, name, word, regs in self.points:
             extra = None
             if name == "s2_audio_cmd":
-                extra = lambda e: {"arg": e.read32(e.reg("a1"))}
+
+                def extra(e):
+                    return {"arg": e.read32(e.reg("a1"))}
+
             emu.trace_calls(addr, name, regs=regs, expect=word, log=self.log, extra=extra)
 
     def mark(self, text: str):
@@ -121,8 +149,9 @@ class AudioTrace:
     def events(self, lo: int = 0, hi: int = 1 << 30, fn=None):
         return [r for r in self.log if lo <= r["frame"] < hi and (fn is None or r["fn"] == fn)]
 
-    def audio_reads(self, rom_path: str, manifest: dict | None = None,
-                    reclaim_json: str | None = None) -> dict:
+    def audio_reads(
+        self, rom_path: str, manifest: dict | None = None, reclaim_json: str | None = None
+    ) -> dict:
         """Classify the emulator's cartridge DMA log.  Stadium 2's reads
         (told apart by the DMA routine's pc) are counted per Stadium 2 audio
         unit (fonts, sample banks, sequences, from the ROM's own tables, which
@@ -132,11 +161,13 @@ class AudioTrace:
         listed in s2_reads_in_reclaimed: it got the wrong bytes.  The builder's
         own art in reclaimed space is read legitimately and not listed."""
         import rom_units
+
         with open(rom_path, "rb") as f:
             rom = f.read()
         if rom[:4] != b"\x80\x37\x12\x40":
             sys.path.insert(0, os.path.join(HERE, ".."))
-            from builder.rom import to_z64        # any byte order
+            from builder.rom import to_z64  # any byte order
+
             rom = to_z64(rom)
         aud = rom_units.s2_audio(rom)
         units = []
@@ -150,12 +181,17 @@ class AudioTrace:
         reclaim = []
         if os.path.exists(reclaim_json):
             with open(reclaim_json) as f:
-                reclaim = [(int(x["start"], 16), int(x["end"], 16), x["what"])
-                           for x in json.load(f)["spans"] if x["tier"] == "A"]
-        regions = [(int(r["start"], 16), int(r["end"], 16), r["name"])
-                   for r in (manifest or {}).get("regions", [])]
+                reclaim = [
+                    (int(x["start"], 16), int(x["end"], 16), x["what"])
+                    for x in json.load(f)["spans"]
+                    if x["tier"] == "A"
+                ]
+        regions = [
+            (int(r["start"], 16), int(r["end"], 16), r["name"])
+            for r in (manifest or {}).get("regions", [])
+        ]
         wrong = [(a, b, "Stadium 1 data " + n) for a, b, n in regions if n.startswith("s1:")]
-        for a, b, what in reclaim:      # reclaimed, and nothing of ours placed there
+        for a, b, what in reclaim:  # reclaimed, and nothing of ours placed there
             cuts = sorted((max(a, ra), min(b, rb)) for ra, rb, _n in regions if ra < b and rb > a)
             p = a
             for ca, cb in cuts + [(b, b)]:
@@ -163,7 +199,7 @@ class AudioTrace:
                     wrong.append((p, ca, "unused reclaimed " + what))
                 p = max(p, cb)
         per, bad = {}, []
-        for fr, cart, ram, ln, pc, ra, sp in self.emu.dma_log:
+        for fr, cart, _ram, ln, pc, _ra, _sp in self.emu.dma_log:
             if DMA_PC.get(pc) != "s2":
                 continue
             off = cart & 0x0FFFFFFF
@@ -171,7 +207,7 @@ class AudioTrace:
                 if off < b and off + ln > a:
                     bad.append({"frame": fr, "rom": "%#x" % off, "len": ln, "span": what})
             other = next((n for a, b, n in regions if a <= off < b and n != "s2"), None)
-            if other is not None:       # the builder's art or Stadium 1 data
+            if other is not None:  # the builder's art or Stadium 1 data
                 d = per.setdefault("[%s]" % other.split(":")[0], [0, 0, fr, fr])
                 d[0] += 1
                 d[1] += ln
@@ -184,9 +220,13 @@ class AudioTrace:
                     d[1] += ln
                     d[3] = fr
                     break
-        return {"s2_audio_units": {k: {"reads": v[0], "bytes": v[1], "first": v[2], "last": v[3]}
-                                   for k, v in sorted(per.items())},
-                "s2_reads_in_reclaimed": bad}
+        return {
+            "s2_audio_units": {
+                k: {"reads": v[0], "bytes": v[1], "first": v[2], "last": v[3]}
+                for k, v in sorted(per.items())
+            },
+            "s2_reads_in_reclaimed": bad,
+        }
 
     def write(self, out: str, name: str):
         """NAME_calls.tsv (frame, function, description, ra), NAME_audio.tsv
