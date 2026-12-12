@@ -116,6 +116,8 @@ def _make_select_code() -> None:
     import os
     import shutil
     import subprocess
+    if payload.PREBUILT:
+        return
     cross = os.environ.get("CROSS", "mips-linux-gnu-")
     target = payload.BUILD_DIR / "s2menu.bin"
     if shutil.which(cross + "gcc") is None:

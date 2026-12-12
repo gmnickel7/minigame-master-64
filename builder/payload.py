@@ -13,6 +13,14 @@ from .hooks import load_symbols
 REPO = Path(__file__).resolve().parent.parent
 PAYLOAD_DIR = REPO / "payload"
 BUILD_DIR = PAYLOAD_DIR / "build"
+# Set by use_prebuilt(): load ready-made blobs instead of running make.  The
+# patcher app ships them (compiled from payload/ by tools/prebuild_payloads.py)
+# because Windows has no MIPS compiler.  Unset, nothing changes.
+PREBUILT = False
+
+# Every file the builder loads from BUILD_DIR.
+PREBUILT_FILES = ("switcher.bin", "switcher.sym", "s1.bin", "s1.sym", "s1.ovl",
+                  "nopak.bin", "nopak.sym", "s2.bin", "s2.sym", "s2menu.bin", "s2menu.sym")
 
 
 class PayloadError(Exception):
@@ -41,9 +49,23 @@ def _stale(target: Path) -> bool:
     return (PAYLOAD_DIR / "Makefile").stat().st_mtime > stamp
 
 
+def use_prebuilt(directory: str | Path) -> None:
+    """Load payloads from `directory` (holding PREBUILT_FILES) and never compile."""
+    global BUILD_DIR, PREBUILT
+    directory = Path(directory)
+    missing = [name for name in PREBUILT_FILES if not (directory / name).is_file()]
+    if missing:
+        raise PayloadError(f"prebuilt payloads in {directory} are incomplete: "
+                           + ", ".join(missing))
+    BUILD_DIR = directory
+    PREBUILT = True
+
+
 def build(force: bool = False) -> None:
     """Run make in payload/ when the blobs are missing or older than the sources."""
     target = BUILD_DIR / "switcher.bin"
+    if PREBUILT:
+        return
     if not force and not _stale(target):
         return
     cross = os.environ.get("CROSS", "mips-linux-gnu-")

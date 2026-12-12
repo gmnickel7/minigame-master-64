@@ -1,0 +1,107 @@
+# Builds the one-file Windows patcher app.
+#
+# 1. Linux: compile the MIPS payloads (our own code; no game data) and run the
+#    patcher's ROM-free tests.
+# 2. Windows: bundle the app with PyInstaller, run its self-test, and upload
+#    "Minigame Master 64 Patcher.exe" as a workflow artifact.
+#
+# No ROM is ever available to, or produced by, this workflow.
+name: Patcher app
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["patcher/**", "builder/**", "payload/**", "tables/**", "build.py",
+            "packaging/**", "tools/prebuild_payloads.py", "tests/test_patcher.py",
+            ".github/workflows/patcher.yml"]
+  pull_request:
+    paths: ["patcher/**", "builder/**", "payload/**", "tables/**", "build.py",
+            "packaging/**", "tools/prebuild_payloads.py", "tests/test_patcher.py",
+            ".github/workflows/patcher.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  payloads:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the MIPS compiler
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mips-linux-gnu make
+      - name: Compile the payloads
+        run: python tools/prebuild_payloads.py --out dist/payloads
+      - name: Patcher tests (no ROMs)
+        run: python -m unittest tests.test_patcher -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: payloads
+          path: dist/payloads
+          if-no-files-found: error
+
+  windows-app:
+    needs: payloads
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: payloads
+          path: dist/payloads
+      # Compile PyInstaller's launcher (bootloader) here instead of using the
+      # stock prebuilt one: antivirus heuristics flag the stock launcher because
+      # malware reuses it.  The step fails if the launcher did not change.
+      - name: Install PyInstaller (launcher compiled from source)
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip wheel setuptools
+          python -m pip download --no-binary :all: --no-deps --no-cache-dir "pyinstaller>=6.10,<7" -d pyi-src
+          $tar = Get-ChildItem pyi-src\pyinstaller-*.tar.gz | Select-Object -First 1
+          tar -xzf $tar.FullName -C pyi-src
+          $src = Get-ChildItem pyi-src -Directory | Where-Object Name -like "pyinstaller-*" | Select-Object -First 1
+          $stock = Get-FileHash (Join-Path $src.FullName "PyInstaller\bootloader\Windows-64bit-intel\runw.exe") -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force (Join-Path $src.FullName "PyInstaller\bootloader\Windows-*")
+          Push-Location (Join-Path $src.FullName "bootloader")
+          python ./waf all --target-arch=64bit
+          if ($LASTEXITCODE -ne 0) { throw "bootloader build failed" }
+          Pop-Location
+          $built = Get-FileHash (Join-Path $src.FullName "PyInstaller\bootloader\Windows-64bit-intel\runw.exe")
+          "stock runw.exe: $($stock.Hash)"
+          "built runw.exe: $($built.Hash)"
+          if ($stock -and $stock.Hash -eq $built.Hash) { throw "launcher was not rebuilt" }
+          python -m pip install --no-cache-dir $src.FullName
+      - name: Bundle
+        run: pyinstaller --noconfirm packaging/patcher.spec
+      - name: Self-test the .exe
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD "dist\Minigame Master 64 Patcher.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList "--selftest","--log","selftest.txt" -Wait -PassThru
+          Get-Content selftest.txt
+          if ($p.ExitCode -ne 0) { throw "self-test failed ($($p.ExitCode))" }
+          $size = (Get-Item $exe).Length / 1MB
+          "Size: {0:N1} MB" -f $size
+          (Get-FileHash $exe -Algorithm SHA256).Hash
+      - name: Microsoft Defender scan of the .exe
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD "dist\Minigame Master 64 Patcher.exe"
+          try { Get-MpComputerStatus | Select-Object AMServiceEnabled,AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion | Format-List } catch { "Defender status unavailable: $_" }
+          try { Update-MpSignature -ErrorAction Stop } catch { "signature update failed: $_" }
+          $mp = Get-ChildItem "C:\ProgramData\Microsoft\Windows Defender\Platform" -Directory -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
+          $cmd = if ($mp) { Join-Path $mp.FullName "MpCmdRun.exe" } else { "C:\Program Files\Windows Defender\MpCmdRun.exe" }
+          & $cmd -Scan -ScanType 3 -File $exe -DisableRemediation
+          "MpCmdRun exit code: $LASTEXITCODE (0 = no threat, 2 = threat found)"
+          if ($LASTEXITCODE -eq 2) { throw "Defender flags the .exe" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Minigame Master 64 Patcher
+          path: dist/Minigame Master 64 Patcher.exe
+          if-no-files-found: error

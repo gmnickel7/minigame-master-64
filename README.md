@@ -110,6 +110,13 @@ interface, on a flash cart or on a real console yet.
 
 ## Build
 
+**On Windows:** download `Minigame Master 64 Patcher.exe` (from the
+"Patcher app" workflow's artifacts), double-click it, drop your two ROMs on the
+window and click **BUILD ROM**. Nothing to install. See
+[docs/patcher-app.md](docs/patcher-app.md).
+
+**From the command line:**
+
 ```sh
 python3 build.py \
   --stadium1 "Pokemon Stadium (USA).z64" \
@@ -176,6 +183,7 @@ engine it was written for, unmodified.
 | Path | Contents |
 |---|---|
 | `build.py` | The builder's command line |
+| `patcher/` | The patcher app (window, checks, headless mode); `packaging/` bundles it as one .exe |
 | `builder/` | ROM handling, CIC-6103 checksum, Yay0, FRAGMENT modules, layout planner (`fit.py`), hook writer, art composers |
 | `payload/` | Original MIPS C and assembly: switcher, Stadium 1 and Stadium 2 payloads, select-screen code, no-Pak screen |
 | `tables/` | Addresses, hook sites with expected words, extent and reclaim tables, art recipes |
