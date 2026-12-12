@@ -37,7 +37,19 @@ sel_nb:                                 /* +0x040: u8[21][4] movement         */
     .space OFF_PREVIEW - OFF_NB
     .globl sel_preview
 sel_preview:                            /* +0x098: void *[21][2] previews     */
-    .space OFF_REST - OFF_PREVIEW
+    .space S2_GAMES * 8                 /* Stadium 2: filled by sel_init      */
+    /* Stadium 1 games: our own records (selpage.c s1_preview), fixed. */
+    .set k, 0
+    .rept S1_GAMES
+    .word s1_preview + k * PREVIEW_RECORD
+    .if S1_FIRST_ID + k == S1_PREVIEW_PAIR_ID
+    .word s1_preview + S1_PREVIEW_PAIR_REC * PREVIEW_RECORD
+    .else
+    .word 0
+    .endif
+    .set k, k + 1
+    .endr
+    .org OFF_REST                       /* (an error if the table overran)     */
     .globl sel_rest
 sel_rest:                               /* +0x140: f32[21][3] rest positions  */
     .space OFF_START - OFF_REST

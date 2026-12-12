@@ -33,7 +33,8 @@ Tags as in `stadium2.md`: **R** read from the ROM, **E** run in the emulator
 | Help text for all four buttons | E |
 | A committed game id of 12..20 reaches the host stub address 0x800729B0 | E, from real presses on the one select screen (all nine, `free --s1`) |
 | 21 games visible and selectable on ONE screen (7 x 3 grid, no pages) | E (release ROM, e2e `grid`: every slot, every direction, launches) |
-| Preview model / rules text for games 12..20 | **not done**: no model for Stadium 1 games (the band above the grid stays empty); the select screen shows no rules text |
+| Preview model for games 12..20 | E: one Stadium 2 model per Stadium 1 game (Rock Harden: two), idle animations, a reaction when picked, zoom in and out like Stadium 2 games ("Preview models for the Stadium 1 games" below) |
+| Rules text for games 12..20 | not done: the select screen shows no rules text (Stadium 2 shows none there either) |
 | Animated Pokémon on the two new buttons | unchanged quiz animations (Psyduck on MINIGAME MASTER, Magby/Elekid on WHO'S THE BEST?) |
 
 ## Sprite archive and banks (R, E)
@@ -314,6 +315,8 @@ Screenshots (not committed): `/home/user/work/scratch/s2-onescreen/e2e/grid1/gri
   in from outside the picture as before.
 - The preview records are copied from the fragment into the blob at set-up and their
   scale and position changed there; the fragment's own records are not touched.
+  Entries 12..20 of the blob's table point at our own records for the Stadium 1
+  games (next section).
 - Art is unchanged from the select-page work: bank 370 with 22 sprites (12..20
   Stadium 1 icons in Stadium 2's frame) and Stadium 1 game k's plate as sprite 1 of the
   name bank of Stadium 2 game k (`art_assets.NAME_HOST`), all composed from the
@@ -339,14 +342,107 @@ See integration.md, "One select screen (s2-onescreen)".
   plate and preview code are the menu's own code running with more slots. What is
   ours: the positions (a grid instead of the U), the smaller icons (36 instead of 40
   units) and the smaller preview (0.55) placed higher.
-- Stadium 1 games have no preview model, so for them the band above the grid is
-  empty. Stadium 1 icons are the first frame of Stadium 1's animated icon, in
+- Stadium 1 games show Stadium 2's own model of the Pokémon of their game, with
+  animations, size and placement chosen by us (below). Stadium 1 icons are the first frame of Stadium 1's animated icon, in
   Stadium 2's frame. K, ! and the comma on Stadium 1 name plates are approximations
   (see above).
 - Left/Right crossing to the next row is our choice (needed by the CPU walk); the
   original U had no rows.
 - In angrylion the first frame after the screen appears sometimes shows one icon
   as horizontal stripes for a frame (seen on the unmodified ROM too, slot 11).
+
+## Preview models for the Stadium 1 games (R, E)
+
+### What the record fields mean (R, menu fragment code; E where noted)
+
+Record = 0x44 bytes. Per-frame update 0x87E05D74, model (re)load 0x87E05F74..
+0x87E06040 and, in the reset, 0x87E064E4..0x87E0655C; the loader 0x87E05CE4 calls
+0x80041FA0 (load species model), 0x800428F8, 0x8003F114 (object init), 0x8003F2C4
+(body animation = slot 0) and 0x8003F3BC (face animation = slot 5).
+
+| Offset | Slot | Meaning |
+|---|---|---|
+| +0x00 | | species (national dex number) |
+| +0x04..+0x10 | 0..3 | **idle repertoire** (body animations). Slot 0 starts when the model appears. Whenever the body animation ends (0x8003EC34) and the game is not picked, the menu draws r = random & 3 and starts slot r (0x87E05E64..0x87E05EAC). The originals use 0 in slot 0 always, 2 in slot 1 in 13 of 14 records, and repeat 0 to make the idle more likely. |
+| +0x14 | 4 | **picked reaction**. While the select widget's state is 2 (game picked, screen zooming) the update sets the animation speed to 2.0 (0x8003EB74, a1 = 0x20000) every frame and, when the running animation ends, starts slot 4 (0x87E05E48). |
+| +0x18..+0x24 | 5..8 | **face track** started together with idle slot 0..3 (0x8003F3BC(-1), then slot 5 + r); -1 = none. Slot 5 also starts at load. |
+| +0x28 | 9 | **blink**: while no face track runs (object +88 null or finished, 0x8003EFBC), 5 % chance a frame (double at 0x87E1B568 = 0.05) of starting slot 9. |
+| +0x2C | | scale (x = y = z) |
+| +0x30 | | rotation x, y, z, s16 (0x10000 = a turn); +0x36 unused |
+| +0x38 | | position x, y, z (z = 100) |
+
+- **Two animation channels.** The model object has a body (skeletal) channel at
+  +64 (index, data, frame 16.16, speed 16.16) and a face channel at +84 (index,
+  data, frame): face tracks are texture animations of eyes and mouth (E: Pikachu's 14
+  tracks shown one by one, `viewer.py` mode b). 0x8003F2C4 starts body animation i
+  only if i < header byte 4, 0x8003F3BC face track i only if i < header byte 5; -1
+  stops the channel. Both compares are signed, so a negative index other than -1
+  would be used as an index: never use one.
+- **Face track belongs to a body animation of the same length** (E: lengths of all
+  body animations of Pichu, Golbat, Hitmontop and Pinsir measured in the emulator;
+  every face index the menu pairs with idle slot r has exactly the length of body
+  animation slot r). The blink (slot 9) is the first face track of at most 13 frames
+  in all 14 original records (R, `tests/test_previews.py`).
+- **Where the numbers live (R, matched by E).** File-table archive 6 (ROM 0x27ED000)
+  member n = species n's model, a PERS-SZP packed FRAGMENT linked at 0x8FF00000; its
+  entry jumps to +0x20, a 7-word function returning the animation header (the
+  object's +44 callback). Header: u16 species, two flag bytes, **u8 body count, u8
+  face count**, u16 0, pointer to the body table (u16 0, u16 archive 7 sub-entry per
+  body animation; animations 0 and 1 often share sub-entry 0), pointer to the face
+  table (face track: +10 u16 = frame count). Archive 7 (ROM 0x2D7D000) member n
+  holds species n's body animations. Counts read by the emulator probe (breakpoint
+  after the +44 call in 0x8003F2C4) equal the static ones for all 12 species probed.
+- **Memory.** The menu creates one model handle per preview (0x87E06B98 ->
+  0x80041C98, flags 5): a 0x26000-byte model buffer; the body animation is loaded
+  right behind the model in the same buffer (0x800426B4..0x800426F8; no room = no
+  animation). Largest original: Pichu, model 0x19D40 + animation 0x50B0. Largest of
+  ours: Pikachu, 0x1D160 + 0x3840 = 0x209A0 (fits).
+- **Zoom out after a game** (E): the model is loaded asynchronously when the screen
+  comes back, so for about 25 frames only the centre icon (slot 3) is seen, then the
+  model appears. The same happens for Stadium 2 games (Pichu, `ev_zoom/t5_zoom_out`).
+
+### Records chosen (payload/src/s2menu/selpage.c `s1_preview`)
+
+Scale and x are in the menu's own units; the blob applies the same 0.55 and +30
+as for the copied Stadium 2 records (at compile time), y = −40, z = 100. Animation
+choices were made by looking at every body animation of every species
+(`scratch/s1-previews/view*/t_*.png`); falls, faints and get-up animations are
+never used.
+
+| Id | Game | Species | Idle slots 0..3 | Picked | Face 5..8 | Blink | Scale | Notes |
+|---|---|---|---|---|---|---|---|---|
+| 12 | Magikarp's Splash | 129 Magikarp | 0 4 0 4 | 2 (Splash jump) | − 2 − 2 | 0 | 2.2 | |
+| 13 | Clefairy Says | 35 Clefairy | 0 2 3 0 | 4 (happy jump) | − 0 1 − | 3 | 2.6 | |
+| 14 | Run, Rattata, Run | 19 Rattata | 0 1 2 0 | 3 (hop and bite) | none | 0 | 3.5 | face tracks of 1, 2 ambiguous: none used |
+| 15 | Snore War | 96 Drowzee | 0 2 0 0 | 3 (lunge) | none (has no body face tracks) | 0 | 1.6 | |
+| 16 | Thundering Dynamo | 25 Pikachu | 0 3 9 0 | 8 (jump) | − 0 8 − | 10 | 3.4 | |
+| 17 | Sushi-Go-Round | 108 Lickitung | 0 0 0 0 | 3 (tongue lash) | none | 0 | 0.95 | |
+| 18 | Ekans' Hoop Hurl | 23 Ekans | 0 0 0 0 | 2 (rears up) | none | 2 | 3.0 | |
+| 19 | Rock Harden | 14 Kakuna (x +20, rot y −4096) and 11 Metapod (x −20, rot y +4096) | 0 0 0 0 / 0 2 0 0 | 3 / 3 (tackle) | none | 0 / 0 | 2.2 / 2.2 | the screen shows both models of a game at once (as for Stadium 2 games 2 and 7); x ±20 instead of the originals' ±40 so that the pair covers the centre icon when zooming in |
+| 20 | Dig! Dig! Dig! | 27 Sandshrew | 0 2 0 0 | 3 (scratch and curl) | − 1 − − | 3 | 2.1 | |
+
+`builder/previews.py` reads the records back out of the compiled blob (through
+the blob's own pointer table) and checks against the user's Stadium 2 ROM: species
+has a model, every body index in 0..count−1 or −1 (slot 0 not −1), every face index
+in 0..count−1 or −1, model + each usable body animation ≤ 0x26000, sane scale and
+position. `build.py` refuses on a mismatch; the same checker accepts all 14 original
+records (`tests/test_previews.py`).
+
+Blob space: the ten records (680 bytes) are initialised data; the name plate state
+went from 21 padded {pointer, alpha} pairs to two arrays. `payload_end` = 0x807FFF80
+(128 bytes left).
+
+### Evidence (E, `scratch/s1-previews`, ROM `pv3.z64`; pictures not committed)
+
+- `ev_slots/band_sheet.png`: all 21 slots, two moments each; Stadium 2 slots as before.
+- `ev_zoom/t19_zoom_in.png`, `t19_zoom_out.png` (Rock Harden), `t12_*` (Magikarp's
+  Splash), `t5_*` (Pichu's Power Plant, unchanged): pick → zoom into the model, the game
+  plays, back on the select screen with the cursor on the game and the model reloads
+  (`zoom2.py`, log `ev_zoom/zoom2.log`).
+- e2e `grid` and `free --s1 0,4,8` PASS (`ev_e2e/`); Project64 3.0.1 core with block
+  linking on (`scratch/pj64-link`, `probe_sel.py`): all 21 slots one press at a time
+  and a fast 44-press walk, no stall, no `[pj64 breakpoint]` / `[pj64 error]` lines
+  (`ev_pj64/*.log`); ares `s1_round --s1 7` PASS (`ev_ares/`).
 
 ## Integration notes
 
