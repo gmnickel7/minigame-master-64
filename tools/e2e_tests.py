@@ -1245,6 +1245,31 @@ def test_reset(args) -> int:
                     emu.run_frames(10)
                 emu.run_frames(240)
                 emu.press(H.START, after=200)
+        elif ph == "after_s1":
+            # a whole Stadium 1 round trip, then RESET on the select screen
+            s.keys("r", wait=100)
+            s.keys(_page2_move(select_cursor(s), 0), wait=40)
+            emu.press(H.A, after=10)
+            for _ in range(100):
+                if s.cb()["status"] == 2:
+                    break
+                emu.run_frames(10)
+            emu.run_frames(240)
+            emu.press(H.START, after=200)
+            n = 0
+            while n < 12000 and not (s.cb()["status"] not in (1, 2) and menu_state(emu)):
+                s.mash(20)
+                n += 20
+            emu.run_frames(200)
+            s.check(s.cb()["status"] == 3 and menu_state(emu) is not None,
+                    "Stadium 1 round trip done, menu back (cb %s)" % STATUS.get(s.cb()["status"]))
+    s.result["memsize_before"] = emu.read32(0x80000318)
+    s.log("  osMemSize word before RESET: %08X" % s.result["memsize_before"])
+    if args.fix_memsize:
+        # what the proposed fix does: the real size back in osMemSize once
+        # the engine has sized its heap
+        emu.write(0x80000318, struct.pack(">I", s.cb()["real_mem"]))
+        s.log("  --fix-memsize: osMemSize word set to %08X" % s.cb()["real_mem"])
     s.shot("reset_before_%s" % ph)
     s.result["cb_before"] = cb0 = s.cb()
     s.log("  before RESET (frame %d): cb role %d status %s target %d switches %d"
@@ -1328,7 +1353,7 @@ def main() -> int:
     ap.add_argument("--hand-s1", action="store_true", help="champ_full: a human hand pick "
                     "flips to page 2 and takes a Stadium 1 game")
     ap.add_argument("--hand-slot", type=int, default=4, help="champ_full: page-2 slot to pick")
-    ap.add_argument("--phase", default="menu", choices=["menu", "s2game", "s1game", "switch", "wtb"],
+    ap.add_argument("--phase", default="menu", choices=["menu", "s2game", "s1game", "switch", "wtb", "after_s1"],
                     help="reset: when RESET is pressed")
     ap.add_argument("--delay", type=int, default=5, help="reset --phase switch: frames after entry")
     ap.add_argument("--after-s1", action="store_true", help="reset: then a Stadium 1 round trip")
@@ -1336,6 +1361,8 @@ def main() -> int:
     ap.add_argument("--engine", default="s1", choices=["s1", "s2"], help="quit: whose game")
     ap.add_argument("--expect", help="quit: screen name the ROM must land on (top, select, players...)")
     ap.add_argument("--states", action="store_true", help="champ_full: savestate per round")
+    ap.add_argument("--fix-memsize", action="store_true",
+                    help="reset: put the real RAM size in osMemSize before RESET (proposed fix)")
     ap.add_argument("--orig", action="store_true", help="champ_full: --rom is the unmodified "
                     "Stadium 2 (reference run; --manifest still names a built ROM's manifest)")
     ap.add_argument("test", choices=sorted(TESTS))
