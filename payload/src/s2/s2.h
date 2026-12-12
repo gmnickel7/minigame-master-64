@@ -80,6 +80,10 @@ extern u8   gMiniCtx[];
 extern s32  osAiSetFrequency(u32 hz);
 extern volatile u8  __osContLastCmd;       /* libultra: format of the PIF command block */
 extern volatile u16 s2_audio_frequency;    /* rate the audio driver last asked for      */
+extern s32 s2_audio_flush(void);          /* hand queued audio commands to the audio thread (0x800187AC) */
+extern void s2_sound_play(u32 id);         /* the engine's play-sound wrapper (0x80027EE0) */
+#define S2_SOUND_SFX_START 0x0FFF          /* special id: start the sound-effect sequence  */
+#define S2_GUEST_EXIT_WAIT 10              /* fields slept after the launcher's own fade-out */
 
 void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr);
 void s2_host_whos_the_best(u8 *ctx, s32 *next_ptr);

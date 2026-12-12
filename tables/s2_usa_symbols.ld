@@ -134,3 +134,6 @@ PROVIDE(__osContLastCmd = 0x8012B590);
 PROVIDE(__osContPifRam = 0x8012B550);
 PROVIDE(s2_audio_frequency = 0x8011EA6E);
 PROVIDE(s2_audio_reset = 0x80011E7C);
+PROVIDE(s2_bgm_play = 0x80021ED8);       /* background music by the game's music id (sequence = table[id] + 39) */
+PROVIDE(s2_audio_flush = 0x800187AC);    /* send the queued audio commands to the audio thread (osSendMesg, no block) */
+PROVIDE(s2_sound_play = 0x80027EE0);     /* play-sound wrapper; ids 0xFFD/0xFFE/0xFFF restart/stop/start the SFX sequence (docs/findings/audio.md) */
