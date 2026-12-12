@@ -189,12 +189,129 @@ class MenuHooks(unittest.TestCase):
                                     "%s word %d" % (hook.name, i))
                 elif kind == 2:
                     self.assertTrue(MENU_LINK <= new < MENU_LINK + 0x1B9C0, hook.name)
-                else:
-                    self.fail("%s rewrites a HI16/LO16 relocated word" % hook.name)
+
+    def test_relocation_as_the_engine_does_it(self):
+        """Relocate the original and the patched fragment with the engine's
+        algorithm (HI16 per register, LO16 paired by base register): every
+        word outside the hooks relocates as before, and hooked words on
+        HI16/LO16 slots come out exactly as written."""
+        frag = fragment.parse(self.s2, MENU_ROM)
+        kinds = {where: kind & 0x7F for kind, where in frag.relocs}
+        image = bytearray(self.s2)
+        hooks.apply_table(image, self.table)
+        resolve = fragment.resolver_from_bases({0x87E: 0x80167760})
+        before = fragment.relocate(self.s2, frag, resolve)
+        after = fragment.relocate(bytes(image), fragment.parse(bytes(image), MENU_ROM), resolve)
+        patched = {h.rom_offset - MENU_ROM + 4 * i for h in self.table.hooks for i in range(len(h.expect))}
+        for off in range(0, frag.reloc_offset, 4):
+            if off in patched:
+                if kinds.get(off) in (5, 6):
+                    self.assertEqual(after[off:off + 4], image[MENU_ROM + off:MENU_ROM + off + 4],
+                                     "hooked word at 0x%X changed by relocation" % (MENU_LINK + off))
+            else:
+                self.assertEqual(after[off:off + 4], before[off:off + 4],
+                                 "word at 0x%X relocates differently" % (MENU_LINK + off))
 
     def test_handoff_value_is_documented(self):
         doc = json.loads((TABLES / "s2_menu_hooks.json").read_text())
         self.assertEqual(doc["handoff"]["whos_the_best_next"], 191)
+
+
+PAYLOAD_SRC = Path(__file__).resolve().parent.parent / "payload" / "src" / "s2menu"
+
+
+class SelectPage(unittest.TestCase):
+    """Second page of the mini-game select screen (Stadium 1 games)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.s1 = get_rom("s1_v10").data     # the art offsets are US v1.0 facts
+        cls.s2 = get_rom("s2").data
+
+    def test_icon_bank(self):
+        from builder import sprites_select
+        bank = sprites_select.build_icon_bank(self.s1, self.s2)
+        sps = sprites.parse_bank(bank.raw)
+        self.assertEqual(len(sps), 22)
+        self.assertTrue(all((s.width, s.height, s.fmt) == (64, 64, sprites.FMT_RGBA16) for s in sps))
+        orig = sprites.load_bank(self.s2, sprites_select.ICON_BANK)
+        for old, new in zip(sprites.parse_bank(orig), sps[:12]):
+            self.assertEqual(orig[old.offset:old.offset + old.byte_size],
+                             bank.raw[new.offset:new.offset + new.byte_size])
+        ui = sprites_select.s1_ui_segment(self.s1)
+        for game in range(9):
+            rows = sprites.decode_rgba16(bank.raw, sps[12 + game])
+            src = sprites_select.s1_icon_rows(ui, game)
+            self.assertEqual(rows[32][32], src[32][32])     # picture from Stadium 1
+            self.assertEqual(rows[0], sprites.decode_rgba16(orig, sprites.parse_bank(orig)[0])[0])
+        self.assertEqual(persszp.parse(bank.packed, 0).decode(bank.packed)[:len(bank.raw)], bank.raw)
+
+    def test_name_plates(self):
+        from builder import art_names
+        plates = art_names.build(self.s1, self.s2)
+        self.assertEqual(plates.names, [
+            "MAGIKARP'S SPLASH", "CLEFAIRY SAYS", "RUN, RATTATA, RUN", "SNORE WAR",
+            "THUNDERING DYNAMO", "SUSHI-GO-ROUND", "EKANS' HOOP HURL", "ROCK HARDEN",
+            "DIG! DIG! DIG!"])
+        for rows, data in zip(plates.rows, plates.data):
+            self.assertEqual((len(rows), len(rows[0]), len(data)), (17, 240, 240 * 17))
+            cols = [x for x in range(240) if any(r[x][1] for r in rows)]
+            # names stay clear of the page indicator (24 px icons at x 1 and 233
+            # of the plate image; plates start at x 9)
+            self.assertGreaterEqual(cols[0], 16)
+            self.assertLessEqual(cols[-1], 223)
+        self.assertEqual(art_names.build(self.s1, self.s2).data, plates.data)
+
+    def test_assets_keep_original_plates(self):
+        assets = art_assets.select_page_assets(self.s1, self.s2)
+        self.assertEqual(len(assets), 10)
+        for asset in assets[1:]:
+            raw = persszp.parse(asset.data, 0).decode(asset.data)
+            new = sprites.parse_bank(raw)
+            orig = sprites.load_bank(self.s2, asset.entry)
+            old = sprites.parse_bank(orig)[0]
+            self.assertEqual(len(new), 2)
+            self.assertEqual(raw[new[0].offset:new[0].offset + new[0].byte_size],
+                             orig[old.offset:old.offset + old.byte_size])
+
+    def test_layout_matches_payload(self):
+        import re
+        src = (PAYLOAD_SRC / "selpage.c").read_text()
+        m = re.search(r"page2_slot\[SLOTS\] = \{([^}]*)\}", src)
+        self.assertEqual(tuple(int(v) for v in m.group(1).split(",")), art_assets.PAGE2_SLOTS)
+        m = re.search(r"name_bank\[SLOTS\] = \{([^}]*)\}", src)
+        self.assertEqual(tuple(int(v) for v in m.group(1).split(",")), art_assets.NAME_BANKS)
+
+    def test_code_region(self):
+        doc = json.loads((TABLES / "s2_menu_hooks.json").read_text())["select_page"]
+        rom_at, size = int(doc["code_rom"], 16), int(doc["code_size"], 16)
+        self.assertEqual((rom_at, size), (art_assets.SELECT_CODE_ROM, art_assets.SELECT_CODE_SIZE))
+        # Stadium 2 padding, below the switcher span at 0x3FF0000
+        self.assertEqual(set(self.s2[rom_at:rom_at + size]), {0xFF})
+        self.assertLessEqual(rom_at + size, 0x3FF0000)
+        try:
+            code = art_assets.select_page_code()
+        except Exception as exc:       # no MIPS compiler and nothing built
+            self.skipTest(str(exc))
+        self.assertEqual(len(code), size)
+        base = int(doc["code_ram"], 16)
+        for k in range(6):             # fixed entry points: j into the blob
+            (word,) = struct.unpack_from(">I", code, 8 * k)
+            self.assertEqual(word >> 26, 2)
+            self.assertTrue(base <= (0x80000000 | (word & 0x03FFFFFF) << 2) < base + size)
+
+    def test_table_matches_generator(self):
+        import os
+        import subprocess
+        import sys
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            out, rom_copy = os.path.join(tmp, "h.json"), os.path.join(tmp, "s2.z64")
+            Path(rom_copy).write_bytes(self.s2)     # big-endian, whatever the user's file is
+            subprocess.run([sys.executable, str(PAYLOAD_SRC / "genhooks.py"), rom_copy, out],
+                           check=True, capture_output=True)
+            self.assertEqual(json.loads(Path(out).read_text()),
+                             json.loads((TABLES / "s2_menu_hooks.json").read_text()))
 
 
 if __name__ == "__main__":
