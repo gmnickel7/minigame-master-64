@@ -84,9 +84,71 @@ hook('menu_button_positions',0x87E1976C,[f(v) for p in final for v in p],
      'resting positions of buttons 0..3: one centred column, buttons 0 and 3 above, 1 and 2 below',E)
 hook('menu_help_table',0x87E197B4,[0,2,0,0,3,0],
      'help box for buttons 2 and 3: speaker 0 (the same as the mini-game buttons) with messages 2 and 3, expression 0; was speaker 1 (quiz host), expression 3',E,expect=[1,2,3,1,3,3])
+
+# ---- Select screen, second page (Stadium 1 games).  Code blob: payload/src/s2menu/*.c|S, linked at
+# SEL_BASE and copied there from ROM by the loader below every time the select screen is set up.
+SEL_BASE=0x807FF000; SEL_SIZE=0x1000          # Expansion Pak RAM 0x807FF000..0x80800000 (unclaimed)
+SEL_ROM=0x3FEE000                               # Stadium 2 trailing padding, before the switcher span
+SEL_INIT, SEL_ICON, SEL_INPUT, SEL_COMMIT, SEL_RESET = (SEL_BASE+o for o in (0,8,0x10,0x18,0x20))
+SEL_NB=SEL_BASE+0x40; SEL_PV=SEL_BASE+0x70
+def hi(a): return ((a+0x8000)>>16)&0xFFFF
+def lo(a): return a-(hi(a)<<16)
+S='select page: '
+P='planned; see docs/findings/ui.md (select screen, second page)'
+hook('quiz_entry_off',0x87E00100,'b .+0x48\n nop',
+     S+'the quiz start (only reachable from the removed quiz buttons and the quiz flow states 5/6) now shows the top menu instead; this makes every quiz-only function dead (one of them holds the loader below)',P,
+     expect=[0x3C0387E2,0x2463BA20])
+SEL_LOADER=0x87E18CD8   # dead quiz code (see ui.md), 60 words without relocation entries
+hook('sel_loader',SEL_LOADER,f"""
+ addiu $sp,$sp,-24
+ sw $ra,20($sp)
+ sw $a0,24($sp)
+ lui $a0,0x{SEL_BASE>>16:x}
+ ori $a0,$a0,0x{SEL_BASE&0xFFFF:x}
+ lui $a1,0x{SEL_ROM>>16:x}
+ ori $a1,$a1,0x{SEL_ROM&0xFFFF:x}
+ lui $a2,0x{(SEL_ROM+SEL_SIZE)>>16:x}
+ ori $a2,$a2,0x{(SEL_ROM+SEL_SIZE)&0xFFFF:x}
+ jal 0x80003f74
+ move $a3,$zero
+ lui $a0,0x{SEL_BASE>>16:x}
+ ori $a0,$a0,0x{SEL_BASE&0xFFFF:x}
+ jal 0x8007c1e0
+ li $a1,0x{SEL_SIZE:x}
+ jal 0x{SEL_INIT:x}
+ lw $a0,24($sp)
+ lw $ra,20($sp)
+ jr $ra
+ addiu $sp,$sp,24
+""",S+'loader in dead quiz code: read the select-page blob (ROM 0x%X, 0x%X bytes) to 0x%08X with the engine ROM reader 0x80003F74, invalidate the I-cache, call sel_init(widget)'%(SEL_ROM,SEL_SIZE,SEL_BASE),P)
+hook('sel_init_call',0x87E06DDC,'jal 0x%x'%SEL_LOADER,
+     S+'select widget set-up calls the loader where it called an empty function (0x87E06D84), a0 = widget',P,expect=[0x0DF81B61])
+hook('sel_icon_index',0x87E068A4,f'jal 0x{SEL_ICON:x}',
+     S+'icon loop asks sel_icon(slot) for the bank 370 sprite instead of the slot table accessor 0x87E067F0',P,expect=[0x0DF819FC])
+hook('sel_nb_com',0x87E074E8,f'lui $t7,0x{hi(SEL_NB):x}\n addiu $t7,$t7,{lo(SEL_NB)}',
+     S+'computer pick reads the neighbour table from the blob (page dependent)',P)
+hook('sel_nb_hand',0x87E076F0,f'lui $t8,0x{hi(SEL_NB):x}\n addiu $t8,$t8,{lo(SEL_NB)}',
+     S+'hand pick reads the neighbour table from the blob (page dependent)',P)
+hook('sel_input',0x87E0774C,f'jal 0x{SEL_INPUT:x}\n move $a0,$v1',
+     S+'hand pick: buttons go through sel_input (L, R or Z flips the page); the stub sets v1 = a1 = buttons, t6 = widget+396 as the two replaced words did',P,
+     expect=[0x8E0E018C,0x00602825])
+hook('sel_commit_a',0x87E079AC,f'jal 0x{SEL_COMMIT:x}\n move $a0,$s0\n b .+0x28\n nop',
+     S+'choice made (state 2): sel_commit stores the game id (12..20 on the second page) to ctx+0x2183',P,
+     expect=[0x8E180170,0x8E0F0008,0x10000009,0xA30F2183])
+hook('sel_commit_b',0x87E079D0,f'jal 0x{SEL_COMMIT:x}\n move $a0,$s0\n nop',
+     S+'choice made (state 3): same as sel_commit_a',P,expect=[0x8E090170,0x8E080008,0xA1282183])
+hook('sel_reset_start',0x87E07AD8,f'jal 0x{SEL_RESET:x}',
+     S+'select reset takes the starting slot from sel_reset (maps a context game id 12..20 to its slot on the second page and never lets an id >= 12 index the 12-slot tables)',P,
+     expect=[0x81CF2183])
+hook('sel_preview_a',0x87E05DD8,f'lui $s1,0x{hi(SEL_PV):x}',S+'preview records come from the blob (first of two lookups, HI16)',P,expect=[0x3C1187E2])
+hook('sel_preview_a_lo',0x87E05DF4,f'lw $s1,{lo(SEL_PV)}($s1)',S+'preview records come from the blob (first lookup, LO16)',P,expect=[0x8E319F64])
+hook('sel_preview_b',0x87E05F84,f'lui $s1,0x{hi(SEL_PV):x}',S+'preview records come from the blob (second lookup, HI16)',P,expect=[0x3C1187E2])
+hook('sel_preview_b_lo',0x87E05F98,f'lw $s1,{lo(SEL_PV)}($s1)',S+'preview records come from the blob (second lookup, LO16)',P,expect=[0x8E319F64])
 doc=dict(rom='s2',
-  comment='Stadium 2 mini-game menu fragment (module 0x87E, ROM 0x303970). Two-button top menu and Minigame Master page. See docs/findings/ui.md. Words that sit on a relocation entry are either an in-fragment jal or have bits 25..22 clear, which the loader leaves alone.',
+  comment='Stadium 2 mini-game menu fragment (module 0x87E, ROM 0x303970). Two-button top menu and Minigame Master page; select screen second page with the Stadium 1 games (code blob payload/src/s2menu, ROM 0x%X, RAM 0x%08X).'%(SEL_ROM,SEL_BASE)+' See docs/findings/ui.md. Words that sit on a relocation entry are either an in-fragment jal or have bits 25..22 clear, which the loader leaves alone.',
   handoff={'whos_the_best_next':191,'what':"WHO'S THE BEST? makes the menu fragment return 191 (0xBF) as the launcher's `next`, with ctx+0x2180 (mode byte) = 3. The launcher dispatch reaches 0x800729B0 with t7 = 191 and s3 = &next. The host stub there must act on it (start Stadium 1 as host) or store -1 to *s3 to show the menu again; the unpatched launcher loops forever on any unknown `next`."},
+  select_page=dict(code_rom='0x%X'%SEL_ROM,code_size='0x%X'%SEL_SIZE,code_ram='0x%08X'%SEL_BASE,
+    what='The select-page code blob (payload/src/s2menu, make engine NAME=s2menu BASE=0x807FF000) padded with zeros to code_size must be stored at code_rom; the hook sel_loader copies it to code_ram. builder.sprites_select.install() does both.'),
   segments={'menu':{'vaddr':'0x87E00000','rom':'0x303970','size':'0x1F300'}},hooks=hooks)
 out=sys.argv[2] if len(sys.argv)>2 else DEFAULT_OUT
 s=json.dumps(doc,indent=2)
