@@ -228,14 +228,23 @@ class Session:
             self.check(False, "the menu started the guest call for case %d" % case)
 
         # Wait for the first picture of the guest.
+        # The emulator keeps showing the host's last frame while the video
+        # output is blanked, so "first picture" is the first frame after the
+        # guest reached its launcher that is not that frozen frame.
         first_picture = None
-        for _ in range(600):
+        frozen = None
+        for _ in range(900):
             emu.run_frames(1)
-            if "selector_frame" in marks and first_picture is None:
-                h = emu.frame_rgba()
-                if h is not None and _is_picture(h):
-                    first_picture = emu.frame
-                    break
+            if "selector_frame" not in marks:
+                continue
+            h = emu.frame_rgba()
+            if h is None:
+                continue
+            if frozen is None:
+                frozen = h[2]
+            elif h[2] != frozen and _is_picture(h):
+                first_picture = emu.frame
+                break
         marks["picture_frame"] = first_picture
         emu.run_frames(120)
         info["instr_shot"] = self.shot("%s_instructions" % tag)
