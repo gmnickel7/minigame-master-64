@@ -88,7 +88,9 @@ def attribute(units, traces, scope_ok, old_ipl_merge):
             # old traces merged the IPL's 1 MiB copy with later reads: the
             # span tells nothing about 0x1000..0x101000 beyond the boot segment
             if old_ipl_merge(t) and s <= IPL_SPAN[0] and e >= IPL_SPAN[1]:
-                pieces = [(s, IPL_SPAN[0]), (IPL_SPAN[1], e)]
+                # (the IPL's transfer is 4 bytes longer than 1 MiB: newer
+                # traces show no separate read at 0x101000)
+                pieces = [(s, IPL_SPAN[0]), (IPL_SPAN[1] + 8 if e <= IPL_SPAN[1] + 8 else IPL_SPAN[1], e)]
             else:
                 pieces = [(s, e)]
             for a, b in pieces:
