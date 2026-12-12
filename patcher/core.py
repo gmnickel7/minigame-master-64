@@ -4,8 +4,10 @@ The app (patcher/app.py) only draws; this module is what the tests drive.  It
 calls the same builder as build.py, so the output is byte-identical to a
 command-line build of the same commit.
 """
+
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -58,8 +60,9 @@ def setup_payloads() -> str:
         for name, digest in info["files"].items():
             data = (shipped / name).read_bytes()
             if hashlib.sha1(data).hexdigest() != digest:
-                raise payload.PayloadError(f"bundled payload {name} is damaged; "
-                                           "download the app again")
+                raise payload.PayloadError(
+                    f"bundled payload {name} is damaged; download the app again"
+                )
         payload.use_prebuilt(shipped)
         return f"bundled payloads (source {info.get('commit', 'unknown')[:10]})"
     return "payloads compiled from source"
@@ -77,20 +80,28 @@ ORDER_NAMES = {"z64": "big-endian .z64", "v64": "byte-swapped .v64", "n64": "lit
 @dataclass
 class RomCheck:
     """What one file turned out to be."""
+
     path: str
-    ok: bool                       # usable for `slot`
-    slot: str | None               # the slot it belongs in (None: neither)
-    headline: str                  # one short line for the card
-    detail: str = ""               # a second line (version, byte order, or what to do)
+    ok: bool  # usable for `slot`
+    slot: str | None  # the slot it belongs in (None: neither)
+    headline: str  # one short line for the card
+    detail: str = ""  # a second line (version, byte order, or what to do)
     sha1: str = ""
     order: str = ""
     known_key: str | None = None
     rom: rom.Rom | None = field(default=None, repr=False)
 
     def summary(self) -> dict:
-        return {"path": self.path, "ok": self.ok, "slot": self.slot, "headline": self.headline,
-                "detail": self.detail, "sha1": self.sha1, "order": self.order,
-                "known": self.known_key}
+        return {
+            "path": self.path,
+            "ok": self.ok,
+            "slot": self.slot,
+            "headline": self.headline,
+            "detail": self.detail,
+            "sha1": self.sha1,
+            "order": self.order,
+            "known": self.known_key,
+        }
 
 
 def check_rom(path: str | Path) -> RomCheck:
@@ -101,40 +112,77 @@ def check_rom(path: str | Path) -> RomCheck:
     try:
         size = p.stat().st_size
     except OSError as exc:
-        return RomCheck(str(p), False, None, "Can't open this file",
-                        exc.strerror or str(exc))
+        return RomCheck(str(p), False, None, "Can't open this file", exc.strerror or str(exc))
     if size > MAX_ROM_BYTES or size < 0x101000:
-        return RomCheck(str(p), False, None, "Not a Pokémon Stadium ROM",
-                        f"The file is {_size_text(size)}; these ROMs are 32 or 64 MB.")
+        return RomCheck(
+            str(p),
+            False,
+            None,
+            "Not a Pokémon Stadium ROM",
+            f"The file is {_size_text(size)}; these ROMs are 32 or 64 MB.",
+        )
     try:
         r = rom.load_rom(p)
     except rom.RomError as exc:
         text = str(exc)
         if "not an N64 ROM" in text:
-            return RomCheck(str(p), False, None, "Not an N64 ROM",
-                            "Choose a .z64, .v64 or .n64 file.")
+            return RomCheck(
+                str(p), False, None, "Not an N64 ROM", "Choose a .z64, .v64 or .n64 file."
+            )
         return RomCheck(str(p), False, None, "Can't read this file", text)
     order = ORDER_NAMES.get(r.source_order, r.source_order)
     if r.known is None:
         header = r.header
-        detail = (f"Unrecognised dump (“{header.name}”, {header.game_code}). "
-                  "Only clean, unmodified dumps can be used.")
-        return RomCheck(str(p), False, None, "Unknown or modified ROM", detail,
-                        sha1=r.sha1, order=r.source_order)
+        detail = (
+            f"Unrecognised dump (“{header.name}”, {header.game_code}). "
+            "Only clean, unmodified dumps can be used."
+        )
+        return RomCheck(
+            str(p),
+            False,
+            None,
+            "Unknown or modified ROM",
+            detail,
+            sha1=r.sha1,
+            order=r.source_order,
+        )
     key = r.known.key
     slot = SLOT_S1 if key.startswith("s1") else SLOT_S2
     if key not in ACCEPTED[slot]:
         # Stadium 1 v1.2: recognised but not supported yet.
-        return RomCheck(str(p), False, slot, "Pokémon Stadium v1.2 (Rev 2) isn't supported yet",
-                        "Use the original v1.0 release (USA). v1.2 changed two mini-games.",
-                        sha1=r.sha1, order=r.source_order, known_key=key)
+        return RomCheck(
+            str(p),
+            False,
+            slot,
+            "Pokémon Stadium v1.2 (Rev 2) isn't supported yet",
+            "Use the original v1.0 release (USA). v1.2 changed two mini-games.",
+            sha1=r.sha1,
+            order=r.source_order,
+            known_key=key,
+        )
     if crc.cic6103_checksum(r.data) != crc.header_checksum(r.data):
-        return RomCheck(str(p), False, slot, "This ROM's checksum is wrong",
-                        "The file is damaged; dump the cartridge again.",
-                        sha1=r.sha1, order=r.source_order, known_key=key)
+        return RomCheck(
+            str(p),
+            False,
+            slot,
+            "This ROM's checksum is wrong",
+            "The file is damaged; dump the cartridge again.",
+            sha1=r.sha1,
+            order=r.source_order,
+            known_key=key,
+        )
     title = "Pokémon Stadium (USA) v1.0" if slot == SLOT_S1 else "Pokémon Stadium 2 (USA)"
-    return RomCheck(str(p), True, slot, "Verified: " + title, order + " · SHA-1 " + r.sha1[:12],
-                    sha1=r.sha1, order=r.source_order, known_key=key, rom=r)
+    return RomCheck(
+        str(p),
+        True,
+        slot,
+        "Verified: " + title,
+        order + " · SHA-1 " + r.sha1[:12],
+        sha1=r.sha1,
+        order=r.source_order,
+        known_key=key,
+        rom=r,
+    )
 
 
 def _size_text(size: int) -> str:
@@ -173,6 +221,7 @@ def find_roms(folders: list[Path], limit: int = 40) -> dict[str, RomCheck]:
 
 
 # --- building ----------------------------------------------------------------
+
 
 class BuildFailed(Exception):
     pass
@@ -226,8 +275,9 @@ def run_build(s1: RomCheck, s2: RomCheck, out: Path, log=print) -> BuildResult:
     start = time.monotonic()
     log("Building the 64 MB image")
     try:
-        image, manifest = builder_cli.build(s1.rom, s2.rom, layout_kind="release",
-                                            log=lambda line: log(line.strip()))
+        image, manifest = builder_cli.build(
+            s1.rom, s2.rom, layout_kind="release", log=lambda line: log(line.strip())
+        )
     except Exception as exc:  # anything the builder raises ends this build, not the app
         log(traceback.format_exc())
         raise BuildFailed(f"{type(exc).__name__}: {exc}") from exc
@@ -237,27 +287,32 @@ def run_build(s1: RomCheck, s2: RomCheck, out: Path, log=print) -> BuildResult:
         tmp.write_bytes(image)
         written = tmp.read_bytes()
         if hashlib.sha1(written).hexdigest() != manifest["sha1"]:
-            raise BuildFailed("the file on disk doesn't match what was built; "
-                              "check the disk and try again")
+            raise BuildFailed(
+                "the file on disk doesn't match what was built; check the disk and try again"
+            )
         os.replace(tmp, out)
     except OSError as exc:
         raise BuildFailed(f"couldn't write {out}: {exc.strerror or exc}") from exc
     finally:
         if tmp.exists():
-            try:
+            with contextlib.suppress(OSError):
                 tmp.unlink()
-            except OSError:
-                pass
     seconds = time.monotonic() - start
     log(f"Done in {seconds:.1f} s. SHA-1 {manifest['sha1']}")
-    return BuildResult(str(out), manifest["sha1"], manifest["crc1"], manifest["crc2"],
-                       seconds, manifest)
+    return BuildResult(
+        str(out), manifest["sha1"], manifest["crc1"], manifest["crc2"], seconds, manifest
+    )
 
 
 # --- report and settings ------------------------------------------------------
 
-def report(checks: dict[str, RomCheck | None], result: BuildResult | None, log_lines: list[str],
-           error: str | None = None) -> dict:
+
+def report(
+    checks: dict[str, RomCheck | None],
+    result: BuildResult | None,
+    log_lines: list[str],
+    error: str | None = None,
+) -> dict:
     """A JSON-able description of this session for bug reports.  Paths, hashes,
     offsets and the log only: no game data."""
     return {
@@ -268,18 +323,27 @@ def report(checks: dict[str, RomCheck | None], result: BuildResult | None, log_l
         "python": sys.version.split()[0],
         "platform": platform.platform(),
         "inputs": {slot: (c.summary() if c else None) for slot, c in checks.items()},
-        "result": None if result is None else {
-            "path": result.path, "sha1": result.sha1, "crc1": result.crc1,
-            "crc2": result.crc2, "seconds": round(result.seconds, 2),
-            "manifest": result.manifest},
+        "result": None
+        if result is None
+        else {
+            "path": result.path,
+            "sha1": result.sha1,
+            "crc1": result.crc1,
+            "crc2": result.crc2,
+            "seconds": round(result.seconds, 2),
+            "manifest": result.manifest,
+        },
         "error": error,
         "log": log_lines,
     }
 
 
 def settings_path() -> Path:
-    base = os.environ.get("APPDATA") or os.environ.get("XDG_CONFIG_HOME") \
+    base = (
+        os.environ.get("APPDATA")
+        or os.environ.get("XDG_CONFIG_HOME")
         or str(Path.home() / ".config")
+    )
     return Path(base) / APP_NAME / "settings.json"
 
 

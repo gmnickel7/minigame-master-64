@@ -3,11 +3,12 @@
 Set STADIUM_ROM_DIR to a folder holding the ROMs (any file names, any byte
 order).  Tests that need a ROM are skipped when it is not found.
 """
+
 from __future__ import annotations
 
 import os
 import unittest
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 from builder import rom
@@ -15,7 +16,7 @@ from builder import rom
 ROM_SUFFIXES = {".z64", ".n64", ".v64", ".rom"}
 
 
-@lru_cache(maxsize=None)
+@cache
 def _scan() -> dict[str, rom.Rom]:
     folder = os.environ.get("STADIUM_ROM_DIR")
     found: dict[str, rom.Rom] = {}
@@ -37,5 +38,6 @@ def get_rom(key: str) -> rom.Rom:
     roms = _scan()
     if key not in roms:
         raise unittest.SkipTest(
-            f"ROM {key} not available (set STADIUM_ROM_DIR to a folder with your ROMs)")
+            f"ROM {key} not available (set STADIUM_ROM_DIR to a folder with your ROMs)"
+        )
     return roms[key]

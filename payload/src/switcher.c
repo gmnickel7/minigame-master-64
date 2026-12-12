@@ -162,7 +162,7 @@ unsigned int switcher_init_c(void) {
     volatile unsigned char *dst = (volatile unsigned char *)cb;
     unsigned int i;
 
-    IO_WRITE(PI_STATUS, PI_CLR_INTR);     /* left by the installer's read */
+    IO_WRITE(PI_STATUS, PI_CLR_INTR); /* left by the installer's read */
 
     for (i = 0; i < sizeof(ControlBlock); i++) {
         dst[i] = src[i];
@@ -271,8 +271,8 @@ static int rcp_idle(void) {
     if ((IO_READ(SI_STATUS) & SI_STATUS_BUSY) != 0) {
         return 0;
     }
-    if ((IO_READ(MI_INTR) & IO_READ(MI_INTR_MASK)
-         & (MI_INTR_SP | MI_INTR_SI | MI_INTR_PI | MI_INTR_DP)) != 0) {
+    if ((IO_READ(MI_INTR) & IO_READ(MI_INTR_MASK) &
+         (MI_INTR_SP | MI_INTR_SI | MI_INTR_PI | MI_INTR_DP)) != 0) {
         return 0;
     }
     return 1;
@@ -358,8 +358,8 @@ static void restore_devices(volatile SwitcherState *st, const EngineConfig *cfg)
     IO_WRITE(SP_PC, st->sp_pc);
     IO_WRITE(SP_SEMAPHORE, 0);
 
-    IO_WRITE(DPC_STATUS, ((st->dpc_status & DPC_STATUS_XBUS) ? DPC_SET_XBUS : DPC_CLR_XBUS)
-                         | DPC_CLR_FREEZE | DPC_CLR_FLUSH);
+    IO_WRITE(DPC_STATUS, ((st->dpc_status & DPC_STATUS_XBUS) ? DPC_SET_XBUS : DPC_CLR_XBUS) |
+                             DPC_CLR_FREEZE | DPC_CLR_FLUSH);
     IO_WRITE(MI_MODE, MI_CLR_DP_INTR);
 
     /* Audio: the rate registers cannot be read back, so they come from the
@@ -382,7 +382,7 @@ static void restore_devices(volatile SwitcherState *st, const EngineConfig *cfg)
             IO_WRITE(VI_BASE + 4 * i, st->vi[i]);
         }
     }
-    IO_WRITE(VI_CURRENT, 0);              /* acknowledge */
+    IO_WRITE(VI_CURRENT, 0); /* acknowledge */
     IO_WRITE(VI_STATUS, st->vi[0]);
 
     w = 0;
@@ -411,8 +411,8 @@ int switcher_guest_call_c(void) {
     }
     host = engine_config(cb->host_engine);
     guest = engine_config(cb->target_engine);
-    if (host == 0 || guest == 0 || cb->host_engine == cb->target_engine
-        || st->parked != ENGINE_NONE) {
+    if (host == 0 || guest == 0 || cb->host_engine == cb->target_engine ||
+        st->parked != ENGINE_NONE) {
         cb->last_error = (PANIC_BAD_STATE << 24) | 2;
         return SWITCHER_ERR_BAD_REQUEST;
     }
@@ -429,7 +429,7 @@ int switcher_guest_call_c(void) {
      * interrupts on, then catch a moment when nothing at all is in flight. */
     wait_ticks(3 * COUNT_PER_FIELD);
     sr = st->sr;
-    for (tries = 0; ; tries++) {
+    for (tries = 0;; tries++) {
         switcher_irq_off();
         if (rcp_idle()) {
             break;
@@ -494,7 +494,7 @@ void switcher_guest_return_c(void) {
     }
 
     quiet_hardware();
-    switcher_flush_dcache();              /* nothing of the guest may be written back later */
+    switcher_flush_dcache(); /* nothing of the guest may be written back later */
 
     low = host->text_start - KSEG0;
     if (cb->build_flags & CB_BUILD_DEBUG) {
@@ -503,8 +503,7 @@ void switcher_guest_return_c(void) {
     copy_words(KSEG0, PARK_BASE, low);
     copy_words(host->text_end, PARK_BASE + low, host->mem_top - host->text_end);
     switcher_flush_dcache();
-    cart_read(host->text_start & 0x00FFFFFF,
-              host->boot_rom + (host->text_start - ENGINE_ENTRY),
+    cart_read(host->text_start & 0x00FFFFFF, host->boot_rom + (host->text_start - ENGINE_ENTRY),
               host->text_end - host->text_start);
     switcher_flush_icache();
     /* The two ranges above were written by the CPU and may hold code (the
@@ -529,9 +528,9 @@ void switcher_guest_return_c(void) {
 
 /* ---- fatal errors ------------------------------------------------------ */
 
-#define PANIC_FB       0x80300000u        /* 320 x 240, 16 bits per pixel */
-#define PANIC_W        320
-#define PANIC_H        240
+#define PANIC_FB 0x80300000u /* 320 x 240, 16 bits per pixel */
+#define PANIC_W  320
+#define PANIC_H  240
 
 /* Stop with a solid colour on screen: red for an unmapped cartridge read,
  * blue for anything else.  The 32 bits of `arg` are drawn as a row of white
@@ -575,7 +574,7 @@ void switcher_panic_c(unsigned int code, unsigned int arg) {
     IO_WRITE(VI_X_SCALE, 0x200);
     IO_WRITE(VI_Y_SCALE, 0x400);
     IO_WRITE(VI_CURRENT, 0);
-    IO_WRITE(VI_STATUS, 0x3202);          /* 16-bit colour, resampling only */
+    IO_WRITE(VI_STATUS, 0x3202); /* 16-bit colour, resampling only */
     for (;;) {
     }
 }

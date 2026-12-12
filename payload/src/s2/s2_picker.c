@@ -31,12 +31,12 @@
  */
 #include "s2.h"
 
-#define CTX_PLAYED          0x21F4      /* u16 */
-#define CTX_PICK_BY_HAND    0x218F      /* s8: != 0 -> the picker picks by hand */
-#define OBJ_GAME            8           /* s32: id under the cursor / roulette  */
-#define OBJ_CTX             368         /* u8 *: gMiniCtx                       */
-#define PLAYED_HI_FIRST     15
-#define PLAYED_HI_VALID     0x8000
+#define CTX_PLAYED       0x21F4 /* u16 */
+#define CTX_PICK_BY_HAND 0x218F /* s8: != 0 -> the picker picks by hand */
+#define OBJ_GAME         8      /* s32: id under the cursor / roulette  */
+#define OBJ_CTX          368    /* u8 *: gMiniCtx                       */
+#define PLAYED_HI_FIRST  15
+#define PLAYED_HI_VALID  0x8000
 
 #define S2_DATA __attribute__((section(".data.s2cfg")))
 
@@ -46,33 +46,32 @@ S2_DATA u8 s2_cfg_hand_pick_games = S2_NATIVE_GAMES;
 /* Tie-break quiz header for ids 12..20: Stadium 1's own game names, copied
  * from the user's Stadium 1 ROM by the builder (Latin-1, NUL-terminated).
  * An empty entry leaves the original text. */
-S2_DATA char s2_s1_game_names[FOREIGN_COUNT][S1_NAME_SIZE] = { { 0 } };
+S2_DATA char s2_s1_game_names[FOREIGN_COUNT][S1_NAME_SIZE] = {{0}};
 
-u8 s2_played_hi;              /* exported for the tests */
-static u8 s2_walk_pending;    /* a CPU target was picked, not yet paged */
+u8 s2_played_hi;           /* exported for the tests */
+static u8 s2_walk_pending; /* a CPU target was picked, not yet paged */
 
-extern u32  s2_menu_rng_next(void);
+extern u32 s2_menu_rng_next(void);
 extern void *s2_text_get(s32 bank, s32 entry);
 
 static u8 *obj_ctx(const u8 *obj) {
-    return *(u8 * const *)(obj + OBJ_CTX);
+    return *(u8 *const *)(obj + OBJ_CTX);
 }
 
 /* The select-page blob (payload/src/s2menu, loaded at 0x807FF000 whenever
  * the select screen is set up) shows ids 12..20 on its second page; the
  * cursor (obj+8) is then a slot of the current page, not an id.  Its fixed
  * entries +0x30 sel_cursor_id() and +0x38 sel_goto(id, move) translate. */
-#define SEL_BLOB            0x807FF000
-#define SEL_CURSOR_ID       (SEL_BLOB + 0x30)
-#define SEL_GOTO            (SEL_BLOB + 0x38)
+#define SEL_BLOB      0x807FF000
+#define SEL_CURSOR_ID (SEL_BLOB + 0x30)
+#define SEL_GOTO      (SEL_BLOB + 0x38)
 
 static int games(void);
 
 static int have_pages(void) {
     /* both entries are `j` instructions when the blob is loaded */
-    return games() > S2_NATIVE_GAMES
-        && (*(volatile u32 *)SEL_CURSOR_ID >> 26) == 2
-        && (*(volatile u32 *)SEL_GOTO >> 26) == 2;
+    return games() > S2_NATIVE_GAMES && (*(volatile u32 *)SEL_CURSOR_ID >> 26) == 2 &&
+           (*(volatile u32 *)SEL_GOTO >> 26) == 2;
 }
 
 static s32 cursor_id(const u8 *obj) {
@@ -203,10 +202,10 @@ s32 s2_champ_random_hook(u8 *obj) {
  * returns the buttons it "presses").  With pages, the target picked at the
  * last reset is a game id: show its page and make the target its slot,
  * once, then walk as the original. */
-#define FRAG_TABLE          0x800CC630
-#define MENU_MODULE         0x6E
-#define F_COM_WALK          0x74BC
-#define OBJ_TARGET          12
+#define FRAG_TABLE  0x800CC630
+#define MENU_MODULE 0x6E
+#define F_COM_WALK  0x74BC
+#define OBJ_TARGET  12
 
 u32 s2_champ_com_walk(u8 *obj) {
     u32 base = *(volatile u32 *)(FRAG_TABLE + MENU_MODULE * 8);

@@ -31,6 +31,7 @@ right after the payload has read this blob.
 Stadium 2's icons are stills; Stadium 1 animates its own pictures (three
 frames).  All four frame entries of a Stadium 2 game use the one picture.
 """
+
 from __future__ import annotations
 
 import struct
@@ -40,7 +41,7 @@ from . import art_names, sprites_select
 S2_GAMES = 12
 TILE = 64
 TILE_BYTES = TILE * TILE * 2
-NAMES_OFFSET = S2_GAMES * TILE_BYTES            # 0x18000
+NAMES_OFFSET = S2_GAMES * TILE_BYTES  # 0x18000
 NAME_SIZE = 32
 MAGIC = b"MMWT"
 OVL_OFFSET = 0x18200
@@ -52,7 +53,7 @@ ART_SIZE = NAMES_OFFSET + 8 + S2_GAMES * NAME_SIZE
 # grid's objects follow it (S1_GRID_RAM in payload/src/s1/s1.h).
 S1_ART_RAM = 0x807A0000
 S1_OVL_RAM = S1_ART_RAM + OVL_OFFSET
-S1_ART_RAM_LIMIT = 0x807BE000      # S1_GRID_RAM
+S1_ART_RAM_LIMIT = 0x807BE000  # S1_GRID_RAM
 
 # Characters Stadium 1's font prints in its own game names.
 NAME_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 '-!,.")
@@ -73,8 +74,12 @@ def s1_frame(ui: bytes) -> tuple[list[list[int]], list[list[bool]]]:
     pics = [sprites_select.s1_icon_rows(ui, g) for g in range(sprites_select.S1_GAMES)]
     first = pics[0]
     mask = [[all(p[y][x] == first[y][x] for p in pics) for x in range(TILE)] for y in range(TILE)]
-    if not (all(mask[0]) and all(mask[TILE - 1]) and all(mask[y][0] for y in range(TILE))
-            and all(mask[y][TILE - 1] for y in range(TILE))):
+    if not (
+        all(mask[0])
+        and all(mask[TILE - 1])
+        and all(mask[y][0] for y in range(TILE))
+        and all(mask[y][TILE - 1] for y in range(TILE))
+    ):
         raise S1ArtError("Stadium 1 panels do not share a closed frame; unexpected ROM")
     if mask[TILE // 2][TILE // 2]:
         raise S1ArtError("Stadium 1 panel frame covers the middle; unexpected ROM")
@@ -157,7 +162,7 @@ def build_select_art(s1: bytes, s2: bytes, code: bytes = b"") -> bytes:
 # -- the Stadium 1 payload's side ------------------------------------------------
 
 ASSET_NAME = "s1 select art (Stadium 2 games for Who's the best?)"
-PAYLOAD_BASE = 0x807F3000      # control_block.RESIDENT_S1_BASE
+PAYLOAD_BASE = 0x807F3000  # control_block.RESIDENT_S1_BASE
 
 
 def configure(blob, art_rom: int, art_size: int):
@@ -165,6 +170,7 @@ def configure(blob, art_rom: int, art_size: int):
     in (symbols s1_cfg_art_rom / s1_cfg_art_size).  art_size 0 leaves the grid
     as Stadium 1's own nine games."""
     from . import payload
+
     if art_rom % 2 or art_size % 16 or not 0 <= art_rom < 0x4000000:
         raise S1ArtError("select art offset/size not usable for a cartridge DMA")
     data = bytearray(blob.data)

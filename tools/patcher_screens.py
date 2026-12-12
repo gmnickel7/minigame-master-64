@@ -9,6 +9,7 @@ DIR holds s1.z64 (Stadium 1 v1.0), s2.n64 (Stadium 2) and optionally s1r2.z64
 NN-state.png plus states.json with the text of each state, and exits 1 if a
 state did not show what it should.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -32,12 +33,14 @@ def main() -> int:
     roms, out = Path(args.roms), Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="mm64-screens-"))
-    os.environ["APPDATA"] = str(work / "appdata")      # fresh settings
-    os.environ["HOME"] = str(work)                       # no ~/Downloads ROMs
+    os.environ["APPDATA"] = str(work / "appdata")  # fresh settings
+    os.environ["HOME"] = str(work)  # no ~/Downloads ROMs
     os.chdir(work)
 
     import tkinter as tk
-    from patcher import app as appmod, core
+
+    from patcher import app as appmod
+    from patcher import core
 
     root = tk.Tk()
     if args.scale:
@@ -53,8 +56,11 @@ def main() -> int:
         n = len(states) + 1
         path = out / f"{n:02d}-{name}.png"
         subprocess.run(["import", "-window", str(root.winfo_id()), str(path)], check=False)
-        info = {name: {slot: text(c["status"]) + " | " + text(c["detail"])
-                       for slot, c in ui.cards.items()}}
+        info = {
+            name: {
+                slot: text(c["status"]) + " | " + text(c["detail"]) for slot, c in ui.cards.items()
+            }
+        }
         info[name]["output"] = text(ui.out_name) + " | " + text(ui.out_detail)
         info[name]["hint"] = text(ui.hint_id)
         info[name]["result"] = text(ui.result_title) + " | " + text(ui.result_detail)
@@ -74,16 +80,17 @@ def main() -> int:
             else:
                 left[0] -= 100
                 root.after(100, tick)
+
         root.after(100, tick)
 
     built = {}
-    idle = lambda: not any(ui.checking.values())   # noqa: E731
+    idle = lambda: not any(ui.checking.values())  # noqa: E731
     out_rom = work / "out" / core.OUTPUT_NAME
     (work / "out").mkdir()
 
     def s0():
         snap("empty", lambda: not ui.build_btn.enabled)
-        ui._check_files([str(roms / "s2.n64")], core.SLOT_S1)   # wrong slot on purpose
+        ui._check_files([str(roms / "s2.n64")], core.SLOT_S1)  # wrong slot on purpose
         wait_until(idle, s1)
 
     def s1():
@@ -130,8 +137,10 @@ def main() -> int:
     def s7():
         root.update()
         n = len(states) + 1
-        subprocess.run(["import", "-window", str(ui.details.winfo_id()),
-                        str(out / f"{n:02d}-details.png")], check=False)
+        subprocess.run(
+            ["import", "-window", str(ui.details.winfo_id()), str(out / f"{n:02d}-details.png")],
+            check=False,
+        )
         states.append({"details": "\n".join(ui.log_lines)})
         ui._close_details()
         ui._reset()
@@ -144,10 +153,11 @@ def main() -> int:
 
         def broken(*a, **k):
             raise core.builder_cli.BuildError("simulated failure for the screenshot test")
+
         core.builder_cli.build = broken
-        out_rom.unlink()          # no "replace?" question
+        out_rom.unlink()  # no "replace?" question
         ui._build()
-        restore = lambda: setattr(core.builder_cli, "build", real)   # noqa: E731
+        restore = lambda: setattr(core.builder_cli, "build", real)  # noqa: E731
         wait_until(lambda: ui.state != "building", lambda: (restore(), s9()))
 
     def s9():
@@ -157,16 +167,20 @@ def main() -> int:
 
     def finish():
         result = ui.result
-        (out / "states.json").write_text(json.dumps(
-            {"states": states, "failures": failures, "scale": ui.s,
-             "sha1": built.get("sha1")},
-            indent=2, ensure_ascii=False))
-        print(json.dumps({"failures": failures, "scale": ui.s, "sha1": built.get("sha1")},
-                         indent=2))
+        (out / "states.json").write_text(
+            json.dumps(
+                {"states": states, "failures": failures, "scale": ui.s, "sha1": built.get("sha1")},
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+        print(
+            json.dumps({"failures": failures, "scale": ui.s, "sha1": built.get("sha1")}, indent=2)
+        )
         del result
         root.destroy()
 
-    root.after(3000, s0)      # let the start-up search finish
+    root.after(3000, s0)  # let the start-up search finish
     root.mainloop()
     return 1 if failures else 0
 

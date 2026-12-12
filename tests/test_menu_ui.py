@@ -1,4 +1,5 @@
 """Menu art, help text and menu hook table (needs the Stadium 2 ROM)."""
+
 import json
 import struct
 import unittest
@@ -21,15 +22,17 @@ class SpriteBank(unittest.TestCase):
         table = sprites.parse_bank(bank)
         self.assertEqual(len(table), 9)
         for idx in (0, 4, 5, 6):
-            self.assertEqual((table[idx].width, table[idx].height, table[idx].fmt),
-                             (124, 51, sprites.FMT_RGBA16))
+            self.assertEqual(
+                (table[idx].width, table[idx].height, table[idx].fmt), (124, 51, sprites.FMT_RGBA16)
+            )
 
     def test_pixel_roundtrip(self):
         bank = sprites.load_bank(self.s2, 424)
         for sp in sprites.parse_bank(bank):
             rows = sprites.decode_rgba16(bank, sp)
-            self.assertEqual(sprites.encode_rgba16(rows),
-                             bank[sp.offset:sp.offset + sp.byte_size])
+            self.assertEqual(
+                sprites.encode_rgba16(rows), bank[sp.offset : sp.offset + sp.byte_size]
+            )
 
     def test_pack_roundtrip(self):
         bank = sprites.load_bank(self.s2, 424)
@@ -39,8 +42,9 @@ class SpriteBank(unittest.TestCase):
     def test_repoint(self):
         image = bytearray(self.s2[:0x1899B00]) + bytearray(0x100)
         sprites.repoint_entry(image, sprites.SPRITE_ARCHIVE_ROM, 424, 0x1899B00, 0x40)
-        self.assertEqual(sprites.archive_entry(image, sprites.SPRITE_ARCHIVE_ROM, 424),
-                         (0x1899B00, 0x40))
+        self.assertEqual(
+            sprites.archive_entry(image, sprites.SPRITE_ARCHIVE_ROM, 424), (0x1899B00, 0x40)
+        )
         with self.assertRaises(sprites.SpriteError):
             sprites.repoint_entry(image, sprites.SPRITE_ARCHIVE_ROM, 424, 0x1000, 0x40)
 
@@ -61,7 +65,10 @@ class Labels(unittest.TestCase):
         replaced = {lab["replaces_sprite"] for lab in self.recipe["labels"]}
         self.assertEqual(replaced, {0, 4})
         for idx, sp in enumerate(table):
-            same = old[sp.offset:sp.offset + sp.byte_size] == new[sp.offset:sp.offset + sp.byte_size]
+            same = (
+                old[sp.offset : sp.offset + sp.byte_size]
+                == new[sp.offset : sp.offset + sp.byte_size]
+            )
             self.assertEqual(same, idx not in replaced, "sprite %d" % idx)
 
     def test_frame_and_right_side_untouched(self):
@@ -80,8 +87,12 @@ class Labels(unittest.TestCase):
     def test_lettering_is_present_and_inside_the_text_area(self):
         for lab in self.recipe["labels"]:
             rows = self.art.labels[lab["name"]]
-            bright = [(x, y) for y, row in enumerate(rows) for x, v in enumerate(row)
-                      if min(sprites.split5551(v)[:3]) >= 24 and 3 < x < 118 and 3 < y < 47]
+            bright = [
+                (x, y)
+                for y, row in enumerate(rows)
+                for x, v in enumerate(row)
+                if min(sprites.split5551(v)[:3]) >= 24 and 3 < x < 118 and 3 < y < 47
+            ]
             self.assertGreater(len(bright), 250)
             self.assertLessEqual(max(x for x, _ in bright), lab["max_right"])
 
@@ -92,8 +103,9 @@ class Labels(unittest.TestCase):
                 self.assertIn(ch, glyphs)
         lifted = {c for c, g in glyphs.items() if g.source.startswith("bank 424")}
         self.assertTrue(set("MINGAERHO") <= lifted)
-        self.assertEqual({c for c in "MINIGAMEMASTERWHO'STHEBEST?" if c not in lifted},
-                         set("STBW?'"))
+        self.assertEqual(
+            {c for c in "MINIGAMEMASTERWHO'STHEBEST?" if c not in lifted}, set("STBW?'")
+        )
 
     def test_deterministic(self):
         self.assertEqual(art.build_menu_art(self.s2).packed, self.art.packed)
@@ -110,7 +122,7 @@ class HelpText(unittest.TestCase):
 
     def test_roundtrip(self):
         off, size = sprites.archive_entry(self.s2, art_text.TEXT_ARCHIVE_ROM, 50)
-        data = self.s2[off:off + size]
+        data = self.s2[off : off + size]
         self.assertEqual(art_text.serialise(art_text.parse(data)), data)
 
     def test_recipe(self):
@@ -118,7 +130,7 @@ class HelpText(unittest.TestCase):
         old = art_text.load(self.s2, recipe["entry"])
         new = art_text.parse(art_text.build_file(self.s2, recipe))
         self.assertEqual(len(old), len(new))
-        changed = {i for i, (a, b) in enumerate(zip(old, new)) if a != b}
+        changed = {i for i, (a, b) in enumerate(zip(old, new, strict=False)) if a != b}
         self.assertEqual(changed, {m["index"] for m in recipe["messages"]})
         for m in recipe["messages"]:
             body = m["text"].split("<LINE,14>")[-1]
@@ -150,7 +162,7 @@ class Assets(unittest.TestCase):
         # the original data is still where it was
         for archive, entry in ((sprites.SPRITE_ARCHIVE_ROM, 424), (art_text.TEXT_ARCHIVE_ROM, 50)):
             off, size = sprites.archive_entry(s2, archive, entry)
-            self.assertEqual(image[off:off + size], s2[off:off + size])
+            self.assertEqual(image[off : off + size], s2[off : off + size])
         self.assertEqual(sprites.load_bank(image, 424)[:48], sprites.load_bank(s2, 424)[:48])
 
 
@@ -163,7 +175,7 @@ class MenuHooks(unittest.TestCase):
         image = bytearray(self.s2)
         names = hooks.apply_table(image, self.table)
         self.assertEqual(len(names), len(self.table.hooks))
-        changed = [i for i in range(0, len(image), 4) if image[i:i + 4] != self.s2[i:i + 4]]
+        changed = [i for i in range(0, len(image), 4) if image[i : i + 4] != self.s2[i : i + 4]]
         self.assertTrue(all(MENU_ROM <= i < MENU_ROM + 0x1B9C0 for i in changed))
 
     def test_relocation_slots_stay_valid(self):
@@ -185,8 +197,10 @@ class MenuHooks(unittest.TestCase):
                 if kind == 4:
                     target = 0x80000000 | ((new & 0x03FFFFFF) << 2)
                     in_fragment = (new >> 26) == 3 and MENU_LINK <= target < MENU_LINK + 0x1B9C0
-                    self.assertTrue(in_fragment or not 0x81000000 <= target < 0x90000000,
-                                    "%s word %d" % (hook.name, i))
+                    self.assertTrue(
+                        in_fragment or not 0x81000000 <= target < 0x90000000,
+                        "%s word %d" % (hook.name, i),
+                    )
                 elif kind == 2:
                     self.assertTrue(MENU_LINK <= new < MENU_LINK + 0x1B9C0, hook.name)
 
@@ -202,15 +216,23 @@ class MenuHooks(unittest.TestCase):
         resolve = fragment.resolver_from_bases({0x87E: 0x80167760})
         before = fragment.relocate(self.s2, frag, resolve)
         after = fragment.relocate(bytes(image), fragment.parse(bytes(image), MENU_ROM), resolve)
-        patched = {h.rom_offset - MENU_ROM + 4 * i for h in self.table.hooks for i in range(len(h.expect))}
+        patched = {
+            h.rom_offset - MENU_ROM + 4 * i for h in self.table.hooks for i in range(len(h.expect))
+        }
         for off in range(0, frag.reloc_offset, 4):
             if off in patched:
                 if kinds.get(off) in (5, 6):
-                    self.assertEqual(after[off:off + 4], image[MENU_ROM + off:MENU_ROM + off + 4],
-                                     "hooked word at 0x%X changed by relocation" % (MENU_LINK + off))
+                    self.assertEqual(
+                        after[off : off + 4],
+                        image[MENU_ROM + off : MENU_ROM + off + 4],
+                        "hooked word at 0x%X changed by relocation" % (MENU_LINK + off),
+                    )
             else:
-                self.assertEqual(after[off:off + 4], before[off:off + 4],
-                                 "word at 0x%X relocates differently" % (MENU_LINK + off))
+                self.assertEqual(
+                    after[off : off + 4],
+                    before[off : off + 4],
+                    "word at 0x%X relocates differently" % (MENU_LINK + off),
+                )
 
     def test_handoff_value_is_documented(self):
         doc = json.loads((TABLES / "s2_menu_hooks.json").read_text())
@@ -225,35 +247,53 @@ class SelectPage(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.s1 = get_rom("s1_v10").data     # the art offsets are US v1.0 facts
+        cls.s1 = get_rom("s1_v10").data  # the art offsets are US v1.0 facts
         cls.s2 = get_rom("s2").data
 
     def test_icon_bank(self):
         from builder import sprites_select
+
         bank = sprites_select.build_icon_bank(self.s1, self.s2)
         sps = sprites.parse_bank(bank.raw)
         self.assertEqual(len(sps), 22)
-        self.assertTrue(all((s.width, s.height, s.fmt) == (64, 64, sprites.FMT_RGBA16) for s in sps))
+        self.assertTrue(
+            all((s.width, s.height, s.fmt) == (64, 64, sprites.FMT_RGBA16) for s in sps)
+        )
         orig = sprites.load_bank(self.s2, sprites_select.ICON_BANK)
-        for old, new in zip(sprites.parse_bank(orig), sps[:12]):
-            self.assertEqual(orig[old.offset:old.offset + old.byte_size],
-                             bank.raw[new.offset:new.offset + new.byte_size])
+        for old, new in zip(sprites.parse_bank(orig), sps[:12], strict=False):
+            self.assertEqual(
+                orig[old.offset : old.offset + old.byte_size],
+                bank.raw[new.offset : new.offset + new.byte_size],
+            )
         ui = sprites_select.s1_ui_segment(self.s1)
         for game in range(9):
             rows = sprites.decode_rgba16(bank.raw, sps[12 + game])
             src = sprites_select.s1_icon_rows(ui, game)
-            self.assertEqual(rows[32][32], src[32][32])     # picture from Stadium 1
+            self.assertEqual(rows[32][32], src[32][32])  # picture from Stadium 1
             self.assertEqual(rows[0], sprites.decode_rgba16(orig, sprites.parse_bank(orig)[0])[0])
-        self.assertEqual(persszp.parse(bank.packed, 0).decode(bank.packed)[:len(bank.raw)], bank.raw)
+        self.assertEqual(
+            persszp.parse(bank.packed, 0).decode(bank.packed)[: len(bank.raw)], bank.raw
+        )
 
     def test_name_plates(self):
         from builder import art_names
+
         plates = art_names.build(self.s1, self.s2)
-        self.assertEqual(plates.names, [
-            "MAGIKARP'S SPLASH", "CLEFAIRY SAYS", "RUN, RATTATA, RUN", "SNORE WAR",
-            "THUNDERING DYNAMO", "SUSHI-GO-ROUND", "EKANS' HOOP HURL", "ROCK HARDEN",
-            "DIG! DIG! DIG!"])
-        for rows, data in zip(plates.rows, plates.data):
+        self.assertEqual(
+            plates.names,
+            [
+                "MAGIKARP'S SPLASH",
+                "CLEFAIRY SAYS",
+                "RUN, RATTATA, RUN",
+                "SNORE WAR",
+                "THUNDERING DYNAMO",
+                "SUSHI-GO-ROUND",
+                "EKANS' HOOP HURL",
+                "ROCK HARDEN",
+                "DIG! DIG! DIG!",
+            ],
+        )
+        for rows, data in zip(plates.rows, plates.data, strict=False):
             self.assertEqual((len(rows), len(rows[0]), len(data)), (17, 240, 240 * 17))
             cols = [x for x in range(240) if any(r[x][1] for r in rows)]
             # names stay clear of the page indicator (24 px icons at x 1 and 233
@@ -271,11 +311,14 @@ class SelectPage(unittest.TestCase):
             orig = sprites.load_bank(self.s2, asset.entry)
             old = sprites.parse_bank(orig)[0]
             self.assertEqual(len(new), 2)
-            self.assertEqual(raw[new[0].offset:new[0].offset + new[0].byte_size],
-                             orig[old.offset:old.offset + old.byte_size])
+            self.assertEqual(
+                raw[new[0].offset : new[0].offset + new[0].byte_size],
+                orig[old.offset : old.offset + old.byte_size],
+            )
 
     def test_layout_matches_payload(self):
         import re
+
         src = (PAYLOAD_SRC / "selpage.c").read_text()
         m = re.search(r"name_bank\[S2_GAMES\] = \{([^}]*)\}", src)
         self.assertEqual(tuple(int(v) for v in m.group(1).split(",")), art_assets.NAME_BANKS)
@@ -287,25 +330,35 @@ class SelectPage(unittest.TestCase):
         """The fragment reads the blob's tables at addresses genhooks.py
         assembles into the hooks; selpage.h defines them."""
         import re
+
         hdr = (PAYLOAD_SRC / "selpage.h").read_text()
         off = {k: int(v, 16) for k, v in re.findall(r"#define OFF_(\w+)\s+(0x[0-9A-Fa-f]+)", hdr)}
         gen = (PAYLOAD_SRC / "genhooks.py").read_text()
-        for name, key in (("SEL_NB", "NB"), ("SEL_PV", "PREVIEW"), ("SEL_REST", "REST"),
-                          ("SEL_START", "START")):
-            m = re.search(name + r"=SEL_BASE\+(0x[0-9A-Fa-f]+)", gen)
+        for name, key in (
+            ("SEL_NB", "NB"),
+            ("SEL_PV", "PREVIEW"),
+            ("SEL_REST", "REST"),
+            ("SEL_START", "START"),
+        ):
+            m = re.search(name + r"\s*=\s*SEL_BASE\s*\+\s*(0x[0-9A-Fa-f]+)", gen)
             self.assertEqual(int(m.group(1), 16), off[key], name)
-        self.assertEqual(off["PREVIEW"] - off["NB"], 21 * 4 + 4)        # u8[21][4], aligned
+        self.assertEqual(off["PREVIEW"] - off["NB"], 21 * 4 + 4)  # u8[21][4], aligned
         self.assertEqual(off["REST"] - off["PREVIEW"], 21 * 8)
         self.assertEqual(off["START"] - off["REST"], 21 * 12)
         self.assertEqual(off["TABLES_END"] - off["START"], 21 * 12)
         try:
             art_assets.select_page_code()
-        except Exception as exc:       # no MIPS compiler and nothing built
+        except Exception as exc:  # no MIPS compiler and nothing built
             self.skipTest(str(exc))
         from builder import payload
+
         sym = payload.load("s2menu").symbols
-        for name, key in (("sel_nb", "NB"), ("sel_preview", "PREVIEW"), ("sel_rest", "REST"),
-                          ("sel_start", "START")):
+        for name, key in (
+            ("sel_nb", "NB"),
+            ("sel_preview", "PREVIEW"),
+            ("sel_rest", "REST"),
+            ("sel_start", "START"),
+        ):
             self.assertEqual(sym[name], 0x807FF000 + off[key], name)
 
     def test_code_region(self):
@@ -313,15 +366,15 @@ class SelectPage(unittest.TestCase):
         rom_at, size = int(doc["code_rom"], 16), int(doc["code_size"], 16)
         self.assertEqual((rom_at, size), (art_assets.SELECT_CODE_ROM, art_assets.SELECT_CODE_SIZE))
         # Stadium 2 padding, below the switcher span at 0x3FF0000
-        self.assertEqual(set(self.s2[rom_at:rom_at + size]), {0xFF})
+        self.assertEqual(set(self.s2[rom_at : rom_at + size]), {0xFF})
         self.assertLessEqual(rom_at + size, 0x3FF0000)
         try:
             code = art_assets.select_page_code()
-        except Exception as exc:       # no MIPS compiler and nothing built
+        except Exception as exc:  # no MIPS compiler and nothing built
             self.skipTest(str(exc))
         self.assertEqual(len(code), size)
         base = int(doc["code_ram"], 16)
-        for k in (0, 1, 2, 3, 4, 6, 7):    # fixed entry points: j into the blob (+0x28 unused)
+        for k in (0, 1, 2, 3, 4, 6, 7):  # fixed entry points: j into the blob (+0x28 unused)
             (word,) = struct.unpack_from(">I", code, 8 * k)
             self.assertEqual(word >> 26, 2)
             self.assertTrue(base <= (0x80000000 | (word & 0x03FFFFFF) << 2) < base + size)
@@ -331,13 +384,19 @@ class SelectPage(unittest.TestCase):
         import subprocess
         import sys
         import tempfile
+
         with tempfile.TemporaryDirectory() as tmp:
             out, rom_copy = os.path.join(tmp, "h.json"), os.path.join(tmp, "s2.z64")
-            Path(rom_copy).write_bytes(self.s2)     # big-endian, whatever the user's file is
-            subprocess.run([sys.executable, str(PAYLOAD_SRC / "genhooks.py"), rom_copy, out],
-                           check=True, capture_output=True)
-            self.assertEqual(json.loads(Path(out).read_text()),
-                             json.loads((TABLES / "s2_menu_hooks.json").read_text()))
+            Path(rom_copy).write_bytes(self.s2)  # big-endian, whatever the user's file is
+            subprocess.run(
+                [sys.executable, str(PAYLOAD_SRC / "genhooks.py"), rom_copy, out],
+                check=True,
+                capture_output=True,
+            )
+            self.assertEqual(
+                json.loads(Path(out).read_text()),
+                json.loads((TABLES / "s2_menu_hooks.json").read_text()),
+            )
 
 
 if __name__ == "__main__":

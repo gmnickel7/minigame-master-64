@@ -25,7 +25,8 @@ version = (REPO / "patcher" / "VERSION").read_text().strip()
 nums = (tuple(int(x) for x in version.split(".")[:3]) + (0, 0, 0, 0))[:4]
 VERSION_INFO = Path(workpath) / "version_info.txt"
 VERSION_INFO.parent.mkdir(parents=True, exist_ok=True)
-VERSION_INFO.write_text(f"""VSVersionInfo(
+VERSION_INFO.write_text(
+    f"""VSVersionInfo(
   ffi=FixedFileInfo(filevers={nums}, prodvers={nums}, mask=0x3f, flags=0x0, OS=0x40004,
                     fileType=0x1, subtype=0x0, date=(0, 0)),
   kids=[StringFileInfo([StringTable('040904B0', [
@@ -37,7 +38,9 @@ VERSION_INFO.write_text(f"""VSVersionInfo(
       StringStruct('LegalCopyright', 'Contains no game data')])]),
         VarFileInfo([VarStruct('Translation', [1033, 1200])])]
 )
-""", encoding="utf-8")
+""",
+    encoding="utf-8",
+)
 
 a = Analysis(
     [str(REPO / "packaging" / "mm64_patcher.py")],

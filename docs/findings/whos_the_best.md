@@ -230,7 +230,8 @@ Builds (2026-12-12, that branch): release `build.py --stadium1 S1 --stadium2 S2
 --out OUT/r2.z64` and debug-trigger `... --debug-trigger --out OUT/t2.z64`;
 a fake-S2 variant (`EXTRA_CFLAGS=-DS1_TEST_FAKE_S2 ... --debug-trigger`: the
 selector skips the guest call and reports "port 4 won, DONE") was used to debug
-the results sequence quickly. Tests: `python3 tools/e2e_tests.py --rom OUT/x.z64 --manifest OUT/x.json --out DIR
+the results sequence quickly. Tests: `python3 tools/e2e_tests.py --rom OUT/x.z64 --manifest
+OUT/x.json --out DIR
 [--emu-dir EMU] wtb_match [--picks s2:N,s1:N] [--target N] [--quit-after N]
 [--s1-only] [--orig] [--verbose]` (options per run below; `--orig` takes the
 unmodified Stadium 1 ROM as `--rom`). Every run: no switcher panic, 0 unmapped Stadium 1 reads,

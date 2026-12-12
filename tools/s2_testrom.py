@@ -17,6 +17,7 @@ Host test (what the stand-in's switcher_guest_call does):
     --call fake --winners 0100 [--status 3]      return this result at once
     --call native --native-game 5                run a native Stadium 2 game
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,14 +32,21 @@ from builder import crc, hooks, rom, s2_payload  # noqa: E402
 STADIUM2_SHA1 = "d8343e69a7dc63b869cf6361d87cde64444281d3"
 STANDIN_BASE = 0x807F0000
 STANDIN_LIMIT = 0x807F3000
-CONFIG_OFFSET = 0xC0            # SWITCHER_CONFIG - SWITCHER_BASE
+CONFIG_OFFSET = 0xC0  # SWITCHER_CONFIG - SWITCHER_BASE
 PORT_CODE = {"N": 0, "H": 1, "C": 2}
 
 
-def standin_config(guest: int | None = None, ports: str = "HCCC", diff: int = 1,
-                   mode: int = 1, call: str = "fake", status: int = 3,
-                   winners: str = "0000", native_game: int = 5,
-                   cold_boot_returns: bool = False) -> bytes:
+def standin_config(
+    guest: int | None = None,
+    ports: str = "HCCC",
+    diff: int = 1,
+    mode: int = 1,
+    call: str = "fake",
+    status: int = 3,
+    winners: str = "0000",
+    native_game: int = 5,
+    cold_boot_returns: bool = False,
+) -> bytes:
     cfg = bytearray(0x20)
     if guest is not None:
         cfg[0] = 1
@@ -54,9 +62,15 @@ def standin_config(guest: int | None = None, ports: str = "HCCC", diff: int = 1,
     return bytes(cfg)
 
 
-def build(src: str, out: str, config: bytes = bytes(0x20),
-          only: set[str] | None = None, s1: str | None = None,
-          champion_games: int = 12, hand_pick_games: int = 12) -> dict:
+def build(
+    src: str,
+    out: str,
+    config: bytes = bytes(0x20),
+    only: set[str] | None = None,
+    s1: str | None = None,
+    champion_games: int = 12,
+    hand_pick_games: int = 12,
+) -> dict:
     out_path = Path(out).resolve()
     if REPO in out_path.parents:
         raise SystemExit("refusing to write a ROM inside the repository")
@@ -71,21 +85,27 @@ def build(src: str, out: str, config: bytes = bytes(0x20),
     if standin.symbols["payload_end"] > STANDIN_LIMIT:
         raise SystemExit("stand-in switcher is too large")
     resident = bytearray(s2_payload.RESIDENT_SIZE)
-    resident[:len(standin.data)] = standin.data
-    resident[CONFIG_OFFSET:CONFIG_OFFSET + len(config)] = config
+    resident[: len(standin.data)] = standin.data
+    resident[CONFIG_OFFSET : CONFIG_OFFSET + len(config)] = config
     s2_payload.place_in_resident(resident, blob)
 
     table = hooks.load_table(REPO / "tables" / "s2_hooks.json")
     if only is not None:
-        table = hooks.HookTable(table.rom, table.path,
-                                tuple(h for h in table.hooks if h.name in only))
+        table = hooks.HookTable(
+            table.rom, table.path, tuple(h for h in table.hooks if h.name in only)
+        )
     names = hooks.apply_table(image, table, blob.symbols)
     s2_payload.place_resident(image, bytes(resident))
     crc1, crc2 = crc.write_checksum(image)
     out_path.write_bytes(image)
-    return {"hooks": names, "payload_size": len(blob.data),
-            "payload_end": blob.symbols["payload_end"], "symbols": blob.symbols,
-            "standin_symbols": standin.symbols, "crc": (crc1, crc2)}
+    return {
+        "hooks": names,
+        "payload_size": len(blob.data),
+        "payload_end": blob.symbols["payload_end"],
+        "symbols": blob.symbols,
+        "standin_symbols": standin.symbols,
+        "crc": (crc1, crc2),
+    }
 
 
 def main() -> int:
@@ -105,14 +125,30 @@ def main() -> int:
     ap.add_argument("--champion-games", type=int, default=12, choices=(12, 21))
     ap.add_argument("--hand-pick-games", type=int, default=12, choices=(12, 21))
     args = ap.parse_args()
-    cfg = standin_config(args.guest, args.ports, args.diff, args.mode, args.call,
-                         args.status, args.winners, args.native_game)
-    info = build(args.stadium2, args.out, cfg,
-                 set(args.only.split(",")) if args.only else None, args.s1,
-                 args.champion_games, args.hand_pick_games)
+    cfg = standin_config(
+        args.guest,
+        args.ports,
+        args.diff,
+        args.mode,
+        args.call,
+        args.status,
+        args.winners,
+        args.native_game,
+    )
+    info = build(
+        args.stadium2,
+        args.out,
+        cfg,
+        set(args.only.split(",")) if args.only else None,
+        args.s1,
+        args.champion_games,
+        args.hand_pick_games,
+    )
     print("hooks: " + ", ".join(info["hooks"]))
-    print("payload: %d bytes, 0x%08X..0x%08X" % (info["payload_size"],
-          s2_payload.S2_PAYLOAD_BASE, info["payload_end"]))
+    print(
+        "payload: %d bytes, 0x%08X..0x%08X"
+        % (info["payload_size"], s2_payload.S2_PAYLOAD_BASE, info["payload_end"])
+    )
     print("crc: %08X %08X" % info["crc"])
     return 0
 

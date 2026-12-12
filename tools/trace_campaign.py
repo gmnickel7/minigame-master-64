@@ -13,6 +13,7 @@ campaign can be interrupted and restarted.
 Jobs run with the null video plugin (about five times faster; both games
 make the same cartridge reads with it) unless the line contains --video.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -34,8 +35,17 @@ def run_job(line, args):
     scratch = os.path.join(args.out, "tmp")
     cmd = [sys.executable, "-X", "faulthandler", os.path.join(HERE, f"trace_{which}.py")]
     words = shlex.split(rest)
-    cmd += [words[0], "--rom", os.path.join(args.roms, f"{which}.z64"), "--emu-dir", args.emu_dir,
-            "--out", out, "--scratch", scratch]
+    cmd += [
+        words[0],
+        "--rom",
+        os.path.join(args.roms, f"{which}.z64"),
+        "--emu-dir",
+        args.emu_dir,
+        "--out",
+        out,
+        "--scratch",
+        scratch,
+    ]
     if "--video" not in words:
         cmd.append("--no-video")
     cmd += [w for w in words[1:] if w != "--video"]
@@ -44,7 +54,9 @@ def run_job(line, args):
         p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         with LOCK:
             with open(os.path.join(args.out, "campaign.log"), "a") as f:
-                f.write(f"## {line}  (attempt {attempt}, rc {p.returncode}, {time.time() - t0:.0f}s)\n")
+                f.write(
+                    f"## {line}  (attempt {attempt}, rc {p.returncode}, {time.time() - t0:.0f}s)\n"
+                )
                 f.write(p.stdout if p.returncode else p.stdout.strip().splitlines()[-1] + "\n")
             if p.returncode == 0:
                 with open(os.path.join(out, "done.txt"), "a") as f:
@@ -54,7 +66,9 @@ def run_job(line, args):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("jobs")
     ap.add_argument("--roms", required=True, help="folder with s1.z64 and s2.z64")
     ap.add_argument("--emu-dir", required=True)
@@ -62,13 +76,15 @@ def main():
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--retries", type=int, default=3)
     args = ap.parse_args()
-    jobs = [ln.strip() for ln in open(args.jobs) if ln.strip() and not ln.startswith("#")]
+    with open(args.jobs) as fh:
+        jobs = [ln.strip() for ln in fh if ln.strip() and not ln.startswith("#")]
     done = set()
     for which in ("s1", "s2"):
         os.makedirs(os.path.join(args.out, which), exist_ok=True)
         p = os.path.join(args.out, which, "done.txt")
         if os.path.exists(p):
-            done |= {ln.strip() for ln in open(p)}
+            with open(p) as fh:
+                done |= {ln.strip() for ln in fh}
     todo = [j for j in jobs if j not in done]
     print(f"{len(jobs)} jobs, {len(jobs) - len(todo)} already done")
     failed = []

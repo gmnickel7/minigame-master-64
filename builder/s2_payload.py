@@ -15,6 +15,7 @@ payload, so they must only be applied to a ROM that also carries this blob.
 
 Nothing here is game data; the blob is compiled from this project's sources.
 """
+
 from __future__ import annotations
 
 import os
@@ -25,11 +26,11 @@ from . import payload
 
 RESIDENT_BASE = 0x807F0000
 RESIDENT_SIZE = 0xC000
-RESIDENT_ROM = 0x3FF0000         # inside Stadium 2's trailing 0xFF padding;
-                                 # hard-coded in the "s2_bootstrap" hook
-S2_PAYLOAD_BASE = 0x807F5000     # RESIDENT_S2_BASE
-S2_PAYLOAD_LIMIT = 0x807FC000    # RESIDENT_END
-S2_PAYLOAD_MARKER = b"S2MG"      # at +0x38 of the blob
+RESIDENT_ROM = 0x3FF0000  # inside Stadium 2's trailing 0xFF padding;
+# hard-coded in the "s2_bootstrap" hook
+S2_PAYLOAD_BASE = 0x807F5000  # RESIDENT_S2_BASE
+S2_PAYLOAD_LIMIT = 0x807FC000  # RESIDENT_END
+S2_PAYLOAD_MARKER = b"S2MG"  # at +0x38 of the blob
 SYMS = "../tables/s2_usa_symbols.ld"
 
 
@@ -43,29 +44,39 @@ def build_engine(name: str, base: int, defines: tuple[str, ...] = ()) -> payload
     if shutil.which(cross + "gcc") is None or shutil.which("make") is None:
         raise payload.PayloadError(
             "building the Stadium 2 payload needs a MIPS compiler "
-            "(Debian/Ubuntu: apt install gcc-mips-linux-gnu make)")
-    cmd = ["make", "-C", str(payload.PAYLOAD_DIR), "engine", "NAME=" + name,
-           "BASE=0x%08X" % base, "SYMS=" + SYMS, "CROSS=" + cross]
+            "(Debian/Ubuntu: apt install gcc-mips-linux-gnu make)"
+        )
+    cmd = [
+        "make",
+        "-C",
+        str(payload.PAYLOAD_DIR),
+        "engine",
+        "NAME=" + name,
+        "BASE=0x%08X" % base,
+        "SYMS=" + SYMS,
+        "CROSS=" + cross,
+    ]
     if defines:
         cmd.append("EXTRA_CFLAGS=" + " ".join("-D" + d for d in defines))
     payload.BUILD_DIR.mkdir(parents=True, exist_ok=True)
     with open(payload.BUILD_DIR / ".lock", "w") as lock:
-        _lock(lock)       # parallel test runs share the build directory
+        _lock(lock)  # parallel test runs share the build directory
         # Objects do not depend on BASE or the -D flags, so always start clean.
         shutil.rmtree(payload.BUILD_DIR / name, ignore_errors=True)
         for ext in (".elf", ".bin", ".sym", ".map"):
             (payload.BUILD_DIR / (name + ext)).unlink(missing_ok=True)
         proc = subprocess.run(cmd, capture_output=True, text=True)
         if proc.returncode != 0:
-            raise payload.PayloadError("payload %s: build failed:\n%s%s"
-                                       % (name, proc.stdout, proc.stderr))
+            raise payload.PayloadError(
+                "payload %s: build failed:\n%s%s" % (name, proc.stdout, proc.stderr)
+            )
         return payload.load(name)
 
 
 def _lock(handle) -> None:
     try:
         import fcntl
-    except ImportError:      # Windows: single builds only
+    except ImportError:  # Windows: single builds only
         return
     fcntl.flock(handle, fcntl.LOCK_EX)
 
@@ -93,7 +104,7 @@ def place_in_resident(resident: bytearray, blob: payload.Payload) -> None:
         raise payload.PayloadError("resident image has the wrong size")
     check(blob)
     at = S2_PAYLOAD_BASE - RESIDENT_BASE
-    resident[at:at + len(blob.data)] = blob.data
+    resident[at : at + len(blob.data)] = blob.data
 
 
 def place_resident(image: bytearray, resident: bytes, base: int = 0) -> None:
@@ -101,10 +112,10 @@ def place_resident(image: bytearray, resident: bytes, base: int = 0) -> None:
 
     The span must still be the original 0xFF padding."""
     lo = base + RESIDENT_ROM
-    span = image[lo:lo + RESIDENT_SIZE]
+    span = image[lo : lo + RESIDENT_SIZE]
     if span.count(0xFF) != len(span):
         raise payload.PayloadError("the ROM span for the resident image is not padding")
-    image[lo:lo + len(resident)] = resident
+    image[lo : lo + len(resident)] = resident
 
 
 # --- build-time configuration --------------------------------------------------
@@ -112,8 +123,8 @@ def place_resident(image: bytearray, resident: bytes, base: int = 0) -> None:
 # in selector order (= launcher ids 12..20), NUL-terminated, right after the
 # COM level names.  Checked by fingerprint, so no game text lives here.
 S1_NAMES_ROM = 0x791B90
-S1_NAMES_SHA1 = "fe76bfd2eb40760dee891418c56e71ef52f453ad"   # the 9 names with their NULs
-S1_NAME_SIZE = 32                # s2.h S1_NAME_SIZE
+S1_NAMES_SHA1 = "fe76bfd2eb40760dee891418c56e71ef52f453ad"  # the 9 names with their NULs
+S1_NAME_SIZE = 32  # s2.h S1_NAME_SIZE
 S2_FOREIGN_COUNT = 9
 S2_GAMES_MAX = 21
 
@@ -121,10 +132,11 @@ S2_GAMES_MAX = 21
 def s1_game_names(s1_z64: bytes) -> list[bytes]:
     """The nine Stadium 1 game names (ids 12..20), restyled the way Stadium 2
     writes its own (FURRET's FROLIC): "'S " -> "'s "."""
-    block = s1_z64[S1_NAMES_ROM:S1_NAMES_ROM + 0x100]
+    block = s1_z64[S1_NAMES_ROM : S1_NAMES_ROM + 0x100]
     names = block.split(b"\0")[:S2_FOREIGN_COUNT]
     joined = b"\0".join(names) + b"\0"
     import hashlib
+
     if len(names) != S2_FOREIGN_COUNT or hashlib.sha1(joined).hexdigest() != S1_NAMES_SHA1:
         raise payload.PayloadError("Stadium 1 game names not found where expected (v1.0 only)")
     out = []
@@ -136,8 +148,12 @@ def s1_game_names(s1_z64: bytes) -> list[bytes]:
     return out
 
 
-def configure(blob: payload.Payload, s1_z64: bytes | None = None,
-              champion_games: int = 12, hand_pick_games: int = 12) -> payload.Payload:
+def configure(
+    blob: payload.Payload,
+    s1_z64: bytes | None = None,
+    champion_games: int = 12,
+    hand_pick_games: int = 12,
+) -> payload.Payload:
     """Return the blob with its build-time data filled in.
 
     champion_games / hand_pick_games: 12 keeps Mini-Game Champion's pick exactly
@@ -154,7 +170,7 @@ def configure(blob: payload.Payload, s1_z64: bytes | None = None,
 
     def put(sym: str, raw: bytes) -> None:
         at = blob.symbols[sym] - S2_PAYLOAD_BASE
-        data[at:at + len(raw)] = raw
+        data[at : at + len(raw)] = raw
 
     put("s2_cfg_champion_games", bytes([champion_games]))
     put("s2_cfg_hand_pick_games", bytes([hand_pick_games]))
