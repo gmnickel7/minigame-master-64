@@ -32,6 +32,13 @@ TEST is one of
     grid        the one select screen: every slot reached, every direction from
                 every slot (D-pad, stick), then 12 Stadium 2 slots + one Stadium 1 slot (--ids) launched
 
+--film N (any test): a screenshot every --film-every (10) frames for N frames
+from power-on and from every engine boot or resume by the switcher (black
+while the VI is blanked, as a television shows it), a contact sheet per boot
+(film*_sheet.png) and in TEST.json "films": the frame of the first picture,
+of the game's dispatch and of its first picture (the instruction screen)
+after each boot, and frames that look like uninitialised RAM ("noise").
+
 Everything written (screenshots, logs, savestates) goes to --out, outside the
 repository.  One emulator per process; run one TEST per invocation.  Each
 test prints ok/FAIL lines and a final PASS/FAIL, and writes TEST.json.
@@ -96,6 +103,40 @@ KEYS = {"A": H.A, "B": H.B, "S": H.START, "U": H.D_UP, "D": H.D_DOWN, "L": H.D_L
         "R": H.D_RIGHT, "Z": H.Z, "l": H.L, "r": H.R}
 
 
+NOISE_LIMIT = 15     # picture_stats: screens of both games measured 1..8, RAM shown as video 21..24
+
+
+def picture_stats(px: bytes) -> tuple[float, float]:
+    """(mean brightness 0..255, mean colour step between horizontal
+    neighbours) over about 300 sampled pixels of an RGBA frame.  Uninitialised
+    RAM shown as a picture is coloured noise: a step far above any screen
+    of either game."""
+    step = 4 * 1009
+    idx = range(0, len(px) - 8, step)
+    lum = sum(px[i] + px[i + 1] + px[i + 2] for i in idx) / (3.0 * len(idx))
+    noise = sum(abs(px[i] - px[i + 4]) + abs(px[i + 1] - px[i + 5]) + abs(px[i + 2] - px[i + 6])
+                for i in idx) / (3.0 * len(idx))
+    return round(lum, 1), round(noise, 1)
+
+
+def vi_blanked(emu) -> bool:
+    """True while the VI sends no picture: type bits blank, or an empty
+    horizontal video range (H_VIDEO start == end, what osViBlack(TRUE) and the
+    switcher write).  The core then keeps returning the last picture it made."""
+    hv = emu.vi_reg(9)
+    return (emu.vi_reg(0) & 3) < 2 or (hv >> 16) & 0x3FF == hv & 0x3FF
+
+
+def write_black_png(path: str, w: int, h: int):
+    import zlib
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+    rows = (b"\x00" + b"\x00" * (3 * w)) * h
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(rows, 6)) + chunk(b"IEND", b""))
+
+
 class Session:
     def __init__(self, args, **emu_kwargs):
         self.args = args
@@ -113,6 +154,95 @@ class Session:
         self.result: dict = {"rom_sha1": self.manifest["sha1"], "layout": self.manifest["layout"],
                              "debug": self.manifest.get("debug")}
         self.rnd = random.Random(args.seed)
+        # --film N: a screenshot every --film-every frames for N frames from
+        # power-on and from every engine boot or resume by the switcher
+        # (Watch starts those), with a timing summary in TEST.json "films"
+        self.films: list[dict] = []
+        self._film: dict | None = None
+        if getattr(args, "film", 0):
+            self.emu.frame_hook = self._film_hook
+            self.start_film("power_on", engine=2, role="power-on")
+
+    # -- films -------------------------------------------------------------
+    def start_film(self, tag: str, **info):
+        """Start filming at the current frame (ends a film still running).
+        Runs on the emulator thread when called from a breakpoint."""
+        n = len(self.films)
+        film = {"tag": "film%02d_%s" % (n, tag), "start": self.emu.frame,
+                "every": self.args.film_every, "length": self.args.film, "shots": []}
+        film.update(info)
+        self.films.append(film)
+        self._film = film
+        return film
+
+    def stop_film(self, discard: bool = False):
+        if self._film is not None and discard:
+            self.films.remove(self._film)
+        self._film = None
+
+    def _film_hook(self, emu):
+        f = self._film
+        if f is None:
+            return
+        k = emu.frame - f["start"]
+        if k % f["every"] == 0:
+            fr = emu.frame_rgba()
+            if fr is not None:
+                path = str(self.out / ("%s_%04d.png" % (f["tag"], k)))
+                if vi_blanked(emu):
+                    # the core keeps its last picture while the VI is blanked;
+                    # a television shows black
+                    write_black_png(path, fr[0], fr[1])
+                    lum, noise = 0.0, 0.0
+                else:
+                    emu.screenshot(path)
+                    lum, noise = picture_stats(fr[2])
+                f["shots"].append((k, path, lum, noise))
+        if k >= f["length"]:
+            self._film = None
+
+    def film_report(self, events=()):
+        """Contact sheets (one per film, frame offsets written on each cell)
+        and timing: first frame with a picture, and for a boot that starts a
+        game, frames from the boot to the game's dispatch and to its first
+        picture (the instruction screen)."""
+        try:
+            from PIL import Image, ImageDraw
+        except ImportError:
+            Image = None
+        out = []
+        for f in self.films:
+            shots = f["shots"]
+            noisy = [k for k, _, _, noise in shots if noise > NOISE_LIMIT]
+            lit = [k for k, _, lum, noise in shots if lum > 8 and noise <= NOISE_LIMIT]
+            rep = {"tag": f["tag"], "start_frame": f["start"], "engine": f.get("engine"),
+                   "role": f.get("role"), "first_picture": lit[0] if lit else None,
+                   "noise_frames": noisy,
+                   "luminance_noise": [(k, lum, noise) for k, _, lum, noise in shots]}
+            end = f["start"] + f["length"]
+            game = next((ev for ev in events if ev["kind"] == "dispatch" and 0 <= ev["next"] < 21
+                         and f["start"] <= ev["frame"] <= end), None)
+            if game is not None:
+                rep["game_dispatch"] = game["frame"] - f["start"]
+                after = [k for k in lit if k >= rep["game_dispatch"]]
+                rep["game_first_picture"] = after[0] if after else None
+            if Image is not None and shots:
+                cols = 8
+                rows = (len(shots) + cols - 1) // cols
+                im = Image.new("RGB", (cols * 240, rows * 180))
+                dr = ImageDraw.Draw(im)
+                for i, (k, path, lum, noise) in enumerate(shots):
+                    x, y = (i % cols) * 240, (i // cols) * 180
+                    im.paste(Image.open(path).convert("RGB").resize((240, 180)), (x, y))
+                    dr.text((x + 3, y + 2), "+%d" % k, fill=(255, 255, 0))
+                rep["sheet"] = str(self.out / (f["tag"] + "_sheet.png"))
+                im.save(rep["sheet"])
+            self.log("  film %s: start frame %d, first picture +%s, noise at %s%s" % (
+                f["tag"], f["start"], rep["first_picture"], noisy or "none",
+                "" if game is None else ", game dispatched +%d, its first picture +%s"
+                % (rep["game_dispatch"], rep["game_first_picture"])))
+            out.append(rep)
+        return out
 
     # -- plumbing ----------------------------------------------------------
     def log(self, *parts):
@@ -148,6 +278,9 @@ class Session:
 
     def finish(self, name: str) -> int:
         self.sheet(name + "_sheet")
+        if self.films:
+            self._film = None
+            self.result["films"] = self.film_report(getattr(self, "watch_events", ()))
         (self.out / (name + ".log")).write_text("\n".join(self.log_lines) + "\n")
         self.result["failures"] = self.failures
         self.result["pass"] = not self.failures
@@ -217,6 +350,8 @@ class Session:
             return
         path = self.out / ("top_%s.st" % self.manifest["sha1"][:16])
         if path.exists() and not self.args.no_state:
+            if self.films and self.films[0]["tag"].endswith("power_on"):
+                self.stop_film(discard=True)   # the state skips power-on
             self.emu.load_state(str(path))
             self.emu.run_frames(10)
             return
@@ -284,6 +419,9 @@ class Watch:
         emu.add_exec_breakpoint(s.sym["switcher_cold_boot_entry"], self.on_cold)
         if "s2_capture_hook" in s.s2sym:
             emu.add_exec_breakpoint(s.s2sym["s2_capture_hook"], self.on_capture)
+        s.watch_events = self.events
+        if getattr(s.args, "film", 0):
+            emu.add_exec_breakpoint(s.sym["switcher_jump_to_engine"], self.on_engine_boot)
 
     def add(self, kind, **kw):
         ev = {"kind": kind, "frame": self.s.emu.frame}
@@ -336,7 +474,19 @@ class Watch:
         self.add("guest_return", **kw)
         return False
 
+    def on_engine_boot(self, e, pc):
+        """--film: the switcher jumps to an engine's entry (cold boot or guest
+        call); film it from here."""
+        c = self.s.cb()
+        role = {0: "host", 1: "guest", 2: "return", 3: "mode"}.get(c["role"], str(c["role"]))
+        self.add("engine_boot", engine=c["target"], role=role, switches=c["switches"])
+        self.s.start_film("s%d_%s" % (c["target"], role), engine=c["target"], role=role)
+        return False
+
     def on_resume(self, e, pc):
+        if getattr(self.s.args, "film", 0):
+            c = self.s.cb()
+            self.s.start_film("s%d_resume" % c["host"], engine=c["host"], role="resume")
         kw = {}
         if self.hash_ram:
             kw["sha"] = hashlib.sha1(e.read(0x80000000, 0x400000)).hexdigest()
@@ -1977,6 +2127,11 @@ def main() -> int:
                     help="reset: put the real RAM size in osMemSize before RESET (proposed fix)")
     ap.add_argument("--orig", action="store_true", help="champ_full / wtb_match: --rom is the unmodified "
                     "Stadium 2 / Stadium 1 (reference run; --manifest still names a built ROM's manifest)")
+    ap.add_argument("--film", type=int, default=0, metavar="N",
+                    help="screenshots every --film-every frames for N frames from power-on and "
+                    "from every engine boot or resume by the switcher, with contact sheets and "
+                    "boot timing (TEST.json 'films')")
+    ap.add_argument("--film-every", type=int, default=10, metavar="K")
     ap.add_argument("test", choices=sorted(TESTS))
     args = ap.parse_args()
     return TESTS[args.test](args)

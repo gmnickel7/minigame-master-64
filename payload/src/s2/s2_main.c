@@ -141,3 +141,49 @@ void s2_return_menu_hook(u8 *ctx) {
     cb->return_menu = CB_RETURN_TITLE;
     cb->checksum = cb_checksum(cb);
 }
+
+/* Hook "s2_boot_logo": the boot state's (17) call of the N64-logo fragment
+ * (func_80065B20 at 0x80065B54: s2_fragment_load_and_call(idx, 0x10CF70,
+ * 0x10D470, 0, 0); the fifth argument is at 16(sp) of the caller).
+ *
+ * Inside its own pool push/pop ("LGVW") the fragment sets up display lists,
+ * the message system (func_8004C09C(3): text banks 1 and 2), the logo's
+ * sprite bank and asset segment and a print buffer, fades the logo in,
+ * queues the audio preset func_8002596C(10), runs the engine's one-time init
+ * func_80064F54 (flag 0x8009DE90: save data and settings, Pokemon data
+ * table, Game Pak check; it formats 14 strings with the message system, so
+ * that system must be up), holds the logo for at least a second, fades out
+ * and tears everything down again (func_8004C398 ends the message system).
+ *
+ * When the switcher has booted this engine (a guest game, or the host after
+ * a mode of the other engine; cb->switch_count != 0) the console was
+ * switched on long ago and the logo has been seen: run only the parts that
+ * last, in the fragment's order, and show nothing.  At power-on and after
+ * RESET (switch_count is 0: the switcher's init has just copied the
+ * template) the original fragment runs. */
+#define POOL_TAG_LGVW 0x4C475657u               /* "LGVW", the fragment's tag */
+#define MSG_BANKS_1_2 3                         /* func_8004C09C flags         */
+#define AUDIO_PRESET_LOGO 10
+
+extern s32  s2_fragment_load_and_call(s32 idx, u32 rom_start, u32 rom_end, s32 a, s32 b);
+extern void main_pool_push_state(u32 tag);
+extern void main_pool_pop_state(u32 tag);
+extern void s2_msg_system_start(s32 flags);
+extern void s2_msg_system_end(void);
+extern void s2_audio_preset(s32 preset);
+extern void s2_game_one_time_init(void);
+
+void s2_boot_logo_hook(s32 idx, u32 rom_start, u32 rom_end, s32 a, s32 b) {
+    const volatile ControlBlock *cb = gControlBlock;
+
+    if (cb->magic != CB_MAGIC || cb->switch_count == 0) {
+        s2_fragment_load_and_call(idx, rom_start, rom_end, a, b);
+        return;
+    }
+    main_pool_push_state(POOL_TAG_LGVW);
+    s2_msg_system_start(MSG_BANKS_1_2);
+    s2_audio_preset(AUDIO_PRESET_LOGO);
+    s2_game_one_time_init();
+    s2_msg_system_end();
+    main_pool_pop_state(POOL_TAG_LGVW);
+}
