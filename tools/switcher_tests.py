@@ -146,7 +146,10 @@ class Session:
     def boot_to_menu(self):
         """Stadium 2 mini-game top menu from a fresh boot of that engine."""
         emu = self.emu
-        emu.run_frames(900)
+        emu.run_frames(420)
+        if emu.read32(S2_STATE) == 10:
+            return                    # integrated ROM: boots straight to the mini-game menu
+        emu.run_frames(480)
         for key, wait in ((H.START, 150), (H.START, 150), (H.A, 200), (H.A, 250), (H.A, 250),
                           (H.D_UP, 80), (H.A, 400)):
             emu.press(key, after=wait)
@@ -307,7 +310,12 @@ class Session:
     def _text_matches_rom(self, ram: bytes, engine: str = "s2") -> bool:
         cfg = json.loads((REPO / "tables" / "switcher_config.json").read_text())["engines"][engine]
         lo, hi = int(cfg["text_start"], 16) - 0x80000000, int(cfg["text_end"], 16) - 0x80000000
-        boot_rom = 0x1000 if engine == "s2" else int(self.manifest["stadium1_base"], 16) + 0x1000
+        if engine == "s2":
+            boot_rom = 0x1000
+        elif self.manifest.get("boot_rom_s1"):
+            boot_rom = int(self.manifest["boot_rom_s1"], 16)      # fitted release layout
+        else:
+            boot_rom = int(self.manifest["stadium1_base"], 16) + 0x1000
         with open(self.args.rom, "rb") as fh:
             fh.seek(boot_rom + lo - 0x400)
             return fh.read(hi - lo) == ram[lo:hi]
@@ -511,14 +519,19 @@ def test_trap(args) -> int:
     hit = {}
 
     def on_selector(e, pc):
-        # Stadium 1 is up and about to load the game: cut the extent short.
+        # Stadium 1 is up and about to load the game: empty every extent
+        # (end = start), so its next cartridge read is unmapped in the dev
+        # layout (one entry) and in the fitted release layout (many) alike.
         if "done" not in hit:
-            e.write32(C.RESIDENT_S1_EXTENTS + 8, 0x00100000)
+            n = e.read32(C.RESIDENT_S1_EXTENTS)
+            for i in range(min(n, 4096)):
+                at = C.RESIDENT_S1_EXTENTS + 4 + 12 * i
+                e.write32(at + 4, e.read32(at))
             hit["done"] = e.frame
         return False
     emu.add_exec_breakpoint(s.sym["s1_selector_hook"], on_selector)
     s.command(3, "HCCC", 1)
-    s.pick_game()
+    s.pick_until(lambda: "done" in hit)
     emu.run_frames(400)
     emu.clear_breakpoints()
     s.shot("trap_screen")
