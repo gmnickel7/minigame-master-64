@@ -132,6 +132,8 @@ s2_award_guard:
  * survive.
  *   254     : the original results case (0x800729E4 with a0 = ctx).
  *   12..20  : a Stadium 1 game, run through the switcher (s2_host.c).
+ *   191     : WHO'S THE BEST? on the new menu: start Stadium 1's mode
+ *             (s2_host.c); if that cannot happen, next = -1 (menu again).
  *   other   : nothing, as in the original (0x8007300C).
  * ---------------------------------------------------------------------- */
     .globl s2_host_dispatch
@@ -141,7 +143,14 @@ s2_host_dispatch:
      move   $a0, $s2
     j       0x800729E4
      nop
-1:  move    $a0, $t7
+1:  li      $at, NEXT_WHOS_THE_BEST
+    bne     $t7, $at, 2f
+     move   $a0, $s2
+    jal     s2_host_whos_the_best      /* (ctx, &next); returns only on failure */
+     move   $a1, $s3
+    j       0x8007300C
+     nop
+2:  move    $a0, $t7
     move    $a1, $s2
     jal     s2_host_run_foreign
      move   $a2, $s3

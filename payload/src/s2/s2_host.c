@@ -101,3 +101,52 @@ void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr) {
                           next_ptr);
     s2_foreign_active = 0;
 }
+
+/* WHO'S THE BEST? (menu-ui's top menu returns `next` = 191, with ctx+0x2180
+ * = 3).  The mode is Stadium 1's own, with its own player screen and its own
+ * difficulty selection, so nothing is parked: Stadium 2 is thrown away and
+ * Stadium 1 is cold-booted into its Kids Club in "Who's the best?" mode.
+ * When the mode ends, Stadium 1 sets role = CB_ROLE_HOST_BOOT and cold-boots
+ * Stadium 2 again (control_block.h, "How a whole mode ... is started").
+ * Called on the game thread from the launcher loop, after the menu's own
+ * fade-out: the screen may go black here.
+ *
+ * switcher_cold_boot() never returns.  If the switcher is missing this
+ * function does return, with next = -1, and the launcher shows the menu
+ * again (the unpatched launcher would loop forever on 191). */
+u32 s2_wtb_refused;
+
+void s2_host_whos_the_best(u8 *ctx, s32 *next_ptr) {
+    volatile ControlBlock *cb = gControlBlock;
+    int i;
+
+    if (switcher_present()) {
+        cb->role          = CB_ROLE_MODE_ENTRY;
+        cb->host_engine   = ENGINE_S2;
+        cb->target_engine = ENGINE_S1;
+        cb->game          = 0;
+        cb->native_id     = 0;
+        for (i = 0; i < 4; i++) {
+            cb->port[i]      = (ctx[CTX_HUMAN_MASK] >> i & 1) ? CB_PORT_HUMAN : CB_PORT_CPU;
+            cb->character[i] = 0;
+            cb->placing[i]   = 0;
+            cb->score[i]     = 0;
+            cb->winner[i]    = 0;
+        }
+        /* Stadium 1 asks for its own difficulty; this is only a hint. */
+        cb->difficulty    = CB_DIFF_NORMAL;
+        cb->num_players   = 0;
+        cb->mode          = CB_S1_MODE_WHOS_THE_BEST;
+        cb->rng_seed      = 0;
+        cb->native_result = 0;
+        cb->status        = CB_STATUS_IDLE;
+        cb->checksum      = cb_checksum(cb);
+        switcher_cold_boot(ENGINE_S1);
+    }
+    /* menu-ui's button set the mode byte to 3; the select screen does not
+     * take a pick while it is 3 (seen in the emulator), so put back the
+     * power-on value before the menu runs again. */
+    s2_wtb_refused++;
+    ctx[CTX_MODE] = 0;
+    *next_ptr = NEXT_MENU;
+}

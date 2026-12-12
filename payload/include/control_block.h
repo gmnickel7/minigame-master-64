@@ -10,13 +10,19 @@
  * Memory map of the "resident" region (never touched by either game: both
  * engines are told the console has 4 MB)
  *
- *   0x80400000  parked image of the host engine (while a guest runs)
+ *   0x80400000  parked image of the host engine (while a guest runs);
+ *               at most 0x3A0000 bytes: the host's read-only code is not
+ *               parked, it is read from the cartridge again on resume
+ *   0x807E0000  Stadium 1 cartridge extent table (RESIDENT_S1_EXTENTS:
+ *               count, then {s1_start, s1_end, new_start} triples), read
+ *               from ROM by the switcher each time it starts Stadium 1
  *   0x807F0000  switcher code and data          (RESIDENT_SWITCHER, <= 0x3000)
  *   0x807F3000  Stadium 1 engine payload        (RESIDENT_S1_BASE,  <= 0x2000)
  *   0x807F5000  Stadium 2 engine payload        (RESIDENT_S2_BASE,  <= 0x7000)
  *   0x807FC000  end of the image copied from ROM; switcher stack above it
  *   0x807FE000  ControlBlock (this file)
  *   0x807FE100  switcher private state (saved registers and so on)
+ *   0x807FE600  Stadium 1 payload's variables (cleared at console boot)
  *
  * The three code blobs are copied from ROM in one piece by the Stadium 2 boot
  * hook, once per power-on or reset.  They stay in place across every engine
@@ -59,7 +65,11 @@
 #define CONTROL_BLOCK_ADDR   0x807FE000  /* this structure                 */
 #define SWITCHER_STATE_ADDR  0x807FE100  /* private to the switcher        */
 #define PARK_BASE            0x80400000  /* parked image of the host       */
-#define PARK_LIMIT           0x807F0000
+#define PARK_LIMIT           0x807E0000
+#define RESIDENT_S1_EXTENTS  0x807E0000  /* u32 count, then count x 3 u32  */
+#define RESIDENT_S1_EXTENTS_MAX ((RESIDENT_BASE - RESIDENT_S1_EXTENTS - 4) / 12)
+#define RESIDENT_VARS        0x807FE100  /* cleared at console boot ...    */
+#define RESIDENT_VARS_END    0x807FF000  /* ... up to here                 */
 
 #define CB_MAGIC             0x534D4631  /* "SMF1" */
 #define CB_VERSION           2
@@ -120,10 +130,13 @@ typedef struct ControlBlock {
     /* 0x14 */ u32 rom_base[ENGINE_COUNT];   /* dev layout only: value added to
                                                 every cartridge offset the
                                                 engine asks for (informative;
-                                                the Stadium 1 payload uses its
-                                                own extent table)             */
-    /* 0x20 */ u32 extent_table_rom;         /* unused (the Stadium 1 extent
-                                                table lives in its payload)   */
+                                                the Stadium 1 payload uses the
+                                                extent table)                 */
+    /* 0x20 */ u32 extent_table_rom;         /* output-ROM offset of the Stadium
+                                                1 extent table: a count word,
+                                                then extent_count triples
+                                                {s1_start, s1_end, new_start}
+                                                sorted by s1_start            */
     /* 0x24 */ u32 extent_count;
     /* 0x28 */ u32 build_flags;
     /* 0x2C */ u32 real_mem_size;            /* RAM size measured at first boot */
@@ -212,7 +225,7 @@ static inline int switcher_present(void) {
                                                         screen, code in
                                                         cb->last_error          */
 #define SWITCHER_CONFIG       (SWITCHER_BASE + 0xC0) /* builder-filled, see
-                                                        switcher_config.h       */
+                                                        switcher_state.h        */
 
 /* Panic codes (cb->last_error = code << 24 | low bits of arg). */
 #define PANIC_UNMAPPED_READ   1   /* Stadium 1 asked for ROM data that is not

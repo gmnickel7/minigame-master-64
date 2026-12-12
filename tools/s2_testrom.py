@@ -37,7 +37,8 @@ PORT_CODE = {"N": 0, "H": 1, "C": 2}
 
 def standin_config(guest: int | None = None, ports: str = "HCCC", diff: int = 1,
                    mode: int = 1, call: str = "fake", status: int = 3,
-                   winners: str = "0000", native_game: int = 5) -> bytes:
+                   winners: str = "0000", native_game: int = 5,
+                   cold_boot_returns: bool = False) -> bytes:
     cfg = bytearray(0x20)
     if guest is not None:
         cfg[0] = 1
@@ -48,6 +49,7 @@ def standin_config(guest: int | None = None, ports: str = "HCCC", diff: int = 1,
     cfg[8] = {"fake": 0, "native": 1}[call]
     cfg[9] = status & 0xFF
     cfg[10] = native_game
+    cfg[11] = int(cold_boot_returns)
     cfg[12:16] = bytes(int(c) for c in winners)
     return bytes(cfg)
 
