@@ -60,10 +60,12 @@ def install(image: bytearray, asset: Asset, rom_offset: int, base: int = 0,
                           wrap=wrap)
 
 
-# -- select screen, second page ------------------------------------------------
+# -- select screen with all 21 games -------------------------------------------
 
-NAME_BANKS = (395, 400, 396, 405, 374, 408, 383, 411, 417, 375, 403, 388)  # per slot
-PAGE2_SLOTS = (0, 1, 2, 3, 4, 5, 6, 7, 8, -1, -1, -1)   # slot -> Stadium 1 game (payload too)
+NAME_BANKS = (395, 400, 396, 405, 374, 408, 383, 411, 417, 375, 403, 388)  # per Stadium 2 game
+# Stadium 1 game k's name plate is sprite 1 of the name bank of Stadium 2 game
+# NAME_HOST[k] (payload/src/s2menu/selpage.c: name_bank[k - 12], sprite 1).
+NAME_HOST = (0, 1, 2, 3, 4, 5, 6, 7, 8)
 SELECT_CODE_ROM = 0x3FEE000      # fixed: the loader hook in s2_menu_hooks.json reads it from here
 SELECT_CODE_SIZE = 0x1000
 
@@ -91,10 +93,8 @@ def select_page_assets(s1: bytes, s2: bytes, names=None) -> list[Asset]:
         from . import art_names
         names = art_names.s1_name_plates
     plates = names(s1, s2)
-    for slot, game in enumerate(PAGE2_SLOTS):
-        if game < 0:
-            continue
-        bank = NAME_BANKS[slot]
+    for game, host in enumerate(NAME_HOST):
+        bank = NAME_BANKS[host]
         out.append(Asset("s2 sprite bank %d (name plate + Stadium 1 game %d)" % (bank, 12 + game),
                          sprites.SPRITE_ARCHIVE_ROM, bank, _name_bank_with(s2, bank, plates[game])))
     return out
