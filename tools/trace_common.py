@@ -34,6 +34,9 @@ def patched_rom(src: str, out: str, patches) -> str:
     return out
 
 
+IPL_LOAD = (0x1000, 0x101000)   # power-on boot-segment copy by the IPL3
+
+
 def merge(intervals):
     """Merge [start, end) pairs."""
     out = []
@@ -50,6 +53,10 @@ def extents_from_log(dma_log, first=0, last=None):
     iv = []
     for fr, cart, ram, ln, pc, ra, sp in dma_log[first:last]:
         cart &= 0x0FFFFFFF
+        if cart == IPL_LOAD[0] and IPL_LOAD[1] - IPL_LOAD[0] <= ln <= IPL_LOAD[1] - IPL_LOAD[0] + 8 and fr <= 1:
+            # the boot code's 1 MiB copy of the boot segment at power-on; kept
+            # apart so later reads in 0x1000..0x101000 stay visible
+            continue
         iv.append((cart, cart + ln))
     return merge(iv)
 
