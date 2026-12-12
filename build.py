@@ -163,7 +163,9 @@ def build(s1: rom.Rom, s2: rom.Rom, *, layout_kind: str = "release", debug: bool
 
     # Stadium 2's games in Stadium 1's style for Who's the best? (read by the
     # Stadium 1 payload, not through an archive).
-    s1_art = art_s1.build_select_art(s1.data, s2.data)
+    s1_art = art_s1.build_select_art(s1.data, s2.data, payload.load_overlay("s1"))
+    if blobs["s1"].symbols.get("overlay_start") != art_s1.S1_OVL_RAM:
+        raise BuildError("Stadium 1 select screen code is not linked where the art blob puts it")
 
     extras = [(a.name, len(a.data), 16) for a in assets] + [(art_s1.ASSET_NAME, len(s1_art), 16)]
     plan = fit.plan_from_tables(TABLES, extras=extras)

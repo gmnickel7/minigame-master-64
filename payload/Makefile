@@ -4,6 +4,7 @@
 #   make                 build build/switcher.bin (+ .sym)
 #   make engine NAME=s1_guest BASE=0x80300000 SYMS=../tables/s1_v10_symbols.ld
 #                        build an engine-side payload from src/$(NAME)/*.c|S
+#                        (OVERLAY_BASE=... for its *_ovl.c code, see ld/engine.ld)
 #   make clean
 #
 # Needs a big-endian MIPS GCC.  Debian/Ubuntu: apt install gcc-mips-linux-gnu
@@ -69,11 +70,18 @@ $(BUILD)/$(NAME)/%.o: src/$(NAME)/%.S | $(BUILD)
 	mkdir -p $(dir $@)
 	$(CC) $(ASFLAGS) -c $< -o $@
 
+# OVERLAY_BASE: where the code of src/$(NAME)/*_ovl.c runs (ld/engine.ld).
+OVERLAY_BASE ?= 0x80000000
+
 $(BUILD)/$(NAME).elf: $(ENGINE_OBJS) ld/engine.ld $(SYMS)
-	$(LD) $(filter-out --gc-sections,$(LDFLAGS)) --defsym PAYLOAD_BASE=$(BASE) -T ld/engine.ld \
+	$(LD) $(filter-out --gc-sections,$(LDFLAGS)) --defsym PAYLOAD_BASE=$(BASE) \
+	    --defsym OVERLAY_BASE=$(OVERLAY_BASE) -T ld/engine.ld \
 	    -Map $(BUILD)/$(NAME).map -o $@ $(ENGINE_OBJS) $(SYMS)
 
-engine: $(BUILD)/$(NAME).bin $(BUILD)/$(NAME).sym
+%.ovl: %.elf
+	$(OBJCOPY) -O binary -j .overlay $< $@
+
+engine: $(BUILD)/$(NAME).bin $(BUILD)/$(NAME).sym $(BUILD)/$(NAME).ovl
 endif
 
 clean:
