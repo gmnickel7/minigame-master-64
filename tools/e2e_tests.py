@@ -19,6 +19,9 @@ TEST is one of
                 opens; B leaves back to Stadium 2
     wtb_play    Who's the best? played with mashed input until a Stadium 2
                 game was picked and played as Stadium 1's guest
+    wtb_match   Who's the best? to the win target (--target), picks forced with
+                --picks s2:N,s1:N on a --debug-trigger build; --quit-after N
+                chooses Quit in the end menu after game N instead
     nopak       4 MB console: the Expansion Pak screen
 
 Everything written (screenshots, logs, savestates) goes to --out, outside the
@@ -679,6 +682,174 @@ def test_wtb_play(args) -> int:
 
 
 # ---------------------------------------------------------------------------
+# Who's the best? over 21 games (wtb-polish).  These two tests may use the
+# debug trigger (a --debug-trigger build) to force what the roulette or a COM
+# picker lands on; on a release build they play whatever is picked.
+V_LAST_GAME = S1_VARS + 0x38
+V_ART_OK = S1_VARS + 0x3C
+V_RESULTS_RUNS = S1_VARS + 0x44
+V_RESULTS_CODE = S1_VARS + 0x48
+K_STARS = 0xFA40
+K_OVERLAY_STATE = 0xFC40
+DEBUG_CMD = ST + 4
+FORCE_PICK = 0x800
+
+
+def game_name(g: int) -> str:
+    return ("S2 game %d" % g) if g < 12 else S1_NAMES[g - 12]
+
+
+def _parse_picks(text: str | None) -> list[int]:
+    """'s2:10,s1:7' -> combined ids (Stadium 2 game g = g, Stadium 1 slot j = 12 + j)."""
+    out = []
+    for item in (text or "").split(","):
+        if item:
+            eng, n = item.split(":")
+            out.append(int(n) + (12 if eng == "s1" else 0))
+    return out
+
+
+def _wtb_setup(s: Session, level: int, target: int, first_pick: int | None = None):
+    s.keys("D", wait=110)
+    s.keys("A", wait=140)
+    s.keys("A", wait=10)                  # WHO'S THE BEST?
+    s.emu.run_frames(600)
+    s.keys("A", wait=120)                 # Ready! -> COM LEVEL (cursor on Normal)
+    moves = 1 - level
+    s.keys(("D" if moves > 0 else "U") * abs(moves), wait=40)
+    s.keys("A", wait=120)                 # -> win target (3)
+    d = target - 3
+    s.keys(("U" if d > 0 else "D") * abs(d), wait=30)
+    s.shot("m_win_target")
+    if first_pick is not None:            # the roulette starts right after this A
+        s.emu.write32(DEBUG_CMD, FORCE_PICK | (first_pick + 1))
+        s.log("  force next pick: %s" % game_name(first_pick))
+    s.keys("A", wait=5)
+
+
+def _kids(s: Session):
+    k = s.emu.read32(G_FRAGMENTS_S1 + F2_S1 * 8)
+    return k if 0x80000000 <= k < 0x80400000 else None
+
+
+def test_wtb_match(args) -> int:
+    """A Who's the best? match to the win target (--target) with picks forced
+    (--picks, debug-trigger builds) where the roulette or a COM picks.  Each
+    pick, each Stadium 2 guest game, Stadium 1's end-of-game sequence after
+    it (results_runs) and the stars are logged; the match must end with a
+    champion.  --quit-after N: choose Quit in the end menu after game N
+    instead, which must leave to Stadium 2's Minigame Master page."""
+    s = Session(args)
+    emu = s.emu
+    s.to_top_menu()
+    w = Watch(s)
+    emu.add_exec_breakpoint(s.sym["s1_wtb_results"], lambda e, pc: (w.add("s1_results"), False)[1])
+    picks = _parse_picks(args.picks)
+    debug = bool(s.manifest.get("debug_trigger") or s.manifest.get("debug"))
+    if picks and not debug:
+        s.check(False, "--picks needs a --debug-trigger build")
+        return s.finish(args.name or "wtb_match")
+    _wtb_setup(s, args.level, args.target, picks[0] if picks else None)
+    played, stars, pi = [], [0, 0, 0, 0], 1 if picks else 0
+    last = emu.read32(V_LAST_GAME)
+    frames, started, shots = 0, set(), 0
+    champion = quit_sent = False
+    end_frame = None
+    while frames < args.max_frames:
+        if picks and pi < len(picks) and emu.read32(DEBUG_CMD) == 0:
+            if len(played) >= pi:
+                emu.write32(DEBUG_CMD, FORCE_PICK | (picks[pi] + 1))
+                s.log("  force next pick: %s" % game_name(picks[pi]))
+                pi += 1
+        k = _kids(s)
+        ov = struct.unpack(">h", emu.read(k + K_OVERLAY_STATE, 2))[0] if k else 0
+        in_s2 = False
+        call = w.last("guest_call")
+        if call is not None and call["cb"]["target"] == 2:
+            in_s2 = not any(ev["kind"] == "guest_return" for ev in w.events[w.events.index(call):])
+        if ov != 0 and not in_s2:
+            # Stadium 1's end-of-game overlay: A only (B/Down would reach Quit)
+            if ov == 3 and args.quit_after and len(played) >= args.quit_after and not quit_sent:
+                emu.run_frames(30)
+                s.shot("m_end_menu_quit")
+                s.keys("D", wait=30)
+                s.keys("A", wait=60)
+                quit_sent = True
+                s.log("  Quit chosen after game %d" % len(played))
+            else:
+                emu.press(H.A, after=26)
+            frames += 30
+        else:
+            s.mash(60)
+            frames += 60
+        if in_s2:
+            d = next((ev for ev in w.events[w.events.index(call):] if ev["kind"] == "dispatch"
+                      and 0 <= ev["next"] < 12), None)
+            if d is not None and d["frame"] not in started and emu.frame >= d["frame"] + 330:
+                started.add(d["frame"])
+                emu.press(H.START, after=60)
+        # no START in Stadium 1's games: mashing in their pause menu can reach
+        # Quit, which ends the session (set-up screen, stars cleared)
+        g = emu.read32(V_LAST_GAME)
+        if g != last and g < 21:
+            played.append(g)
+            s.log("  [%d] pick %d: %s" % (emu.frame, len(played), game_name(g)))
+            s.shot("m_pick_%02d" % len(played))
+        last = g
+        if k:
+            st = list(struct.unpack(">4h", emu.read(k + K_STARS, 8)))
+            if st != stars and all(0 <= x <= 9 for x in st):
+                stars = st
+                s.log("  [%d] stars %s" % (emu.frame, stars))
+                s.shot("m_stars_%02d" % shots)
+                shots += 1
+                if max(stars) >= args.target and not champion:
+                    champion = True
+                    end_frame = frames
+        if champion and ov == 3 and "m_champion" not in " ".join(s.shots):
+            s.shot("m_champion")
+        if w.last("panic") or (champion and frames > end_frame + 1500):
+            break
+        if quit_sent and w.last("cold_boot") and w.last("cold_boot")["engine"] == 2:
+            break
+    s.result.update(picks=played, stars=stars, events=w.events)
+    s.log("  played: %s" % [game_name(g) for g in played])
+    s2_calls = [ev for ev in w.events if ev["kind"] == "guest_call" and ev["cb"]["target"] == 2]
+    s2_played = [g for g in played if g < 12]
+    s.check(emu.read32(V_ART_OK) == 1, "Stadium 2 select art read and its magic checked")
+    s.check(not w.last("panic"), "no switcher panic")
+    s.check(emu.read32(S1_UNMAPPED) == 0, "no unmapped Stadium 1 reads (%d)" % emu.read32(S1_UNMAPPED))
+    if picks:
+        s.check(bool(played) and played[0] == picks[0],
+                "the roulette landed on the forced first pick (%s)" % game_name(picks[0]))
+        s.log("  forced %d of %d picks; COM and roulette picks take them in order, "
+              "a human picker picks by hand" % (pi, len(picks)))
+    s.check(len(s2_calls) == len(s2_played),
+            "every Stadium 2 pick ran as a guest game (%d picks, %d guest calls)"
+            % (len(s2_played), len(s2_calls)))
+    for ev in s2_calls:
+        i = w.events.index(ev)
+        res = next((x for x in w.events[i:] if x["kind"] == "s1_results"), None)
+        s.check(res is not None, "Stadium 1's end-of-game sequence ran after Stadium 2 game %d"
+                % ev["cb"]["native"])
+    if args.quit_after:
+        cold = w.last("cold_boot")
+        s.check(quit_sent, "end menu reached and Quit chosen")
+        if s.check(cold is not None and cold["engine"] == 2, "Quit left to Stadium 2"):
+            s.check(cold["cb"]["return_menu"] == 1 and cold["cb"]["return_reason"] == 1,
+                    "return_menu 1 (Minigame Master), reason 1 (Quit) (%d, %d)"
+                    % (cold["cb"]["return_menu"], cold["cb"]["return_reason"]))
+            emu.run_frames(500)
+            s.shot("m_back_in_s2")
+            s.check(emu.read32(S2_STATE) == 10, "Stadium 2 back in its mini-game menu")
+    else:
+        s.check(champion, "a player reached the win target %d: stars %s" % (args.target, stars))
+        s.check(emu.read32(V_RESULTS_RUNS) >= len(s2_calls), "results runs %d"
+                % emu.read32(V_RESULTS_RUNS))
+    return s.finish(args.name or "wtb_match")
+
+
+# ---------------------------------------------------------------------------
 def test_champion(args) -> int:
     s = Session(args)
     emu = s.emu
@@ -789,7 +960,7 @@ def test_nopak(args) -> int:
 
 
 TESTS = {"boot": test_boot, "free": test_free, "champion": test_champion, "wtb": test_wtb,
-         "wtb_play": test_wtb_play,
+         "wtb_play": test_wtb_play, "wtb_match": test_wtb_match,
          "nopak": test_nopak}
 
 
@@ -810,6 +981,9 @@ def main() -> int:
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--keep-going", action="store_true", help="wtb_play: do not stop after "
                     "the first Stadium 2 game")
+    ap.add_argument("--picks", help="wtb_match: forced picks, e.g. s2:10,s1:7 (debug-trigger builds)")
+    ap.add_argument("--target", type=int, default=3, help="wtb_match: win target")
+    ap.add_argument("--quit-after", type=int, default=0, help="wtb_match: Quit after game N")
     ap.add_argument("test", choices=sorted(TESTS))
     args = ap.parse_args()
     return TESTS[args.test](args)

@@ -196,6 +196,7 @@ typedef struct S1Vars {
 #define SEL_NONE 0xFFFFFFFFu
 
 #define S1_VARS_ADDR  0x807FE600
+_Static_assert(sizeof(S1Vars) <= 0x200, "S1Vars must stay below 0x807FE800");
 
 #define K16(base, off)  (*(volatile s16 *)((u8 *)(base) + (off)))
 #define K32(base, off)  (*(volatile u32 *)((u8 *)(base) + (off)))
