@@ -49,6 +49,13 @@ s32 s1_dma_hook(void *handle, S1IoMesg *mesg, s32 direction) {
     u32 lo = 0;
     u32 hi = table->count;
 
+    /* The payload's own art (s1_wtb.c), stored by the builder outside
+     * Stadium 1's ranges. */
+    if (offset - S1_ART_VIRT < s1_cfg_art_size) {
+        mesg->dev_addr = s1_cfg_art_rom + (offset - S1_ART_VIRT);
+        return osEPiStartDma(handle, mesg, direction);
+    }
+
     /* Binary search: the last extent that starts at or before the offset. */
     while (lo < hi) {
         u32 mid = (lo + hi) / 2;
@@ -75,8 +82,6 @@ static u8 *kids_club(void) {
     return gFragments[S1_FRAGMENT2_INDEX].vaddr;
 }
 
-#define K16(base, off)  (*(volatile s16 *)((base) + (off)))
-#define K32(base, off)  (*(volatile u32 *)((base) + (off)))
 
 static void s1_guest_finish(s32 native_result, u32 status) __attribute__((noreturn));
 static void s1_guest_finish(s32 native_result, u32 status) {
@@ -259,12 +264,13 @@ void s1_wtb_back(void) {
 }
 
 /* Load the game-select module, patch it for the mode, run it, free it: what
- * the launcher's load-and-call does, with the patch in between. */
-static s32 s1_run_game_select(s32 id, u32 rom_start, u32 rom_end, s32 code, s32 last) {
+ * the launcher's load-and-call does, with the patches in between. */
+static s32 s1_run_game_select(u8 *k, s32 id, u32 rom_start, u32 rom_end, s32 code, s32 last) {
     S1Entry entry = func_80004454(id, rom_start, rom_end);
     u8 *f = game_select();
     u32 *site = (u32 *)(f + F39_BACK_CALL);
     u32 expect = 0x0C000000u | (((u32)(f + F39_BACK_FUNC) >> 2) & 0x03FFFFFFu);
+    s32 picker = K16(k, K_PICKER);
     s32 r;
 
     gS1Vars->back_patched = 0;
@@ -274,78 +280,10 @@ static s32 s1_run_game_select(s32 id, u32 rom_start, u32 rom_end, s32 code, s32 
         osInvalICache(site, 4);
         gS1Vars->back_patched = 1;
     }
+    s1_sel_prepare(k, f, code, picker >= 0 && picker <= 3 && K16(k, K_IS_COM + 2 * picker) != 0);
     r = entry(code, last);
     main_pool_try_free((void *)entry);
     return r;
-}
-
-/* Combined game list (the order of the Stadium 2 menu's 21 entries): 0..11
- * Stadium 2's own games, 12..20 Stadium 1's launcher cases in this order. */
-static const u8 s1_cases[9] = { 1, 2, 3, 5, 6, 9, 13, 15, 16 };
-#define S2_GAMES 12
-#define ALL_GAMES 21
-
-static int s1_combined(s32 s1_case) {
-    int i;
-
-    for (i = 0; i < 9; i++) {
-        if (s1_cases[i] == s1_case) {
-            return S2_GAMES + i;
-        }
-    }
-    return -1;
-}
-
-static u32 s1_random(u32 n) {
-    return n == 0 ? 0 : guRandom() % n;
-}
-
-/* A random pick (the first game's roulette, or a computer player's choice)
- * has landed on a Stadium 1 case.  Decide whether the game is really
- * one of Stadium 2's: returns its id 0..11, or -1 to play the Stadium 1 pick.
- * Roulette: every one of the 21 games equally likely, as the native roulette
- * makes every one of its 9.  Computer picker: an equal chance among the
- * games not yet picked, as the native computer does among its 9. */
-static int s1_extend_pick(int roulette) {
-    volatile SwitcherState *st = gSwitcherState;
-    u32 played = gS1Vars->played21;
-    u32 free_s2 = 0, free_s1 = 0, r;
-    int i, g;
-
-    if ((gControlBlock->build_flags & CB_BUILD_DEBUG) && (st->debug_cmd & DEBUG_CMD_FORCE_PICK)) {
-        g = (int)(st->debug_cmd & DEBUG_CMD_CASE_MASK) - 1;
-        st->debug_cmd = 0;
-        return g >= 0 && g < S2_GAMES ? g : -1;   /* anything else: keep the Stadium 1 pick */
-    }
-    if (roulette) {
-        r = s1_random(ALL_GAMES);
-        return r < S2_GAMES ? (int)r : -1;
-    }
-    for (i = 0; i < ALL_GAMES; i++) {
-        if (!(played >> i & 1)) {
-            if (i < S2_GAMES) {
-                free_s2++;
-            } else {
-                free_s1++;
-            }
-        }
-    }
-    if (free_s1 + free_s2 == 0) {
-        gS1Vars->played21 = 0;
-        free_s2 = S2_GAMES;
-        free_s1 = 9;
-        played = 0;
-    }
-    r = s1_random(free_s1 + free_s2);
-    if (r >= free_s2) {
-        return -1;
-    }
-    for (i = 0; i < S2_GAMES; i++) {
-        if (!(played >> i & 1) && r-- == 0) {
-            return i;
-        }
-    }
-    return -1;
 }
 
 /* Run Stadium 2 game `id` as a guest, with this session's players and
@@ -395,31 +333,6 @@ static s32 s1_play_s2_game(u8 *k, int id) {
     return r;
 }
 
-/* The Stadium 2 game is over: give its winners their stars the way a Kids
- * Club game does (one star per winner, none for a draw), let the player with
- * the fewest stars pick next, and say how the session goes on. */
-static s32 s1_award(u8 *k, s32 r) {
-    volatile ControlBlock *cb = gControlBlock;
-    void (*next_picker)(void) = (void (*)(void))(k + K_FUNC_NEXT_PICKER);
-    int i, champion = 0;
-
-    if (r == CB_STATUS_DONE) {
-        for (i = 0; i < 4; i++) {
-            k[K_WINNERS + i] = cb->winner[i] != 0;
-            if (cb->winner[i]) {
-                K16(k, K_STARS + 2 * i) = K16(k, K_STARS + 2 * i) + 1;
-            }
-        }
-        next_picker();
-    }
-    for (i = 0; i < 4; i++) {
-        if (K16(k, K_STARS + 2 * i) >= K16(k, K_WIN_TARGET)) {
-            champion = 1;
-        }
-    }
-    return champion ? S1_CODE_WTB_SETUP : S1_CODE_NEXT_GAME;
-}
-
 static s32 s1_wtb_selector(s32 id, u32 rom_start, u32 rom_end, s32 code, s32 last) {
     volatile ControlBlock *cb = gControlBlock;
     u8 *k = kids_club();
@@ -434,7 +347,6 @@ static s32 s1_wtb_selector(s32 id, u32 rom_start, u32 rom_end, s32 code, s32 las
          * has joined, so player 1 can move the cursor up for the others to
          * join; the ports the Stadium 2 menu had as humans are joined too. */
         gS1Vars->wtb_boot = cb->switch_count;
-        gS1Vars->played21 = 0;
         cb->return_reason = CB_EXIT_BACK;
         if (k != 0) {
             u32 humans = 0;
@@ -463,29 +375,33 @@ static s32 s1_wtb_selector(s32 id, u32 rom_start, u32 rom_end, s32 code, s32 las
     }
 
     for (;;) {
-        s32 picker;
-        int s2;
+        s32 g;
 
-        picked = s1_run_game_select(id, rom_start, rom_end, code, last);
+        if (code == S1_CODE_WTB_SETUP) {
+            gS1Vars->played21 = 0;            /* a new session starts with the set-up */
+            gS1Vars->last_game = SEL_NONE;
+        }
+        picked = s1_run_game_select(k, id, rom_start, rom_end, code, last);
         if (picked == 0) {
             return 0;                         /* backed out: leave the mode */
         }
-        picker = K16(k, K_PICKER);
-        s2 = -1;
-        if (picker < 0 || picker > 3 || K16(k, K_IS_COM + 2 * picker) != 0) {
-            s2 = s1_extend_pick(picker < 0 || picker > 3);
+        g = s1_game_of_case(picked);
+        if (g >= 0) {
+            gS1Vars->played21 |= 1u << g;
+            gS1Vars->last_game = (u32)g;
         }
-        i = s2 >= 0 ? s2 : s1_combined(picked);
-        if (i >= 0) {
-            gS1Vars->played21 |= 1u << i;
-        }
-        if (s2 < 0) {
+        if (g < 0 || g >= 12) {
             return picked;                    /* a Stadium 1 game: the launcher runs it */
         }
         /* A Stadium 2 game: this engine is parked at a quiet point (the
          * select screen has faded out and freed everything), Stadium 2 runs
-         * the game, and this engine resumes here. */
-        code = s1_award(k, s1_play_s2_game(k, s2));
+         * the game, this engine resumes here and shows the end of the game
+         * the way its own games do. */
+        code = s1_wtb_results(k, s1_play_s2_game(k, g));
+        if (code == S1_CODE_TOP_MENU) {
+            cb->return_reason = CB_EXIT_QUIT;
+            return 0;
+        }
         last = picked;
     }
 }
