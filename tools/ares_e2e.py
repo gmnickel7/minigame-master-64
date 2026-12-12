@@ -89,6 +89,9 @@ class Ares:
     def pc(self) -> int:
         return int(self.cmd("pc"), 16)
 
+    def write(self, addr: int, data: bytes):
+        self.cmd("write %x %s" % (addr & 0x7FFFFF, data.hex()))
+
     def reset(self):
         self.cmd("reset")
 
@@ -293,13 +296,16 @@ def test_reset(args) -> int:
             break
         t.emu.run_frames(5)
     t.emu.run_frames(400)
-    t.log("  guest running: cb %s" % t.cb())
+    t.log("  guest running: cb %s, osMemSize %08X" % (t.cb(), t.emu.read32(0x80000318)))
+    if t.args.fix_memsize:
+        t.emu.write(0x80000318, struct.pack(">I", t.cb()["real_mem"]))
+        t.log("  --fix-memsize: osMemSize %08X" % t.emu.read32(0x80000318))
     t.emu.reset()
     states = []
     for _ in range(40):
         t.emu.run_frames(30)
         states.append(t.emu.read32(E.S2_STATE))
-    t.log("  after RESET: states %s pc %08X cb %s" % (states, t.emu.pc, t.cb()))
+    t.log("  after RESET: states %s pc %08X osMemSize %08X cb %s" % (states, t.emu.pc, t.emu.read32(0x80000318), t.cb()))
     t.check(states[-1] == 10, "RESET in the guest game: Stadium 2 mini-game menu again (state %d)" % states[-1])
     return t.finish("ares reset")
 
@@ -315,6 +321,8 @@ def main() -> int:
     ap.add_argument("--s1", default="0")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--interpreter", action="store_true")
+    ap.add_argument("--fix-memsize", action="store_true",
+                    help="reset: real RAM size in osMemSize before RESET (proposed fix)")
     ap.add_argument("test", choices=sorted(TESTS))
     a = ap.parse_args()
     return TESTS[a.test](a)
