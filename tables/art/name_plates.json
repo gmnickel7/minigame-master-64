@@ -1,0 +1,71 @@
+{
+  "comment": "Recipe for the Stadium 1 name plates on Stadium 2's select screen (builder/art_names.py). Offsets, rows and columns only; every pixel comes from the user's Stadium 2 plates.",
+  "s1_names": {
+    "rom": "0x791B90",
+    "count": 9,
+    "size": "0x89",
+    "crc32": "0x1FC5FD68",
+    "what": "Stadium 1 (US v1.0) Kids Club game names, NUL-terminated, launcher ids 12..20 in order"
+  },
+  "s2_names": {
+    "message_file": 57,
+    "first": 617,
+    "what": "Stadium 2 message file 57 strings 617..628: the twelve game names in game-id order"
+  },
+  "s2_name_banks": [
+    395,
+    400,
+    396,
+    405,
+    374,
+    408,
+    383,
+    411,
+    417,
+    375,
+    403,
+    388
+  ],
+  "margin": 3,
+  "synth": {
+    "K": {
+      "stem_at": 3,
+      "width": 15,
+      "fill_width": 9,
+      "arm_from": 4,
+      "arm_to": 2,
+      "arm_last_row": 7,
+      "leg_from": 4,
+      "leg_to": 2,
+      "leg_first_row": 8,
+      "what": "fill columns are counted from each source letter's first fill column; stem = I, upper arm = Y right arm (rows 0..7), leg = R leg (rows 8..16)"
+    },
+    "!": {
+      "bar_last_row": 9,
+      "gap_rows": [
+        [
+          10,
+          14
+        ],
+        [
+          11,
+          15
+        ],
+        [
+          10,
+          1
+        ],
+        [
+          11,
+          2
+        ]
+      ],
+      "dot_first_row": 12,
+      "what": "rows of I: 0..9 bar, rows 10..11 get I's shadow rows 14..15 and top edge rows 1..2, 12..16 dot"
+    },
+    ",": {
+      "down": 9,
+      "what": "apostrophe moved down 9 rows; bright pixels are scaled by the ratio of the per-row fill intensity between the new and the old row"
+    }
+  }
+}
