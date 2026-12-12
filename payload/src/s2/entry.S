@@ -52,6 +52,8 @@ s2_payload_table:
      nop
     j       s2_champ_com_walk        /* +0x70  hook s2_champ_com_walk       */
      nop
+    j       s2_return_menu_hook      /* +0x78  hook s2_return_menu          */
+     nop
 
     .text
 

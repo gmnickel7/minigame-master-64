@@ -191,6 +191,22 @@
    "enabled": true
   },
   {
+   "name": "s2_return_menu",
+   "what": "the launcher's call of func_80072774(ctx) before its loop goes through payload slot 15: after the call, a boot that ends Stadium 1's Who's the best? (cb->return_menu == 1, role HOST_BOOT) opens the top menu on the Minigame Master page (ctx mode 3) and clears the request",
+   "confirmed": "E: tools/e2e_tests.py wtb (B leaves Who's the best?; Stadium 2 boots to the Minigame Master page)",
+   "vaddr": "0x80072964",
+   "segment": "boot",
+   "expect": [
+    "0x0C01C9DD",
+    "0x02402025"
+   ],
+   "replace": [
+    "jal 0x807F5078",
+    "keep"
+   ],
+   "enabled": true
+  },
+  {
    "name": "s2_loop_minigames",
    "what": "leaving the mini-game mode re-enters state 10 instead of state 3 (main game)",
    "confirmed": "E: B at the top menu reloads the same menu instead of leaving to the main game",

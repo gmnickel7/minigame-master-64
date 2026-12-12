@@ -17,6 +17,8 @@ TEST is one of
     champion    MINIGAME MASTER -> MINI-GAME CHAMPION, 1 human + 3 COM, --rounds N
     wtb         MINIGAME MASTER -> WHO'S THE BEST?: Stadium 1's player screen
                 opens; B leaves back to Stadium 2
+    wtb_play    Who's the best? played with mashed input until a Stadium 2
+                game was picked and played as Stadium 1's guest
     nopak       4 MB console: the Expansion Pak screen
 
 Everything written (screenshots, logs, savestates) goes to --out, outside the
@@ -584,9 +586,96 @@ def test_wtb(args) -> int:
     s.result["ctx_after"] = x
     s.check(emu.read32(S2_STATE) == 10, "Stadium 2 back in its mini-game menu (state %d)"
             % emu.read32(S2_STATE))
-    s.log("  top menu page after return: %d (1 = Minigame Master page)" % (x["mode"] & 1))
+    s.check(x["mode"] & 1 == 1, "Stadium 2 opened the Minigame Master page (ctx mode %d)" % x["mode"])
+    s.check(s.cb()["return_menu"] == 0, "return_menu consumed")
     s.result["events"] = w.events
     return s.finish("wtb")
+
+
+# ---------------------------------------------------------------------------
+def test_wtb_play(args) -> int:
+    """Who's the best? played: Ready, COM level (--level as Stadium 1's index,
+    3 = Hyper), win target, then mashed input until a Stadium 2 game has been
+    picked and played as a guest of Stadium 1 (S1 parks, S2 plays, S1
+    resumes) or --max-frames."""
+    s = Session(args)
+    emu = s.emu
+    s.to_top_menu()
+    w = Watch(s)
+    s.keys("D", wait=110)
+    s.keys("A", wait=140)
+    s.keys("A", wait=10)                  # WHO'S THE BEST?
+    emu.run_frames(600)
+    s.shot("wp_player_screen")
+    s.keys("A", wait=120)                 # Ready! -> COM LEVEL (cursor on Normal)
+    moves = 1 - args.level                # Hyper, Hard, Normal, Easy top to bottom
+    s.keys(("D" if moves > 0 else "U") * abs(moves), wait=40)
+    s.shot("wp_com_level")
+    s.keys("A", wait=120)                 # level -> win target
+    s.shot("wp_win_target")
+    s.keys("A", wait=120)                 # win target (default)
+    frames = 0
+    done_s2 = None
+    shots = 0
+    started = set()
+    s1_start_at = frames + 900
+    while frames < args.max_frames:
+        s.mash(60)
+        frames += 60
+        if frames % 900 == 0:
+            s.shot("wp_%03d" % shots)
+            shots += 1
+        # START past the instruction screen: the Stadium 2 guest's game (330
+        # frames after its launcher dispatched it), and now and then for
+        # Stadium 1's own games (a pause menu opened by it is closed by the
+        # next A, "Continue" being the first entry)
+        call = w.last("guest_call")
+        in_s2 = call is not None and call["cb"]["target"] == 2 and \
+            not any(ev["kind"] == "guest_return" for ev in w.events[w.events.index(call):])
+        if in_s2:
+            d = next((ev for ev in w.events[w.events.index(call):] if ev["kind"] == "dispatch"
+                      and 0 <= ev["next"] < 12), None)
+            if d is not None and d["frame"] not in started and emu.frame >= d["frame"] + 330:
+                started.add(d["frame"])
+                s.shot("wp_s2_guest_instructions")
+                emu.press(H.START, after=60)
+        elif frames >= s1_start_at:
+            s1_start_at = frames + 900
+            emu.press(H.START, after=30)
+        if w.last("panic"):
+            break
+        r = w.last("resumed")
+        if r and done_s2 is None and any(ev["kind"] == "guest_call" and ev["cb"]["target"] == 2
+                                          for ev in w.events):
+            done_s2 = r
+            emu.run_frames(400)
+            s.shot("wp_after_s2_resume")
+            k = emu.read32(G_FRAGMENTS_S1 + F2_S1 * 8)
+            if 0x80000000 <= k < 0x80400000:
+                s.result["stars_after"] = list(struct.unpack(">4h", emu.read(k + 0xFA40, 8)))
+                s.log("  Stadium 1 stars after the Stadium 2 game: %s" % s.result["stars_after"])
+            if not args.keep_going:
+                break
+    calls = [ev for ev in w.events if ev["kind"] == "guest_call"]
+    s.log("  guest calls: %s" % [(ev["frame"], ev["cb"]["target"], ev["cb"]["native"],
+                                  ev["cb"]["diff"], ev["cb"]["mode"]) for ev in calls])
+    s2c = [ev for ev in calls if ev["cb"]["target"] == 2]
+    if s.check(bool(s2c), "Who's the best? picked a Stadium 2 game (guest call to Stadium 2)"):
+        c = s2c[0]["cb"]
+        s.check(c["host"] == 1 and c["native"] < 12 and c["mode"] == 1,
+                "request: host Stadium 1, Stadium 2 game %d, championship round" % c["native"])
+        s.check(c["diff"] == args.level, "difficulty carried by index: %d" % c["diff"])
+        i = w.events.index(s2c[0])
+        ret = next((ev for ev in w.events[i:] if ev["kind"] == "guest_return"), None)
+        park = next((ev for ev in w.events[i:] if ev["kind"] == "parked"), None)
+        res = next((ev for ev in w.events[i:] if ev["kind"] == "resumed"), None)
+        if s.check(ret is not None, "Stadium 2 played it and returned"):
+            s.check(ret["cb"]["status"] == 3, "status DONE, winner %s" % ret["cb"]["winner"])
+        if s.check(park is not None and res is not None, "Stadium 1 parked and resumed"):
+            s.check(park["sha"] == res["sha"], "Stadium 1 low 4 MB identical at park and resume")
+    s.check(not w.last("panic"), "no switcher panic")
+    s.result["events"] = w.events
+    return s.finish(args.name or "wtb_play")
 
 
 # ---------------------------------------------------------------------------
@@ -688,11 +777,19 @@ def test_nopak(args) -> int:
     s.shot("nopak_screen_later")
     blob = emu.read(0x80200000, 4)
     s.check(blob == b"NOPK", "no-Pak screen code at 0x80200000 (%r)" % blob)
-    s.check(emu.read32(S2_STATE) == 0, "Stadium 2 never started (state word %d)" % emu.read32(S2_STATE))
+    st = emu.read32(S2_STATE)
+    s.check(not 1 <= st <= 19, "Stadium 2 never started (state word 0x%X is no game state; "
+            "its .bss was never cleared)" % st)
+    pc = [emu.pc & 0xFFFFFFFF for _ in range(1)]
+    emu.run_frames(30)
+    pc.append(emu.pc & 0xFFFFFFFF)
+    s.check(all(0x80200000 <= p < 0x80200800 for p in pc), "CPU stays in the screen's code (%s)"
+            % " ".join("%08X" % p for p in pc))
     return s.finish("nopak")
 
 
 TESTS = {"boot": test_boot, "free": test_free, "champion": test_champion, "wtb": test_wtb,
+         "wtb_play": test_wtb_play,
          "nopak": test_nopak}
 
 
@@ -711,6 +808,8 @@ def main() -> int:
     ap.add_argument("--name", help="name of the log/json/sheet files")
     ap.add_argument("--no-state", action="store_true", help="do not use a cached savestate")
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--keep-going", action="store_true", help="wtb_play: do not stop after "
+                    "the first Stadium 2 game")
     ap.add_argument("test", choices=sorted(TESTS))
     args = ap.parse_args()
     return TESTS[args.test](args)

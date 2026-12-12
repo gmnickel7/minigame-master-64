@@ -114,3 +114,25 @@ void s2_launcher_hook(void) {
     for (;;) {
     }
 }
+
+/* Hook "s2_return_menu": the launcher's call of func_80072774(ctx) right
+ * before its loop (0x80072964, both paths).  After the call: when this boot
+ * ends a whole mode of the other engine that was started from the Minigame
+ * Master page (Stadium 1's "Who's the best?", cb->return_menu ==
+ * CB_RETURN_MINIGAME_MASTER), open the top menu on that page, with WHO'S
+ * THE BEST? highlighted (ctx mode 3: page = mode & 1), and consume the
+ * request. */
+extern void func_80072774(u8 *ctx);
+
+void s2_return_menu_hook(u8 *ctx) {
+    volatile ControlBlock *cb = gControlBlock;
+
+    func_80072774(ctx);
+    if (s2_role != S2_ROLE_HOST || cb->magic != CB_MAGIC || cb->role != CB_ROLE_HOST_BOOT
+            || cb->return_menu != CB_RETURN_MINIGAME_MASTER) {
+        return;
+    }
+    ctx[CTX_MODE] = 3;
+    cb->return_menu = CB_RETURN_TITLE;
+    cb->checksum = cb_checksum(cb);
+}
