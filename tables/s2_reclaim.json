@@ -3,10 +3,10 @@
  "rom": "s2",
  "generated_by": "tools/trace_merge.py",
  "totals": {
-  "tier_A_bytes": 10779344,
-  "tier_B_bytes": 4089456,
-  "tier_A_spans": 6,
-  "tier_B_spans": 894
+  "tier_A_bytes": 10076752,
+  "tier_B_bytes": 4792048,
+  "tier_A_spans": 5,
+  "tier_B_spans": 895
  },
  "spans": [
   {
@@ -701,7 +701,7 @@
    "start": "0xfa83e0",
    "end": "0x1053c60",
    "size": 702592,
-   "tier": "A",
+   "tier": "B",
    "what": "audio sample bank 8",
    "why_out_of_scope": "used only by fonts [8], which only sequences [4] load; mini-game mode reads none of those fonts or sequences",
    "referenced_by": [

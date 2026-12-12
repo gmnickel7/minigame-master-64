@@ -68,10 +68,9 @@ units instead of whole archives save 1.4 MB.
 
 ## Stadium 2: what may be overwritten
 
-**Tier A (10.78 MB, 6 spans, default)**: audio sample banks 1, 2, 5, 6, 8
-and 11 (ROM 0x5175F0..0x670CA0, 0x780330..0xFA7740, 0xFA83E0..0x1053C60,
-0x1095760..0x10B0EF0). Each is used only by fonts that only sequences the
-mini-game mode never plays use (`s2_reclaim.json` lists the fonts and
+**Tier A (10.08 MB, 5 spans, default)**: audio sample banks 1, 2, 5, 6 and
+11 (ROM 0x5175F0..0x670CA0, 0x780330..0xFA7740, 0x1095760..0x10B0EF0). Each
+is used only by fonts that only sequences the mini-game mode never plays use (`s2_reclaim.json` lists the fonts and
 sequences per bank). Nothing in the bank table (boot data, ROM 0x86F40 +
 16*i), the font table or the sequence table changes; a stray play of one of
 those sequences would sound wrong, not read an index.
@@ -83,7 +82,12 @@ run below). Species vary per run, so no member of a per-species archive that
 is read at all in scope is reclaimed. The direct-launch game traces had not
 shown this; the menu-driven flows did.
 
-**Tier B (4.09 MB, listed only)**: never-read code modules of other modes
+Bank 8 (0xFA83E0..0x1053C60, 0.70 MB) is never read in scope either, but
+the stock boot through the title screen reads it (title music); since a
+"return to title" path exists in the switcher, it is tier B. Rule: anything
+a reference run reads is not tier A.
+
+**Tier B (4.79 MB, listed only)**: bank 8, never-read code modules of other modes
 (not 0x810/0x819/0x81A/0x860-0x86C/0x87C-0x87F, all outside the 1 MiB boot
 window) and members of per-species archives 0, 14 and 17 that no in-scope
 run reads at all. Usable if more room is needed; not tested.
@@ -97,14 +101,14 @@ the extent table).
 
 | | Bytes |
 | --- | --- |
-| Reclaimed (tier A) | 10,779,344 |
+| Reclaimed (tier A) | 10,076,752 |
 | Stadium 1 extents | 6,429,568 |
 | Menu art budget (1 MiB) + payload allowance (256 KiB) | 1,310,720 |
-| **Left** | 3,039,056 (largest piece 3.04 MB) |
+| **Left** | 2,336,464 (largest piece 2.34 MB) |
 
 Mapping table: 31 entries (376 bytes; the resident span at ROM 0x3FFC000
 holds 0x4000 bytes, the RAM table up to 5,460 entries). Stadium 1's boot
-segment lands at ROM 0xFA83E0 (`boot_rom_s1`).
+segment lands at ROM 0x5175F0 (`boot_rom_s1`).
 
 ## Proven in the emulator
 
@@ -130,6 +134,18 @@ switcher-s1's own `tools/switcher_tests.py` on it:
 
 In the same runs Stadium 2 booted, showed its menus and game select, and
 resumed after each call with Stadium 1's data sitting in the reclaimed banks.
+(Runs on scratch ROM `fit4`, the final tables; an earlier plan with bank 8
+included, `fit3`, passed the same tests.)
+
+**Stadium 2 with the reclaimed spans overwritten** (`trace_s2.py --fill`,
+pattern "FIT64 RECLAIMED " over tier A as it was then, banks 1, 2, 5, 6, 8,
+11): 29 runs (menu idle, select idle, free-play COM watch, Champion with 1
+human at Normal and with 4 humans, each of the 12 games at COM level 3 with
+1 human and as an all-COM Champion game): **no read touched a filled span**,
+and every run read exactly the same extents in the same number of frames as
+the unfilled run (outside the IPL window). Two of the 29 did not finish a
+play within their frame limit, identically with and without the fill
+(Streaming Stampede all-COM Champion, Tumbling Togepi level 3).
 
 ## Not proven
 

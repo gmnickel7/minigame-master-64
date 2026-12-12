@@ -362,7 +362,11 @@ def build_s2_reclaim(rom, used_doc, hit, hit_oos, banks_needed, out_dir):
         seqs = sorted({q for f in fonts for q in audio["fonts"][f]["seqs"]})
         if not clear(b["start"], b["end"]):
             continue
-        spans.append({"start": h(b["start"]), "end": h(b["end"]), "size": b["size"], "tier": "A",
+        oos = (b["start"], b["end"]) in oos_units
+        # read by a reference run (stock title, quiz): such a screen may still
+        # be reachable in the combined ROM (for example a return to the title),
+        # so it goes to tier B
+        spans.append({"start": h(b["start"]), "end": h(b["end"]), "size": b["size"], "tier": "B" if oos else "A",
                       "what": f"audio sample bank {i}",
                       "why_out_of_scope": (f"used only by fonts {fonts}, which only sequences {seqs} load; "
                                            "mini-game mode reads none of those fonts or sequences"),
