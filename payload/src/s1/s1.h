@@ -191,6 +191,10 @@ extern u32 guRandom(void);
 extern void func_80007990(s32 arg);     /* screen fade-out start */
 extern void func_80006CB4(s32 frames);
 extern void func_8004B9C4(s32 frames);  /* music fade-out */
+extern void MusStopAllSongs(void);      /* libmus: stop every song channel now */
+#define S1_MUSIC_STOP_FRAMES 6              /* music fade before a Stadium 2 guest call */
+#define S1_MUSIC_FADE_WAIT   10             /* fields slept after the fade */
+#define S1_MUSIC_STOP_WAIT   24             /* fields slept after the stop: the echo dies away */
 
 typedef struct S1Extent {
     u32 start;      /* Stadium 1 cartridge offset, inclusive */

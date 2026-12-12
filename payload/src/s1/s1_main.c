@@ -17,6 +17,7 @@
  */
 #include "s1.h"
 #include "switcher_state.h"
+#include "os_sleep.h"
 
 /* Guest progress (gS1Vars->phase).  The variables survive engine switches,
  * so this is reset by hand each time a request is picked up. */
@@ -325,6 +326,17 @@ __attribute__((unused)) static s32 s1_play_s2_game(u8 *k, int id) {
     cb->native_result = 0;
     cb->status = CB_STATUS_IDLE;
     cb->checksum = cb_checksum(cb);
+    /* The select screen's music is still playing (a Stadium 1 game fades it
+     * out when it starts).  Fade it out now and give the audio threads time
+     * to do it, so the engine is parked silent.  Otherwise the parked music
+     * plays on for the 15-20 frames between the resume and the results' own
+     * song (s1_wtb_results).  The stop and the longer second wait let the
+     * echo die away too.  A sleep, not a busy-wait: the audio threads have a
+     * lower priority than this one (os_sleep.h). */
+    func_8004B9C4(S1_MUSIC_STOP_FRAMES);
+    os_sleep_fields(S1_MUSIC_FADE_WAIT);
+    MusStopAllSongs();                    /* whatever the fade left, and its echo */
+    os_sleep_fields(S1_MUSIC_STOP_WAIT);
     r = switcher_guest_call();
 
     /* Back in the mode: restore the request that started it.  Each engine
