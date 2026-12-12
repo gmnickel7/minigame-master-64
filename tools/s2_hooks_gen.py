@@ -314,7 +314,14 @@ hooks = [
     ),
     hook(
         "s2_boot_logo",
-        "boot state (17, func_80065B20): the call that loads and runs the N64-logo fragment (ROM 0x10CF70..0x10D470) goes through payload slot 16. At power-on and after RESET (cb->switch_count == 0) it calls the fragment as before; on a boot by the switcher (Stadium 2 as a guest, or as host after a mode of Stadium 1) it shows nothing and runs only what of the fragment lasts, in its order: pool push 'LGVW', message system up (func_8004C09C(3), which the init needs), the audio preset func_8002596C(10), the one-time init func_80064F54, message system end (func_8004C398), pool pop. The caller has already stored the fifth argument at 16(sp)",
+        "boot state (17, func_80065B20): the call that loads and runs the N64-logo fragment "
+        "(ROM 0x10CF70..0x10D470) goes through payload slot 16. At power-on and after RESET "
+        "(cb->switch_count == 0) it calls the fragment as before; on a boot by the switcher "
+        "(Stadium 2 as a guest, or as host after a mode of Stadium 1) it shows nothing and "
+        "runs only what of the fragment lasts, in its order: pool push 'LGVW', message system "
+        "up (func_8004C09C(3), which the init needs), the audio preset func_8002596C(10), the "
+        "one-time init func_80064F54, message system end (func_8004C398), pool pop. The "
+        "caller has already stored the fifth argument at 16(sp)",
         TBD,
         0x80065B54,
         replace=["jal " + slot(16)],
