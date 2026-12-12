@@ -55,15 +55,28 @@ jobs:
         with:
           name: payloads
           path: dist/payloads
-      # Build PyInstaller's launcher from source instead of using the stock
-      # prebuilt one: antivirus heuristics flag the stock launcher because
-      # malware reuses it.  A freshly compiled launcher avoids that.
+      # Compile PyInstaller's launcher (bootloader) here instead of using the
+      # stock prebuilt one: antivirus heuristics flag the stock launcher because
+      # malware reuses it.  The step fails if the launcher did not change.
       - name: Install PyInstaller (launcher compiled from source)
-        env:
-          PYINSTALLER_COMPILE_BOOTLOADER: "1"
+        shell: pwsh
         run: |
           python -m pip install --upgrade pip wheel setuptools
-          python -m pip install --no-binary pyinstaller --no-cache-dir "pyinstaller>=6.10,<7"
+          python -m pip download --no-binary :all: --no-deps --no-cache-dir "pyinstaller>=6.10,<7" -d pyi-src
+          $tar = Get-ChildItem pyi-src\pyinstaller-*.tar.gz | Select-Object -First 1
+          tar -xzf $tar.FullName -C pyi-src
+          $src = Get-ChildItem pyi-src -Directory | Where-Object Name -like "pyinstaller-*" | Select-Object -First 1
+          $stock = Get-FileHash (Join-Path $src.FullName "PyInstaller\bootloader\Windows-64bit-intel\runw.exe") -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force (Join-Path $src.FullName "PyInstaller\bootloader\Windows-*")
+          Push-Location (Join-Path $src.FullName "bootloader")
+          python ./waf all --target-arch=64bit
+          if ($LASTEXITCODE -ne 0) { throw "bootloader build failed" }
+          Pop-Location
+          $built = Get-FileHash (Join-Path $src.FullName "PyInstaller\bootloader\Windows-64bit-intel\runw.exe")
+          "stock runw.exe: $($stock.Hash)"
+          "built runw.exe: $($built.Hash)"
+          if ($stock -and $stock.Hash -eq $built.Hash) { throw "launcher was not rebuilt" }
+          python -m pip install --no-cache-dir $src.FullName
       - name: Bundle
         run: pyinstaller --noconfirm packaging/patcher.spec
       - name: Self-test the .exe
