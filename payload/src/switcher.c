@@ -24,6 +24,7 @@ void switcher_set_sr(unsigned int sr);
 unsigned int switcher_count(void);
 void switcher_flush_dcache(void);
 void switcher_flush_icache(void);
+void switcher_inval_icache_range(unsigned int start, unsigned int len);
 void switcher_mark_parked(void);
 void switcher_save_cpu(volatile SwitcherState *st);
 void switcher_resume(volatile SwitcherState *st, int result) __attribute__((noreturn));
@@ -506,6 +507,10 @@ void switcher_guest_return_c(void) {
               host->boot_rom + (host->text_start - ENGINE_ENTRY),
               host->text_end - host->text_start);
     switcher_flush_icache();
+    /* The two ranges above were written by the CPU and may hold code (the
+     * host's fragments in its heap) where the guest ran code of its own. */
+    switcher_inval_icache_range(KSEG0, low);
+    switcher_inval_icache_range(host->text_end, host->mem_top - host->text_end);
 
     restore_devices(st, host);
     switcher_flush_dcache();

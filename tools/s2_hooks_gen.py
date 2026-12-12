@@ -134,6 +134,8 @@ hooks=[
       0x800729B0,replace=["j "+slot(4),"nop","keep","keep"],expect=["0x240100FE","0x11E1000B","0x02402025","0x10000194"]),
  hook("s2_capture_result","entry of the shared mini-game library's result function (module 0x87F + 0xA098, ROM 0x32CD08) jumps to payload slot 5, which records the per-player won flags and continues in the module. Neither word has a relocation entry, and absolute jumps outside 0x81000000..0x8FFFFFFF are not rewritten by the loader",TBD,
       rom_offset=0x32CD08,replace=["j "+slot(5),"nop"],expect=["0x27BDFF80","0xAFBF001C"]),
+ hook("s2_invalicache_hit","osInvalICache (0x8007C1E0): the branch to the whole-cache path for lengths of 16 KB or more (Index_Invalidate_I over 0x80000000..0x80004000) becomes nop, so every call invalidates exactly the lines of the range it was given (Hit_Invalidate_I). Same effect on the cache for the range; Project64's recompiler (SMM-Cache, on by default) only drops compiled code for the lines named by a CACHE op, so without this the fragments Stadium 2 decompresses and relocates into the heap kept running the previous fragment's code under advanced block linking (docs/findings/emulators.md)",TBD,
+      0x8007C1F0,replace=["nop"],expect=["0x1020000F"]),
  hook("s2_very_hard_unlocked","COM level screen (menu module 0x87E + 0x43F0, ROM 0x307D60): the function that tells whether Very Hard is offered returns 1 instead of bit 2 of the save file's unlock word, so all four COM levels are available from first boot (delay-slot word sltu v0,zero,v0 becomes addiu v0,zero,1; no relocation entry on it)",TBD,
       rom_offset=0x307D6C,replace=["0x24020001"],expect=["0x0002102B"]),
 ]+picker
@@ -153,6 +155,7 @@ CONF={
  "s2_award_guard":"E: without it Champion's post-game hangs on a null pointer for ids 12..20; with it coins are credited and the next die is rolled (s2_tests.py host --mode champion)",
  "s2_host_dispatch":"E: s2_tests.py host (free play and Champion; configured result, native stand-in game, abort) and s2_tests.py wtb (191 -> mode entry; fallback to the menu)",
  "s2_capture_result":"E: the won flags captured here equal the control block's winner flags in every guest run (%s)"%_G,
+ "s2_invalicache_hit":"NOT YET CONFIRMED",
  "s2_very_hard_unlocked":"E: with a blank save the COM level screen shows Very Hard, Hard, Normal, Easy; each gives ctx+0x2181 = 3, 2, 1, 0 and the same cb->difficulty (s2_tests.py level)",
 }
 _P="E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen). Integrated ROM (select page, s2_champ_com_walk): tools/e2e_tests.py champion, roulette landed on 12, 17, 19, 20 and the Stadium 1 games ran as guests (docs/findings/integration.md)"
