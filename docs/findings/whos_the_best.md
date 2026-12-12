@@ -195,7 +195,8 @@ that the banner's name pointer is that game's name; then it walks to the
 | qD | r2 `--humans 0,1,2,3 --hand s2:4 --quit-after 2 --seed 4 --rng-wait 23` | **(E)** PASS: roulette Magikarp's Splash; hand pick S2 game 4; end menu Quit -> Stadium 2 cold boot, return_menu 1, reason 1, Stadium 2 on its mini-game menu |
 | F2 | r3 1 human `--target 3 --seed 5 --rng-wait 37` | **(E)** PASS (final build): roulette Dig! Dig! Dig!; COM picks Rock Harden, Clefairy Says with the COM hand walking the 7 x 3 grid (`m_sel_04_3.png`: COM badge, banner cross-fading ROCK HARDEN -> DIG! DIG! DIG!); human picks by presses Rock Harden, Thundering Dynamo, **S2 game 9, S2 game 4** (both guests, Stadium 1's results after each); walk 21/21, 0 mismatches; champion with 3 stars; pick animation sheets (`wtb_pick_0N_sheet.png`: strips turn to the pick, panels fly out, middle grows) |
 | F1 | r3 `--humans 0,1,2,3 --hand s1:8,s2:11,s1:0,s2:5 --target 3` | **(E)** roulette landed on **S2 game 11** (Eager Eevee); walk 21/21 with the badge fully on screen at the left column (`m_walk_14.png`); hand pick Dig! Dig! Dig! played. Then stopped by hand after 25 min inside Dig! Dig! Dig! with four human ports driven by random mashing (a test-driver limit in a native Stadium 1 game; not investigated further) |
-| Q3 | r3 1 human `--quit-after 1 --seed 8 --rng-wait 61` | Q3_RESULT |
+| Q3 | r3 1 human `--quit-after 1 --seed 8 --rng-wait 61` | **(E)** PASS: roulette landed on **S2 game 11**, played as guest, Stadium 1's results; end menu Quit -> Stadium 2 cold boot, return_menu 1, reason 1 (Quit), Stadium 2 on its mini-game menu |
+| T3 | r3 with `--debug-trigger` `--picks s2:3,s2:8 --target 2 --seed 2` | **(E)** PASS: forced roulette landed on S2 game 3; COM picker forced to S2 game 8 walked there and it was played; human pick by presses S2 game 5; walk 21/21; champion; results runs 3 |
 
 Roulette landings seen: Stadium 1 games (Ekans' Hoop Hurl, Dig! Dig! Dig! x2,
 Rock Harden, Magikarp's Splash, Thundering Dynamo) and Stadium 2 games (9, 1,
@@ -208,7 +209,7 @@ and the landing (all 21 panels turn into the game), the human walk sheets, the
 pick animation, the COM walk.
 
 Not proven: a COM walk to a Stadium 2 game watched frame by frame (only that
-it was played); the module's "B" on the grid (not reachable in Who's the best?,
+it was played, T3/cB); the module's "B" on the grid (not reachable in Who's the best?,
 as in the original); four human players through a whole match (see F1);
 the uniformity of the roulette and COM choice measured over many runs (by
 construction: rand(21) and an even choice among the unplayed); a 4 MB console;
