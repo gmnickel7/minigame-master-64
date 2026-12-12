@@ -25,7 +25,7 @@ import struct
 import sys
 from pathlib import Path
 
-from builder import (art_assets, control_block, crc, fit, hooks, payload, resident, rom,
+from builder import (art_assets, art_s1, control_block, crc, fit, hooks, payload, resident, rom,
                      s2_payload, sprites)
 from builder.layout import Layout, LayoutError
 
@@ -161,8 +161,14 @@ def build(s1: rom.Rom, s2: rom.Rom, *, layout_kind: str = "release", debug: bool
     layout.place(0, s2.data, "s2", "s2", 0)
     layout.carve("s2", TAIL_ROM, SWITCHER_ROM_LIMIT)
 
-    extras = [(a.name, len(a.data), 16) for a in assets]
+    # Stadium 2's games in Stadium 1's style for Who's the best? (read by the
+    # Stadium 1 payload, not through an archive).
+    s1_art = art_s1.build_select_art(s1.data, s2.data)
+
+    extras = [(a.name, len(a.data), 16) for a in assets] + [(art_s1.ASSET_NAME, len(s1_art), 16)]
     plan = fit.plan_from_tables(TABLES, extras=extras)
+    s1_art_rom = plan.extra(art_s1.ASSET_NAME).dst
+    blobs["s1"] = art_s1.configure(blobs["s1"], s1_art_rom, len(s1_art))
     if dev:
         # Stadium 1 whole at 0x4000000; the reclaimed spans only take the art.
         layout.place(DEV_S1_BASE, bytes(s1_hooked), "s1", "s1", 0)
@@ -222,6 +228,8 @@ def build(s1: rom.Rom, s2: rom.Rom, *, layout_kind: str = "release", debug: bool
         art_assets.install(layout.image, a, dst, wrap=True)
         sprites.repoint_entry(expect_s2, a.archive_rom, a.entry, dst, len(a.data), wrap=True)
         art.append({"name": a.name, "rom": "0x%X" % dst, "size": len(a.data)})
+    layout.place(s1_art_rom, s1_art, "art: " + art_s1.ASSET_NAME)
+    art.append({"name": art_s1.ASSET_NAME, "rom": "0x%X" % s1_art_rom, "size": len(s1_art)})
 
     rom.set_internal_name(layout.image, INTERNAL_NAME)
     rom.set_internal_name(expect_s2, INTERNAL_NAME)

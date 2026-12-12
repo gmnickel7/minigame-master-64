@@ -77,6 +77,51 @@
  * code calls this after the stars are given). */
 #define K_FUNC_NEXT_PICKER 0x304C
 
+/* Module 0x878: the end-of-game sequence every Kids Club game runs (result
+ * banner, stars board, champion ceremony, end menu, next picker).  A game
+ * calls K_FUNC_RESULTS_INIT when it starts, K_FUNC_STAR(port) for each
+ * winner, K_FUNC_EVENT(1) when it is over, K_FUNC_OVERLAY() in every frame
+ * it draws until the u16 at K_FINISHED is set, and returns K_FUNC_EXIT_CODE(). */
+#define K_FUNC_RESULTS_INIT 0x29C0
+#define K_FUNC_STAR         0x2F00
+#define K_FUNC_EVENT        0x2EB8
+#define K_FUNC_EXIT_CODE    0x3118
+#define K_FUNC_OVERLAY      0x4FD4
+#define K_FINISHED          0xFC96   /* u16 */
+#define K_PLAYED            0xFA50   /* s16[9]: slot already picked this session */
+
+/* Game-select module (0x825) data and code used for the 21-game grid. */
+#define F39_INPUT_FUNC   0x0EE8   /* read the pads, per-player edge state        */
+#define F39_LOOP_INPUT   0x43EC   /* jal F39_INPUT_FUNC at the top of the loop    */
+#define F39_NAME_FUNC    0x57A8   /* name banner moves to a slot                  */
+#define F39_CASES        0x885C   /* s32[9]: launcher case of each slot           */
+#define F39_IMAGES       0x8914   /* u32[9][4]: picture of each slot, 4 frames    */
+#define F39_PADS         0x8B00   /* 4 x 12 bytes; +4 u16 buttons pressed         */
+#define F39_PAD_SIZE     12
+#define F39_PAD_PRESSED  4
+#define F39_PANELS       0xA240   /* panel *[9]; panel +2 s16 = 2 when shown      */
+#define F39_COM_TARGET   0xA292   /* s16: slot a computer picker walks to, -1     */
+#define F39_BANNER       0xA498   /* name banner: +4/+6 x, +0xC/+0xE width,
+                                     +0x10/+0x12 slot shown / slot coming        */
+#define F39_NAMES        0xA4B0   /* char *[9]: name of each slot                 */
+#define F39_STATE_GRID   5        /* F39_STATE while the grid takes a pick        */
+
+/* Launcher cases the payload gives Stadium 2 games on the grid; the launcher
+ * never sees them (the selector hook runs those games as guests). */
+#define S1_S2_CASE_BASE  0x40
+
+/* Stadium 2 select art in Stadium 1's style (builder/art_s1.py), read from
+ * the cartridge into Expansion Pak RAM above the largest parked Stadium 1
+ * image.  The payload reads it through the cartridge funnel at this fake
+ * Stadium 1 offset; s1_dma_hook sends that window to s1_cfg_art_rom. */
+#define S1_ART_RAM       0x807A0000
+#define S1_ART_VIRT      0x08000000
+#define S1_ART_TILE      0x2000
+#define S1_ART_EMPTY     (12 * S1_ART_TILE)
+#define S1_ART_NAMES     (13 * S1_ART_TILE)
+#define S1_ART_MAGIC     0x4D4D5754   /* "MMWT" */
+#define S1_ART_NAME_SIZE 32
+
 #ifndef _ASM
 typedef signed short s16;
 
@@ -91,6 +136,7 @@ extern s32 func_80029008(s32 id, u32 rom_start, u32 rom_end, s32 arg0, s32 arg1)
 extern s32 osEPiStartDma(void *handle, void *mesg, s32 direction);
 extern void osInvalICache(void *addr, s32 size);
 extern void osWritebackDCache(void *addr, s32 size);
+extern void osInvalDCache(void *addr, s32 size);
 extern u32 osGetCount(void);
 extern S1Fragment gFragments[];
 extern s32 gCurrentGameState;
@@ -131,9 +177,36 @@ typedef struct S1Vars {
     u32 s2_games;           /* Stadium 2 games played as guests (stats)   */
     s32 last_s2_result;     /* what the last guest call returned          */
     u32 back_patched;       /* 1 = the player-screen "B" patch was applied */
+    /* 21-game grid (s1_wtb.c) */
+    u32 sel_page;           /* page the grid shows: 0 Stadium 1, 1 and 2 Stadium 2 */
+    u32 sel_pending;        /* page to show at the first frame, SEL_NONE = none     */
+    u32 sel_cursor;         /* slot for the cursor at the first frame, or SEL_NONE  */
+    u32 sel_roulette;       /* 1 = the roulette's random nine are on the grid       */
+    u32 sel_patched;        /* 1 = the loop's input call goes through the payload   */
+    u32 sel_saved;          /* 1 = orig_names holds this module's own names         */
+    u32 last_game;          /* combined id of the last pick, SEL_NONE = none        */
+    u32 art_ok;             /* 1 = the art blob was read and its magic checked      */
+    u32 flips;              /* page flips by a human picker (stats)                 */
+    u32 results_runs;       /* end-of-game sequences run after Stadium 2 games      */
+    s32 results_code;       /* what the last one returned (1 next, 4 set-up, 0 quit) */
+    u32 orig_images[36];    /* the module's own picture table (Stadium 1 page)      */
+    u32 orig_names[9];      /* the module's own name pointers                       */
 } S1Vars;
 
+#define SEL_NONE 0xFFFFFFFFu
+
 #define S1_VARS_ADDR  0x807FE600
+
+#define K16(base, off)  (*(volatile s16 *)((u8 *)(base) + (off)))
+#define K32(base, off)  (*(volatile u32 *)((u8 *)(base) + (off)))
+
+/* s1_wtb.c */
+s32 s1_game_of_case(s32 c);
+void s1_sel_prepare(u8 *k, u8 *f, s32 code, s32 picker_is_com);
+void s1_sel_frame(void);
+s32 s1_wtb_results(u8 *k, s32 status);
+extern volatile u32 s1_cfg_art_rom;
+extern volatile u32 s1_cfg_art_size;
 #define gS1Vars ((volatile S1Vars *)S1_VARS_ADDR)
 #endif
 
