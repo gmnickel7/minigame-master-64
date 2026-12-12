@@ -72,6 +72,8 @@ def build_payloads() -> tuple[payload.Payload, payload.Payload]:
     """Compile the switcher and the Stadium 1 payload (always from clean objects,
     so header changes are never missed).  The no-Pak screen is built too; get it
     with payload.load("nopak") (compose() does)."""
+    if payload.PREBUILT:
+        return payload.load("switcher"), payload.load("s1")
     payload.BUILD_DIR.mkdir(parents=True, exist_ok=True)
     with open(payload.BUILD_DIR / ".lock", "w") as lock:
         try:
