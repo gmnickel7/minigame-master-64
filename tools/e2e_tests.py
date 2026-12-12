@@ -938,6 +938,8 @@ def test_wtb_match(args) -> int:
     sel_slot, sel_seen, pending = -1, False, False
     frames, started, shots, s1_start, sel_shots = 0, set(), 0, [], 0
     roulettes: list[int] = []             # games the first-game roulette landed on
+    pick_frames: list[int] = []
+    champ_stars = None
     roulette_now = False
     hand_picks: list[int] = []            # (expected, got) checked at each human pick
     human_now = False
@@ -1036,6 +1038,7 @@ def test_wtb_match(args) -> int:
             if g >= 12:
                 s1_start = [emu.frame + 300, emu.frame + 650]
             played.append(g)
+            pick_frames.append(emu.frame)
             how = "roulette" if roulette_now else "human" if human_now else "COM"
             s.log("  [%d] pick %d (%s): %s" % (emu.frame, len(played), how, game_name(g)))
             s.shot("m_pick_%02d" % len(played))
@@ -1065,6 +1068,7 @@ def test_wtb_match(args) -> int:
                 shots += 1
                 if max(stars) >= (args.target or 3) and not champion:
                     champion = True
+                    champ_stars = list(stars)
                     end_frame = frames
                     champ_emu_frame = emu.frame
         if champion and ov == 3 and "m_champion" not in " ".join(s.shots):
@@ -1084,7 +1088,8 @@ def test_wtb_match(args) -> int:
     # start a new session (Play again); only the match that was won counts.
     s2_calls = [ev for ev in w.events if ev["kind"] == "guest_call" and ev["cb"]["target"] == 2
                 and (not champion or ev.get("frame", 0) <= champ_emu_frame)]
-    s2_played = [g for g in played if g < 12]
+    s2_played = [g for g, fr in zip(played, pick_frames) if g < 12
+                 and (not champion or fr <= champ_emu_frame)]
     s.check(emu.read32(V_ART_OK) == 1, "Stadium 2 select art read and its magic checked")
     s.check(not w.last("panic"), "no switcher panic")
     s.check(emu.read32(S1_UNMAPPED) == 0, "no unmapped Stadium 1 reads (%d)" % emu.read32(S1_UNMAPPED))
@@ -1126,7 +1131,8 @@ def test_wtb_match(args) -> int:
             s.shot("m_back_in_s2")
             s.check(emu.read32(S2_STATE) == 10, "Stadium 2 back in its mini-game menu")
     else:
-        s.check(champion, "a player reached the win target %d: stars %s" % (args.target or 3, stars))
+        s.check(champion, "a player reached the win target %d: stars %s"
+                % (args.target or 3, champ_stars or stars))
         s.check(emu.read32(V_RESULTS_RUNS) >= len(s2_calls), "results runs %d"
                 % emu.read32(V_RESULTS_RUNS))
     return s.finish(args.name or "wtb_match")
