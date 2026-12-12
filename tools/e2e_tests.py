@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end emulator tests of the built ROM, driven by real button presses
-from power-on (no debug trigger, no RAM pokes, no forced picks).
+from power-on (no debug trigger, no RAM pokes, no forced picks; the one
+exception is `wtb_match --picks`, which needs a --debug-trigger build).
 
     python3 build.py --stadium1 S1 --stadium2 S2 --out OUT/rel.z64 --manifest OUT/rel.json
     python3 tools/e2e_tests.py --rom OUT/rel.z64 --manifest OUT/rel.json --out DIR TEST [options]
