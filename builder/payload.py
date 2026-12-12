@@ -1,4 +1,5 @@
 """Locate (and if needed build) the compiled payloads in payload/build/."""
+
 from __future__ import annotations
 
 import hashlib
@@ -19,8 +20,19 @@ BUILD_DIR = PAYLOAD_DIR / "build"
 PREBUILT = False
 
 # Every file the builder loads from BUILD_DIR.
-PREBUILT_FILES = ("switcher.bin", "switcher.sym", "s1.bin", "s1.sym", "s1.ovl",
-                  "nopak.bin", "nopak.sym", "s2.bin", "s2.sym", "s2menu.bin", "s2menu.sym")
+PREBUILT_FILES = (
+    "switcher.bin",
+    "switcher.sym",
+    "s1.bin",
+    "s1.sym",
+    "s1.ovl",
+    "nopak.bin",
+    "nopak.sym",
+    "s2.bin",
+    "s2.sym",
+    "s2menu.bin",
+    "s2menu.sym",
+)
 
 
 class PayloadError(Exception):
@@ -55,8 +67,9 @@ def use_prebuilt(directory: str | Path) -> None:
     directory = Path(directory)
     missing = [name for name in PREBUILT_FILES if not (directory / name).is_file()]
     if missing:
-        raise PayloadError(f"prebuilt payloads in {directory} are incomplete: "
-                           + ", ".join(missing))
+        raise PayloadError(
+            f"prebuilt payloads in {directory} are incomplete: " + ", ".join(missing)
+        )
     BUILD_DIR = directory
     PREBUILT = True
 
@@ -76,9 +89,11 @@ def build(force: bool = False) -> None:
             "the payload has not been built and no MIPS compiler was found.\n"
             f"  Install one (Debian/Ubuntu: apt install gcc-mips-linux-gnu make) and run\n"
             f"  make -C {PAYLOAD_DIR}\n"
-            "  or set CROSS to your toolchain prefix (for example mips64-elf-).")
-    proc = subprocess.run(["make", "-C", str(PAYLOAD_DIR), "CROSS=" + cross],
-                          capture_output=True, text=True)
+            "  or set CROSS to your toolchain prefix (for example mips64-elf-)."
+        )
+    proc = subprocess.run(
+        ["make", "-C", str(PAYLOAD_DIR), "CROSS=" + cross], capture_output=True, text=True
+    )
     if proc.returncode != 0:
         raise PayloadError("payload build failed:\n" + proc.stdout + proc.stderr)
 

@@ -70,7 +70,8 @@ units instead of whole archives save 1.4 MB.
 
 **Tier A (10.08 MB, 5 spans, default)**: audio sample banks 1, 2, 5, 6 and
 11 (ROM 0x5175F0..0x670CA0, 0x780330..0xFA7740, 0x1095760..0x10B0EF0). Each
-is used only by fonts that only sequences the mini-game mode never plays use (`s2_reclaim.json` lists the fonts and
+is used only by fonts that only sequences the mini-game mode never plays use (`s2_reclaim.json`
+lists the fonts and
 sequences per bank). Nothing in the bank table (boot data, ROM 0x86F40 +
 16*i), the font table or the sequence table changes; a stray play of one of
 those sequences would sound wrong, not read an index.
@@ -184,7 +185,7 @@ read wrapper (garbage screen).
 
 ## Commands
 
-```
+```text
 python3 tools/trace_campaign.py JOBS --roms ROMS --emu-dir emu --out TRACES --workers 2
 python3 tools/trace_merge.py --roms ROMS --traces TRACES --out tables
 python3 tools/rom_units.py s1|s2 ROM            # unit summary

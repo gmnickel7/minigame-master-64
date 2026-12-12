@@ -20,11 +20,13 @@ patched when the matching LO16 (whose base register is that register) arrives.
 Only addresses inside 0x81000000..0x8FFFFFFF are rewritten, so calls into the
 engine at 0x800xxxxx are left alone.
 """
+
 from __future__ import annotations
 
+import contextlib
 import struct
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Callable, Mapping
 
 MAGIC = b"FRAGMENT"
 HEADER_SIZE = 0x20
@@ -42,13 +44,13 @@ class FragmentError(ValueError):
 
 @dataclass(frozen=True)
 class Fragment:
-    offset: int          # where the header sits in the buffer it was parsed from
-    entry_word: int      # the "j <entry>" instruction
+    offset: int  # where the header sits in the buffer it was parsed from
+    entry_word: int  # the "j <entry>" instruction
     header_size: int
     reloc_offset: int
     rom_size: int
     ram_size: int
-    relocs: tuple[tuple[int, int], ...]   # (type, offset from module start)
+    relocs: tuple[tuple[int, int], ...]  # (type, offset from module start)
 
     @property
     def entry(self) -> int:
@@ -71,7 +73,7 @@ class Fragment:
 
 
 def looks_like_fragment(buf: bytes, offset: int) -> bool:
-    return buf[offset + 8:offset + 16] == MAGIC
+    return buf[offset + 8 : offset + 16] == MAGIC
 
 
 def parse(buf: bytes, offset: int = 0) -> Fragment:
@@ -96,11 +98,9 @@ def parse(buf: bytes, offset: int = 0) -> Fragment:
         relocs = tuple(((w >> 24) & 0x7F, w & 0xFFFFFF) for w in raw)
         for kind, where in relocs:
             if kind not in RELOC_NAMES:
-                raise FragmentError(
-                    "module at 0x%X: unknown relocation type %d" % (offset, kind))
+                raise FragmentError("module at 0x%X: unknown relocation type %d" % (offset, kind))
             if where + 4 > reloc_off or where & 3:
-                raise FragmentError(
-                    "module at 0x%X: relocation outside the module" % offset)
+                raise FragmentError("module at 0x%X: relocation outside the module" % offset)
     return Fragment(offset, entry_word, hsize, reloc_off, rom_size, ram_size, relocs)
 
 
@@ -125,10 +125,8 @@ def find_modules(buf: bytes) -> list[Fragment]:
     for off in find_all(buf):
         if off & 3:
             continue
-        try:
+        with contextlib.suppress(FragmentError):
             out.append(parse(buf, off))
-        except FragmentError:
-            pass
     return out
 
 
@@ -142,19 +140,23 @@ def resolver_from_bases(bases: Mapping[int, int]) -> Resolver:
     which mirrors the engine when a module is not loaded (base 0 is not
     modelled; callers that care should list every module that is referenced).
     """
+
     def resolve(addr: int) -> int:
         if 0x81000000 <= addr < 0x90000000:
             base = bases.get(addr >> 20)
             if base is not None:
                 return (base + (addr & 0xFFFFF)) & 0xFFFFFFFF
         return addr
+
     return resolve
 
 
 def referenced_tags(buf: bytes, frag: Fragment) -> set[int]:
     """Module tags that this module's relocations point at (including its own)."""
     tags: set[int] = set()
-    relocate(buf, frag, lambda a: (tags.add(a >> 20) if 0x81000000 <= a < 0x90000000 else None) or a)
+    relocate(
+        buf, frag, lambda a: (tags.add(a >> 20) if 0x81000000 <= a < 0x90000000 else None) or a
+    )
     return tags
 
 
@@ -164,7 +166,7 @@ def relocate(buf: bytes, frag: Fragment, resolve: Resolver) -> bytes:
     The result is `ram_size` bytes: code and data with pointers rewritten, the
     relocation table zeroed and .bss zero-filled, as the engine leaves it.
     """
-    image = bytearray(buf[frag.offset:frag.offset + frag.reloc_offset])
+    image = bytearray(buf[frag.offset : frag.offset + frag.reloc_offset])
     hi_at: dict[int, int] = {}
     hi_val: dict[int, int] = {}
     for kind, where in frag.relocs:
@@ -183,7 +185,8 @@ def relocate(buf: bytes, frag: Fragment, resolve: Resolver) -> bytes:
             reg = (word >> 21) & 31
             if reg not in hi_at:
                 raise FragmentError(
-                    "LO16 at +0x%X has no preceding HI16 for register %d" % (where, reg))
+                    "LO16 at +0x%X has no preceding HI16 for register %d" % (where, reg)
+                )
             lo = word & 0xFFFF
             lo -= (lo & 0x8000) << 1
             addr = resolve(((hi_val[reg] << 16) + lo) & 0xFFFFFFFF)

@@ -17,6 +17,7 @@ The recipe (which sprite, which rows, which text) lives in
 tables/art/labels.json.  See docs/findings/ui.md for how each fact was found
 and for what is exact and what is an approximation.
 """
+
 from __future__ import annotations
 
 import json
@@ -35,6 +36,7 @@ class ArtError(Exception):
 
 
 # -- small image helpers (lists of rows, floats) -------------------------------
+
 
 def _zeros(w: int, h: int) -> Map:
     return [[0.0] * w for _ in range(h)]
@@ -75,14 +77,16 @@ def _resample(src: Map, sx: float, sy: float) -> Map:
 
 # -- matting: separate lettering from a plate ---------------------------------
 
+
 @dataclass
 class Layers:
     """Lettering of one label: fill and outline coverage, 0..1, sprite-sized."""
+
     fill: Map
     edge: Map
     fill_rgb: tuple[float, float, float]
     edge_rgb: tuple[float, float, float]
-    plate: list[list[tuple[float, float, float]]]   # estimated clean plate
+    plate: list[list[tuple[float, float, float]]]  # estimated clean plate
 
 
 def _plate_checker(px, region, period):
@@ -96,7 +100,7 @@ def _plate_checker(px, region, period):
             sx = x
             while sx < x1:
                 sx += period
-            if sx >= w - 4:           # keep clear of the frame
+            if sx >= w - 4:  # keep clear of the frame
                 sx -= period
                 while x0 <= sx < x1:
                     sx -= period
@@ -137,8 +141,10 @@ def _plate_inpaint(px, region, clean, passes=120):
         out[y][x] = list(mean)
     for _ in range(passes):
         for x, y in order:
-            out[y][x] = [(out[y][x - 1][i] + out[y][x + 1][i] + out[y - 1][x][i] + out[y + 1][x][i])
-                         * 0.25 for i in range(3)]
+            out[y][x] = [
+                (out[y][x - 1][i] + out[y][x + 1][i] + out[y - 1][x][i] + out[y + 1][x][i]) * 0.25
+                for i in range(3)
+            ]
     return [[tuple(c) for c in row] for row in out], mask
 
 
@@ -164,18 +170,23 @@ def extract_layers(px, region, kind: str, period: int = 10, clean=None) -> Layer
             u = [F[i] - b[i] for i in range(3)]
             v = [E[i] - b[i] for i in range(3)]
             d = [p[i] - b[i] for i in range(3)]
-            uu = sum(a * a for a in u); vv = sum(a * a for a in v)
-            uv = sum(a * c for a, c in zip(u, v))
-            du = sum(a * c for a, c in zip(d, u)); dv = sum(a * c for a, c in zip(d, v))
+            uu = sum(a * a for a in u)
+            vv = sum(a * a for a in v)
+            uv = sum(a * c for a, c in zip(u, v, strict=False))
+            du = sum(a * c for a, c in zip(d, u, strict=False))
+            dv = sum(a * c for a, c in zip(d, v, strict=False))
             det = uu * vv - uv * uv
             if det < 1e-6:
                 continue
             f = (du * vv - dv * uv) / det
             e = (dv * uu - du * uv) / det
-            f = min(1.0, max(0.0, f)); e = min(1.0, max(0.0, e))
+            f = min(1.0, max(0.0, f))
+            e = min(1.0, max(0.0, e))
             if f + e > 1.0:
-                s = f + e; f /= s; e /= s
-            if f + e < 0.14:          # plate noise, not lettering
+                s = f + e
+                f /= s
+                e /= s
+            if f + e < 0.14:  # plate noise, not lettering
                 f = e = 0.0
             if f > 0.93:
                 f, e = 1.0, 0.0
@@ -187,6 +198,7 @@ def extract_layers(px, region, kind: str, period: int = 10, clean=None) -> Layer
 
 # -- glyphs --------------------------------------------------------------------
 
+
 @dataclass
 class Glyph:
     """One character: coverage maps over a cell, with the fill box's position.
@@ -195,6 +207,7 @@ class Glyph:
     `width`/`height` its size, and `drop` the distance from the line's cap
     top to the fill's top (0 for capitals, larger for '-' and the like).
     """
+
     char: str
     fill: Map
     edge: Map
@@ -207,7 +220,7 @@ class Glyph:
 
 
 MARGIN = 3
-FILL_T = 0.30        # coverage that counts as "inside the letter"
+FILL_T = 0.30  # coverage that counts as "inside the letter"
 
 
 def flat_height(fill: Map, x0: int, x1: int, y0: int, y1: int) -> float:
@@ -237,12 +250,12 @@ def _cut_glyph(char, fill, edge, gx0, gx1, y0, y1, cap_top, source) -> Glyph:
                 near = any(-2.1 <= x - ox <= 2.1 and -2.1 <= y - oy <= 2.1 for ox, oy in own)
                 if near:
                     ge[y - cy0][x - cx0] = e
-    return Glyph(char, gf, ge, gx0 - cx0, ty0 - cy0, gx1 - gx0, ty1 - ty0,
-                 ty0 - cap_top, source)
+    return Glyph(char, gf, ge, gx0 - cx0, ty0 - cy0, gx1 - gx0, ty1 - ty0, ty0 - cap_top, source)
 
 
-def glyphs_from_line(layers: Layers, text: str, rows, boxes, source: str,
-                     gaps: dict | None = None) -> list[Glyph]:
+def glyphs_from_line(
+    layers: Layers, text: str, rows, boxes, source: str, gaps: dict | None = None
+) -> list[Glyph]:
     """Cut the letters of one text line out of a label's layers.
 
     `boxes` lists the fill columns [x0, x1) of every non-space character of
@@ -252,21 +265,26 @@ def glyphs_from_line(layers: Layers, text: str, rows, boxes, source: str,
     y0, y1 = rows
     chars = [c for c in text if c != " "]
     if len(boxes) != len(chars):
-        raise ArtError("%s: line %r has %d letters but %d boxes" % (source, text, len(chars), len(boxes)))
-    w = len(layers.fill[0])
+        raise ArtError(
+            "%s: line %r has %d letters but %d boxes" % (source, text, len(chars), len(boxes))
+        )
     lo, hi = min(b[0] for b in boxes), max(b[1] for b in boxes)
-    cap_rows = [y for y in range(y0, y1)
-                if any(layers.fill[y][x] >= FILL_T for x in range(lo, hi))]
+    cap_rows = [y for y in range(y0, y1) if any(layers.fill[y][x] >= FILL_T for x in range(lo, hi))]
     if not cap_rows:
         raise ArtError("%s: no lettering found for line %r" % (source, text))
     cap_top = cap_rows[0]
     out = []
-    for ch, (a, b) in zip(chars, boxes):
+    for ch, (a, b) in zip(chars, boxes, strict=False):
         for edge_col in (a, b - 1):
             if not any(layers.fill[y][edge_col] >= FILL_T for y in range(y0, y1)):
-                raise ArtError("%s: box of %r in %r does not match the lettering" % (source, ch, text))
-        out.append(_cut_glyph(ch, layers.fill, layers.edge, a, b, y0, y1, cap_top,
-                              "%s %r" % (source, text)))
+                raise ArtError(
+                    "%s: box of %r in %r does not match the lettering" % (source, ch, text)
+                )
+        out.append(
+            _cut_glyph(
+                ch, layers.fill, layers.edge, a, b, y0, y1, cap_top, "%s %r" % (source, text)
+            )
+        )
     if gaps is not None:
         i = 0
         prev = None
@@ -307,8 +325,9 @@ def _contrast(fill: Map, gain: float) -> Map:
     return [[min(1.0, max(0.0, 0.5 + (v - 0.5) * gain)) for v in row] for row in fill]
 
 
-def glyph_from_scaled(char: str, fill: Map, box, scale: float, source: str,
-                      xscale: float = 1.0, gain: float = 1.6) -> Glyph:
+def glyph_from_scaled(
+    char: str, fill: Map, box, scale: float, source: str, xscale: float = 1.0, gain: float = 1.6
+) -> Glyph:
     """A letter from another rendering of the typeface, brought to the label
     size by area averaging.  `box` = (x0, y0, x1, y1) around the letter's
     fill.  The sampling phase that gives the crispest result is used (the
@@ -329,11 +348,14 @@ def glyph_from_scaled(char: str, fill: Map, box, scale: float, source: str,
                 moved = _shift(cut, px / 4.0 * span_x % 1.0, py / 4.0 * span_y % 1.0)
                 # whole source pixels of the phase are added as empty rows/columns
                 padx, pady = int(px / 4.0 * span_x), int(py / 4.0 * span_y)
-                moved = [[0.0] * (len(moved[0]) + padx) for _ in range(pady)] + \
-                        [[0.0] * padx + row for row in moved]
+                moved = [[0.0] * (len(moved[0]) + padx) for _ in range(pady)] + [
+                    [0.0] * padx + row for row in moved
+                ]
                 small = _resample(moved, scale * xscale, scale)
             small = _contrast(small, gain)
-            score = sum(v * v for row in small for v in row) / max(1e-9, sum(v for row in small for v in row))
+            score = sum(v * v for row in small for v in row) / max(
+                1e-9, sum(v for row in small for v in row)
+            )
             if score > best_score + 1e-9:
                 best, best_score = small, score
     return _glyph_from_fill(char, best, source)
@@ -346,11 +368,23 @@ def glyph_from_scaled(char: str, fill: Map, box, scale: float, source: str,
 # of full coverage; see docs/findings/ui.md): outline = min(1 - fill,
 # clamp(sum of weight * fill at the offset)).
 _OUTLINE = [
-    (-1, -2, 0.30), (0, -2, 0.30), (1, -2, 0.20),
-    (-2, -1, 0.10), (-1, -1, 0.60), (0, -1, 0.30), (1, -1, 0.60), (2, -1, 0.15),
-    (-2, 0, 0.30), (2, 0, 0.30),
-    (-2, 1, 0.20), (-1, 1, 0.60), (1, 1, 0.60), (2, 1, 0.20),
-    (-1, 2, 0.10), (0, 2, 0.50), (1, 2, 0.15),
+    (-1, -2, 0.30),
+    (0, -2, 0.30),
+    (1, -2, 0.20),
+    (-2, -1, 0.10),
+    (-1, -1, 0.60),
+    (0, -1, 0.30),
+    (1, -1, 0.60),
+    (2, -1, 0.15),
+    (-2, 0, 0.30),
+    (2, 0, 0.30),
+    (-2, 1, 0.20),
+    (-1, 1, 0.60),
+    (1, 1, 0.60),
+    (2, 1, 0.20),
+    (-1, 2, 0.10),
+    (0, 2, 0.50),
+    (1, 2, 0.15),
 ]
 
 
@@ -380,8 +414,9 @@ def _glyph_from_fill(char: str, fill: Map, source: str, drop: int = 0) -> Glyph:
     ys = [y for y in range(len(big)) if any(v >= FILL_T for v in big[y])]
     if not xs:
         raise ArtError("empty glyph %r from %s" % (char, source))
-    return Glyph(char, big, edge, xs[0], ys[0], xs[-1] + 1 - xs[0], ys[-1] + 1 - ys[0],
-                 drop, source)
+    return Glyph(
+        char, big, edge, xs[0], ys[0], xs[-1] + 1 - xs[0], ys[-1] + 1 - ys[0], drop, source
+    )
 
 
 def glyph_from_parts(char: str, parts, glyphs: dict, source: str) -> Glyph:
@@ -396,7 +431,7 @@ def glyph_from_parts(char: str, parts, glyphs: dict, source: str) -> Glyph:
         g = glyphs[src]
         seq = range(r0, r1 + 1) if r1 >= r0 else range(r0, r1 - 1, -1)
         for r in seq:
-            row = g.fill[g.top + r][g.left:g.left + g.width]
+            row = g.fill[g.top + r][g.left : g.left + g.width]
             rows_out.append(list(reversed(row)) if flip else list(row))
     width = max(len(r) for r in rows_out)
     rows_out = [r + [0.0] * (width - len(r)) for r in rows_out]
@@ -433,14 +468,15 @@ def glyph_tee(char: str, bar: Glyph, stem: Glyph, width: int, source: str) -> Gl
 
 # -- composing a label ------------------------------------------------------------
 
+
 @dataclass
 class LabelSpec:
     name: str
-    plate: int                  # sprite index in bank 424 whose plate is reused
+    plate: int  # sprite index in bank 424 whose plate is reused
     lines: list[str]
-    line_tops: list[int]        # cap-top row of each line
-    left: int                   # x of the first letter's fill
-    max_right: int              # fill must not pass this column
+    line_tops: list[int]  # cap-top row of each line
+    left: int  # x of the first letter's fill
+    max_right: int  # fill must not pass this column
 
 
 def measure(text: str, glyphs: dict, gaps: dict, default_gap: int, space: int) -> int:
@@ -459,16 +495,19 @@ def measure(text: str, glyphs: dict, gaps: dict, default_gap: int, space: int) -
     return x
 
 
-def compose(plate_rgb, F, E, spec: LabelSpec, glyphs: dict, gaps: dict,
-            default_gap: int, space: int) -> list[list[int]]:
+def compose(
+    plate_rgb, F, E, spec: LabelSpec, glyphs: dict, gaps: dict, default_gap: int, space: int
+) -> list[list[int]]:
     """Return the new label as rows of RGBA5551 words."""
     h, w = len(plate_rgb), len(plate_rgb[0])
     fill, edge = _zeros(w, h), _zeros(w, h)
-    for text, top in zip(spec.lines, spec.line_tops):
+    for text, top in zip(spec.lines, spec.line_tops, strict=False):
         width = measure(text, glyphs, gaps, default_gap, space)
         if spec.left + width > spec.max_right:
-            raise ArtError("%s: line %r is %d px wide, limit %d"
-                           % (spec.name, text, width, spec.max_right - spec.left))
+            raise ArtError(
+                "%s: line %r is %d px wide, limit %d"
+                % (spec.name, text, width, spec.max_right - spec.left)
+            )
         x = spec.left
         prev = None
         for ch in text:
@@ -480,11 +519,11 @@ def compose(plate_rgb, F, E, spec: LabelSpec, glyphs: dict, gaps: dict,
             if prev is not None:
                 x += gaps.get(prev + ch, default_gap)
             ox, oy = x - g.left, top + g.drop - g.top
-            for gy, (frow, erow) in enumerate(zip(g.fill, g.edge)):
+            for gy, (frow, erow) in enumerate(zip(g.fill, g.edge, strict=False)):
                 y = oy + gy
                 if not 0 <= y < h:
                     continue
-                for gx, (f, e) in enumerate(zip(frow, erow)):
+                for gx, (f, e) in enumerate(zip(frow, erow, strict=False)):
                     xx = ox + gx
                     if 0 <= xx < w:
                         if f > fill[y][xx]:
@@ -508,12 +547,13 @@ def compose(plate_rgb, F, E, spec: LabelSpec, glyphs: dict, gaps: dict,
 
 # -- the whole job -------------------------------------------------------------------
 
+
 @dataclass
 class MenuArt:
     bank_index: int
-    bank: bytes                     # rebuilt, uncompressed bank
-    packed: bytes                   # PERS-SZP block to store in the ROM
-    labels: dict = field(default_factory=dict)      # name -> rows (for inspection)
+    bank: bytes  # rebuilt, uncompressed bank
+    packed: bytes  # PERS-SZP block to store in the ROM
+    labels: dict = field(default_factory=dict)  # name -> rows (for inspection)
     notes: list = field(default_factory=list)
 
 
@@ -544,31 +584,47 @@ def build_glyphs(s2: bytes, recipe: dict):
         idx = src["sprite"]
         sp = table[idx]
         if (sp.width, sp.height, sp.fmt) != (recipe["width"], recipe["height"], sprites.FMT_RGBA16):
-            raise ArtError("bank %d sprite %d is not a %dx%d RGBA16 label"
-                           % (bank_index, idx, recipe["width"], recipe["height"]))
+            raise ArtError(
+                "bank %d sprite %d is not a %dx%d RGBA16 label"
+                % (bank_index, idx, recipe["width"], recipe["height"])
+            )
         px = sprites.decode_rgba16(bank, sp)
         pixels[idx] = px
         lay = extract_layers(px, region, src["plate"], recipe.get("period", 10), clean)
         layers[idx] = lay
         for line in src["lines"]:
-            got = glyphs_from_line(lay, line["text"], tuple(line["rows"]), line["boxes"],
-                                   "bank %d sprite %d" % (bank_index, idx), gaps)
+            got = glyphs_from_line(
+                lay,
+                line["text"],
+                tuple(line["rows"]),
+                line["boxes"],
+                "bank %d sprite %d" % (bank_index, idx),
+                gaps,
+            )
             for g in got:
                 if "take" in line and g.char not in line["take"]:
                     continue
                 glyphs.setdefault(g.char, g)
     # cap height of the label lettering, from the lifted flat-topped capitals
     refs = [glyphs[c] for c in recipe["cap_reference"]]
-    cap = sum(flat_height(g.fill, g.left, g.left + g.width, 0, len(g.fill)) for g in refs) / len(refs)
+    cap = sum(flat_height(g.fill, g.left, g.left + g.width, 0, len(g.fill)) for g in refs) / len(
+        refs
+    )
     cap_rows = max(g.height for g in refs)
     cache: dict = {}
     for b in recipe.get("borrowed", []):
         fill = _source_fill(s2, b["bank"], b["sprite"], cache)
         rx0, ry0, rx1, ry1 = b["cap_ref"]
         scale = cap / flat_height(fill, rx0, rx1, ry0, ry1)
-        g = glyph_from_scaled(b["char"], fill, tuple(b["box"]), scale,
-                              "bank %d sprite %d" % (b["bank"], b["sprite"]), b.get("xscale", 1.0),
-                              recipe.get("borrowed_gain", 1.6))
+        g = glyph_from_scaled(
+            b["char"],
+            fill,
+            tuple(b["box"]),
+            scale,
+            "bank %d sprite %d" % (b["bank"], b["sprite"]),
+            b.get("xscale", 1.0),
+            recipe.get("borrowed_gain", 1.6),
+        )
         if b.get("align", "base") == "base":
             # stand on the same baseline as the lifted capitals
             g.drop = cap_rows - g.height + b.get("drop", 0)
@@ -601,10 +657,19 @@ def build_menu_art(s2: bytes, recipe: dict | None = None) -> MenuArt:
     for lab in recipe["labels"]:
         idx = lab["replaces_sprite"]
         lay = layers[idx]
-        spec = LabelSpec(lab["name"], idx, lab["lines"], lab["line_tops"], lab["left"],
-                         lab["max_right"])
-        rows = compose(lay.plate, lay.fill_rgb, lay.edge_rgb, spec, glyphs, gaps,
-                       recipe["default_gap"], recipe["space"])
+        spec = LabelSpec(
+            lab["name"], idx, lab["lines"], lab["line_tops"], lab["left"], lab["max_right"]
+        )
+        rows = compose(
+            lay.plate,
+            lay.fill_rgb,
+            lay.edge_rgb,
+            spec,
+            glyphs,
+            gaps,
+            recipe["default_gap"],
+            recipe["space"],
+        )
         # keep the original frame and everything outside the lettering area
         x0, y0, x1, y1 = lab["area"]
         orig = pixels[idx]
@@ -617,8 +682,9 @@ def build_menu_art(s2: bytes, recipe: dict | None = None) -> MenuArt:
     return art
 
 
-def install(image: bytearray, art: MenuArt, rom_offset: int,
-            archive: int = sprites.SPRITE_ARCHIVE_ROM) -> None:
+def install(
+    image: bytearray, art: MenuArt, rom_offset: int, archive: int = sprites.SPRITE_ARCHIVE_ROM
+) -> None:
     """Store the rebuilt bank at `rom_offset` and repoint its archive entry."""
-    image[rom_offset:rom_offset + len(art.packed)] = art.packed
+    image[rom_offset : rom_offset + len(art.packed)] = art.packed
     sprites.repoint_entry(image, archive, art.bank_index, rom_offset, len(art.packed))

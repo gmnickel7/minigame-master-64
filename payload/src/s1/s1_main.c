@@ -17,18 +17,19 @@
  */
 #include "s1.h"
 #include "switcher_state.h"
+#include "os_sleep.h"
 
 /* Guest progress (gS1Vars->phase).  The variables survive engine switches,
  * so this is reset by hand each time a request is picked up. */
-#define s1_phase       (gS1Vars->phase)
-#define PHASE_IDLE     0
-#define PHASE_STARTED  1    /* request accepted, launcher not reached yet */
-#define PHASE_PLAYING  2    /* the game has been handed to the launcher   */
+#define s1_phase      (gS1Vars->phase)
+#define PHASE_IDLE    0
+#define PHASE_STARTED 1 /* request accepted, launcher not reached yet */
+#define PHASE_PLAYING 2 /* the game has been handed to the launcher   */
 
 static int s1_is_guest(void) {
     const volatile ControlBlock *cb = gControlBlock;
-    return cb->magic == CB_MAGIC && cb->role == CB_ROLE_GUEST_CALL
-        && cb->target_engine == ENGINE_S1;
+    return cb->magic == CB_MAGIC && cb->role == CB_ROLE_GUEST_CALL &&
+           cb->target_engine == ENGINE_S1;
 }
 
 /* ---- cartridge reads --------------------------------------------------- */
@@ -81,7 +82,6 @@ s32 s1_dma_hook(void *handle, S1IoMesg *mesg, s32 direction) {
 static u8 *kids_club(void) {
     return gFragments[S1_FRAGMENT2_INDEX].vaddr;
 }
-
 
 static void s1_guest_finish(s32 native_result, u32 status) __attribute__((noreturn));
 static void s1_guest_finish(s32 native_result, u32 status) {
@@ -141,8 +141,8 @@ static int s1_guest_setup(void) {
     s1_guRandom_seed ^= seed;
     K32(k, K_RNG_COUNTER) = seed >> 8;
 
-    if (K32(k, K_PATCH_CODE) != K_PATCH_CODE_OLD || K32(k, K_PATCH_MENU) != K_PATCH_MENU_OLD
-        || K32(k, K_PATCH_DATA) != K_PATCH_DATA_OLD) {
+    if (K32(k, K_PATCH_CODE) != K_PATCH_CODE_OLD || K32(k, K_PATCH_MENU) != K_PATCH_MENU_OLD ||
+        K32(k, K_PATCH_DATA) != K_PATCH_DATA_OLD) {
         return 0;
     }
     K32(k, K_PATCH_DATA) = K_PATCH_DATA_NEW;
@@ -230,8 +230,8 @@ s32 s1_state_hook(s32 state) {
         if (cb->mode != CB_S1_MODE_WHOS_THE_BEST) {
             cb->return_reason = CB_EXIT_BACK;
         }
-        cb->return_menu = cb->mode == CB_S1_MODE_WHOS_THE_BEST ? CB_RETURN_MINIGAME_MASTER
-                                                               : CB_RETURN_TITLE;
+        cb->return_menu =
+            cb->mode == CB_S1_MODE_WHOS_THE_BEST ? CB_RETURN_MINIGAME_MASTER : CB_RETURN_TITLE;
         cb->role = CB_ROLE_HOST_BOOT;
         cb->checksum = cb_checksum(cb);
         switcher_cold_boot(cb->host_engine == ENGINE_S1 ? ENGINE_S2 : cb->host_engine);
@@ -246,8 +246,8 @@ s32 s1_state_hook(s32 state) {
 
 static int s1_is_wtb_mode(void) {
     const volatile ControlBlock *cb = gControlBlock;
-    return cb->magic == CB_MAGIC && cb->role == CB_ROLE_MODE_ENTRY
-        && cb->target_engine == ENGINE_S1 && cb->mode == CB_S1_MODE_WHOS_THE_BEST;
+    return cb->magic == CB_MAGIC && cb->role == CB_ROLE_MODE_ENTRY &&
+           cb->target_engine == ENGINE_S1 && cb->mode == CB_S1_MODE_WHOS_THE_BEST;
 }
 
 static u8 *game_select(void) {
@@ -320,11 +320,22 @@ __attribute__((unused)) static s32 s1_play_s2_game(u8 *k, int id) {
     i = (u32)K16(k, K_DIFFICULTY);
     cb->difficulty = (u8)(i > CB_DIFF_TOP ? CB_DIFF_TOP : i);
     cb->num_players = (u8)humans;
-    cb->mode = 1;                             /* a round of a championship mode */
+    cb->mode = 1; /* a round of a championship mode */
     cb->rng_seed = 0;
     cb->native_result = 0;
     cb->status = CB_STATUS_IDLE;
     cb->checksum = cb_checksum(cb);
+    /* The select screen's music is still playing (a Stadium 1 game fades it
+     * out when it starts).  Fade it out now and give the audio threads time
+     * to do it, so the engine is parked silent.  Otherwise the parked music
+     * plays on for the 15-20 frames between the resume and the results' own
+     * song (s1_wtb_results).  The stop and the longer second wait let the
+     * echo die away too.  A sleep, not a busy-wait: the audio threads have a
+     * lower priority than this one (os_sleep.h). */
+    func_8004B9C4(S1_MUSIC_STOP_FRAMES);
+    os_sleep_fields(S1_MUSIC_FADE_WAIT);
+    MusStopAllSongs(); /* whatever the fade left, and its echo */
+    os_sleep_fields(S1_MUSIC_STOP_WAIT);
     r = switcher_guest_call();
 
     /* Back in the mode: restore the request that started it.  Each engine
@@ -386,12 +397,12 @@ static s32 s1_wtb_selector(s32 id, u32 rom_start, u32 rom_end, s32 code, s32 las
         s32 g;
 
         if (code == S1_CODE_WTB_SETUP) {
-            gS1Vars->played21 = 0;            /* a new session starts with the set-up */
+            gS1Vars->played21 = 0; /* a new session starts with the set-up */
             gS1Vars->last_game = SEL_NONE;
         }
         picked = s1_run_game_select(k, id, rom_start, rom_end, code, last);
         if (picked == 0) {
-            return 0;                         /* backed out: leave the mode */
+            return 0; /* backed out: leave the mode */
         }
         g = s1_game_of_case(picked);
         if (g >= 0) {
@@ -399,7 +410,7 @@ static s32 s1_wtb_selector(s32 id, u32 rom_start, u32 rom_end, s32 code, s32 las
             gS1Vars->last_game = (u32)g;
         }
         if (g < 0 || g >= 12) {
-            return picked;                    /* a Stadium 1 game: the launcher runs it */
+            return picked; /* a Stadium 1 game: the launcher runs it */
         }
         /* A Stadium 2 game: this engine is parked at a quiet point (the
          * select screen has faded out and freed everything), Stadium 2 runs

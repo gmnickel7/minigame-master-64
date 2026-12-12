@@ -13,36 +13,36 @@
 
 #include "control_block.h"
 
-#define S2_PAYLOAD_BASE    RESIDENT_S2_BASE
-#define S2_PAYLOAD_LIMIT   RESIDENT_END
+#define S2_PAYLOAD_BASE  RESIDENT_S2_BASE
+#define S2_PAYLOAD_LIMIT RESIDENT_END
 
 /* Roles this boot of the Stadium 2 engine can have. */
-#define S2_ROLE_HOST   0   /* menus, free play, Mini-Game Champion           */
-#define S2_ROLE_GUEST  1   /* run one mini-game for another engine, return   */
+#define S2_ROLE_HOST  0 /* menus, free play, Mini-Game Champion           */
+#define S2_ROLE_GUEST 1 /* run one mini-game for another engine, return   */
 
 /* Mini-game context (gMiniCtx) field offsets used here. */
-#define CTX_MODE        0x2180  /* u8: 0 free play, 1 champion, 4 demo       */
-#define CTX_COM_LEVEL   0x2181  /* s8: 0 easy, 1 normal, 2 hard, 3 very hard */
-#define CTX_HUMAN_MASK  0x2182  /* u8: bit i = port i is a human             */
-#define CTX_GAME        0x2183  /* s8: game picked on the select screen      */
-#define CTX_FLOW        0x2184  /* s32: 0 top menu, 1 free play, 2 champion  */
-#define CTX_CHAMP       0x2190  /* 4 records of 0x18 bytes                   */
-#define CHAMP_SIZE      0x18
-#define CHAMP_FLAGS     0x16    /* u8: 0x80 = won the last game              */
+#define CTX_MODE       0x2180 /* u8: 0 free play, 1 champion, 4 demo       */
+#define CTX_COM_LEVEL  0x2181 /* s8: 0 easy, 1 normal, 2 hard, 3 very hard */
+#define CTX_HUMAN_MASK 0x2182 /* u8: bit i = port i is a human             */
+#define CTX_GAME       0x2183 /* s8: game picked on the select screen      */
+#define CTX_FLOW       0x2184 /* s32: 0 top menu, 1 free play, 2 champion  */
+#define CTX_CHAMP      0x2190 /* 4 records of 0x18 bytes                   */
+#define CHAMP_SIZE     0x18
+#define CHAMP_FLAGS    0x16 /* u8: 0x80 = won the last game              */
 
 /* Values of the launcher's `next` variable. */
-#define NEXT_MENU       (-1)
-#define NEXT_RESULTS    254
-#define NEXT_EXIT       255
-#define NEXT_WHOS_THE_BEST 191  /* menu-ui hand-off: WHO'S THE BEST? picked  */
-#define S2_NATIVE_GAMES 12
-#define FOREIGN_FIRST   12      /* 12..20 = Stadium 1 games, see s2_host.c   */
-#define FOREIGN_COUNT   9
+#define NEXT_MENU          (-1)
+#define NEXT_RESULTS       254
+#define NEXT_EXIT          255
+#define NEXT_WHOS_THE_BEST 191 /* menu-ui hand-off: WHO'S THE BEST? picked  */
+#define S2_NATIVE_GAMES    12
+#define FOREIGN_FIRST      12 /* 12..20 = Stadium 1 games, see s2_host.c   */
+#define FOREIGN_COUNT      9
 
 /* Tie-break quiz header: text bank 57, entry 617 + game id. */
 #define S2_QUIZ_TITLE_BANK  57
 #define S2_QUIZ_TITLE_FIRST 617
-#define S1_NAME_SIZE        32      /* bytes per name in s2_s1_game_names   */
+#define S1_NAME_SIZE        32 /* bytes per name in s2_s1_game_names   */
 
 /* Values a mini-game module returns to the launcher. */
 #define GAME_RET_FREE_PLAY_DONE 0
@@ -50,8 +50,8 @@
 #define GAME_RET_CHAMPION_DONE  2
 
 /* cb->mode values used between the two engine payloads. */
-#define CB_MODE_FREE_PLAY 0     /* a single game picked from a select screen */
-#define CB_MODE_MATCH     1     /* a round of a championship mode            */
+#define CB_MODE_FREE_PLAY 0 /* a single game picked from a select screen */
+#define CB_MODE_MATCH     1 /* a round of a championship mode            */
 
 /* cb->mode with role CB_ROLE_MODE_ENTRY and target Stadium 1: the value of
  * Stadium 1's own Kids Club mode variable (D_8780FA2A) to start in. */
@@ -63,23 +63,27 @@
 typedef signed char s8;
 typedef signed short s16;
 
-extern u8  s2_role;
-extern u8  s2_guest_game;
-extern u8  s2_guest_mode;
-extern u8  s2_guest_level;
-extern u8  s2_guest_mask;
+extern u8 s2_role;
+extern u8 s2_guest_game;
+extern u8 s2_guest_mode;
+extern u8 s2_guest_level;
+extern u8 s2_guest_mask;
 extern s32 s2_last_ret;
 extern u32 s2_capture_count;
-extern u8  s2_won[4];
-extern u8  s2_foreign_active;
+extern u8 s2_won[4];
+extern u8 s2_foreign_active;
 
 /* Engine functions (addresses from tables/s2_usa_symbols.ld). */
 extern void s2_minigame_launcher(s32 arg);
 extern void s2_minigame_post_game(s32 ret, s32 *next);
-extern u8   gMiniCtx[];
-extern s32  osAiSetFrequency(u32 hz);
-extern volatile u8  __osContLastCmd;       /* libultra: format of the PIF command block */
-extern volatile u16 s2_audio_frequency;    /* rate the audio driver last asked for      */
+extern u8 gMiniCtx[];
+extern s32 osAiSetFrequency(u32 hz);
+extern volatile u8 __osContLastCmd;     /* libultra: format of the PIF command block */
+extern volatile u16 s2_audio_frequency; /* rate the audio driver last asked for      */
+extern s32 s2_audio_flush(void);   /* hand queued audio commands to the audio thread (0x800187AC) */
+extern void s2_sound_play(u32 id); /* the engine's play-sound wrapper (0x80027EE0) */
+#define S2_SOUND_SFX_START 0x0FFF  /* special id: start the sound-effect sequence  */
+#define S2_GUEST_EXIT_WAIT 10      /* fields slept after the launcher's own fade-out */
 
 void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr);
 void s2_host_whos_the_best(u8 *ctx, s32 *next_ptr);

@@ -149,6 +149,20 @@
    "enabled": true
   },
   {
+   "name": "s2_boot_logo",
+   "what": "boot state (17, func_80065B20): the call that loads and runs the N64-logo fragment (ROM 0x10CF70..0x10D470) goes through payload slot 16. At power-on and after RESET (cb->switch_count == 0) it calls the fragment as before; on a boot by the switcher (Stadium 2 as a guest, or as host after a mode of Stadium 1) it shows nothing and runs only what of the fragment lasts, in its order: pool push 'LGVW', message system up (func_8004C09C(3), which the init needs), the audio preset func_8002596C(10), the one-time init func_80064F54, message system end (func_8004C398), pool pop. The caller has already stored the fifth argument at 16(sp)",
+   "confirmed": "E: tools/e2e_tests.py --film: no N64 logo on the Stadium 2 guest boot (wtb_match --hand s2:N) or on the host boot after Quit in Who's the best? (wtb_match --quit-after 1); power-on still shows it; regression set boot, free, free --s1 0, champion, quit, reset passes (docs/findings/stadium2.md, 'N64 logo')",
+   "vaddr": "0x80065B54",
+   "segment": "boot",
+   "expect": [
+    "0x0C01933A"
+   ],
+   "replace": [
+    "jal 0x807F5080"
+   ],
+   "enabled": true
+  },
+  {
    "name": "s2_skip_intro",
    "what": "skip the intro movie fragment in the boot state",
    "confirmed": "E: no intro movie; the top menu takes input about 200 frames after power-on (every host test navigates from frame 320)",

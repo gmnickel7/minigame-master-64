@@ -54,6 +54,11 @@ s2_payload_table:
      nop
     j       s2_return_menu_hook      /* +0x78  hook s2_return_menu          */
      nop
+    j       s2_boot_logo_hook        /* +0x80  hook s2_boot_logo            */
+     nop
+    j       s2_guest_bgm             /* +0x88  hooks s2_guest_bgm_after_banner_1..2
+                                                (tables/s2_audio_hooks.json) */
+     nop
 
     .text
 
@@ -95,6 +100,30 @@ s2_guest_setup:
     lbu     $a1, %lo(s2_guest_mask)($t0)
     sb      $a1, CTX_HUMAN_MASK($a0)
 1:  j       s2_minigame_player_setup
+     nop
+
+/* ------------------------------------------------------------------------
+ * Hooks "s2_guest_bgm_after_banner_1/2" (tables/s2_audio_hooks.json): the
+ * two `jal` of the shared mini-game library's result banner (module 0x87F)
+ * that start the after-banner music (music id 0x50, sequence 119) 120
+ * frames after the banner or when A is pressed.  a0 = music id (set in the
+ * delay slot).
+ *   guest: no music.  The game is about to end and hand back to the other
+ *          engine; natively this music carries on into the next Stadium 2
+ *          screen, here it would be cut after half a second by the engine
+ *          switch (heard as a stray piece of the wrong song before the host's
+ *          own results).
+ *   host : the engine's music function, unchanged.
+ * ---------------------------------------------------------------------- */
+    .globl s2_guest_bgm
+s2_guest_bgm:
+    lui     $t0, %hi(s2_role)
+    lbu     $t0, %lo(s2_role)($t0)
+    bnez    $t0, 1f
+     nop
+    j       s2_bgm_play
+     nop
+1:  jr      $ra
      nop
 
 /* ------------------------------------------------------------------------

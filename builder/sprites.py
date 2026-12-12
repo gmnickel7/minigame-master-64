@@ -19,6 +19,7 @@ Pixel rows are stored the way LoadBlock leaves them in TMEM: on odd rows the
 two 32-bit halves of every 64-bit word are exchanged.  For RGBA16 that swaps
 pixel pairs (0,1)<->(2,3); for 8-bit formats it swaps groups of four.
 """
+
 from __future__ import annotations
 
 import struct
@@ -31,7 +32,7 @@ FMT_RGBA16 = 0x0002
 FMT_RGBA32 = 0x0003
 FMT_IA8 = 0x0301
 
-SPRITE_ARCHIVE_ROM = 0x1898000     # Stadium 2 (USA) file-table entry 1
+SPRITE_ARCHIVE_ROM = 0x1898000  # Stadium 2 (USA) file-table entry 1
 
 
 class SpriteError(ValueError):
@@ -43,7 +44,7 @@ class Sprite:
     width: int
     height: int
     fmt: int
-    offset: int          # of the pixel data inside the decompressed bank
+    offset: int  # of the pixel data inside the decompressed bank
 
     @property
     def byte_size(self) -> int:
@@ -57,6 +58,7 @@ class Sprite:
 
 
 # -- archives ---------------------------------------------------------------
+
 
 def archive_count(rom: bytes, archive: int) -> int:
     return struct.unpack_from(">I", rom, archive + 12)[0]
@@ -75,8 +77,9 @@ def archive_entry_field(archive: int, index: int) -> int:
     return archive + 16 + 16 * index
 
 
-def repoint_entry(image: bytearray, archive: int, index: int, rom_offset: int, size: int,
-                  wrap: bool = False) -> None:
+def repoint_entry(
+    image: bytearray, archive: int, index: int, rom_offset: int, size: int, wrap: bool = False
+) -> None:
     """Point an archive entry at data stored elsewhere in the ROM.
 
     The engine adds the entry's offset to the archive base without checking it
@@ -89,8 +92,9 @@ def repoint_entry(image: bytearray, archive: int, index: int, rom_offset: int, s
     """
     if rom_offset < archive and not wrap:
         raise SpriteError("replacement data must be placed after the archive start")
-    struct.pack_into(">2I", image, archive_entry_field(archive, index),
-                     (rom_offset - archive) & 0xFFFFFFFF, size)
+    struct.pack_into(
+        ">2I", image, archive_entry_field(archive, index), (rom_offset - archive) & 0xFFFFFFFF, size
+    )
 
 
 def load_bank(rom: bytes, index: int, archive: int = SPRITE_ARCHIVE_ROM) -> bytes:
@@ -106,6 +110,7 @@ def pack_persszp(raw: bytes) -> bytes:
 
 
 # -- banks --------------------------------------------------------------------
+
 
 def parse_bank(bank: bytes) -> list[Sprite]:
     (count,) = struct.unpack_from(">I", bank, 0)
@@ -124,7 +129,10 @@ def parse_bank(bank: bytes) -> list[Sprite]:
 def _unswap(row: list, unit: int) -> None:
     """Exchange the halves of each `2*unit`-item group in place (odd rows)."""
     for x in range(0, len(row) - 2 * unit + 1, 2 * unit):
-        row[x:x + unit], row[x + unit:x + 2 * unit] = row[x + unit:x + 2 * unit], row[x:x + unit]
+        row[x : x + unit], row[x + unit : x + 2 * unit] = (
+            row[x + unit : x + 2 * unit],
+            row[x : x + unit],
+        )
 
 
 def decode_rgba16(bank: bytes, sprite: Sprite) -> list[list[int]]:
@@ -158,7 +166,7 @@ def decode_ia8(bank: bytes, sprite: Sprite) -> list[list[tuple[int, int]]]:
     w = sprite.width
     rows = []
     for y in range(sprite.height):
-        row = list(bank[sprite.offset + y * w:sprite.offset + (y + 1) * w])
+        row = list(bank[sprite.offset + y * w : sprite.offset + (y + 1) * w])
         if y & 1:
             _unswap(row, 4)
         rows.append([(v >> 4, v & 15) for v in row])
@@ -172,7 +180,7 @@ def decode_rgba32(bank: bytes, sprite: Sprite) -> list[list[tuple[int, int, int,
     rows = []
     for y in range(sprite.height):
         base = sprite.offset + 4 * y * w
-        row = [tuple(bank[base + 4 * x:base + 4 * x + 4]) for x in range(w)]
+        row = [tuple(bank[base + 4 * x : base + 4 * x + 4]) for x in range(w)]
         if y & 1:
             _unswap(row, 1)
         rows.append(row)
@@ -203,7 +211,7 @@ def replace_pixels(bank: bytes, sprite: Sprite, pixels: bytes) -> bytes:
     if len(pixels) != sprite.byte_size:
         raise SpriteError("replacement pixels have the wrong size")
     out = bytearray(bank)
-    out[sprite.offset:sprite.offset + len(pixels)] = pixels
+    out[sprite.offset : sprite.offset + len(pixels)] = pixels
     return bytes(out)
 
 

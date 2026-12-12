@@ -1,0 +1,11 @@
+# C and C++ formatting (payload/, tools/).  Run through pre-commit.
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 100
+# Include order can matter in freestanding code; never reorder.
+SortIncludes: Never
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AlignConsecutiveMacros: AcrossComments
+AlignTrailingComments: true

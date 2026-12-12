@@ -236,6 +236,15 @@
       "replace": ["0x0C1FFC02"]
     },
     {
+      "name": "sel_icon_clear",
+      "what": "select screen (21 games): icon loop clears the slot texture through sel_icon_clear (only on the first pass after set-up) instead of calling the fill 0x80007820 every frame: a per-frame clear followed by the sprite and, later in the same display list, the load of that texture shows the cleared rows as stripes on renderers that run RDP commands in parallel batches (angrylion-plus: slot 17)",
+      "confirmed": "emulator: angrylion-plus default settings, 21 slots over many frames and cursor positions, free play and Champion (docs/findings/ui.md)",
+      "vaddr": "0x87E06870",
+      "segment": "menu",
+      "expect": ["0x0C001E08"],
+      "replace": ["0x0C1FFC0A"]
+    },
+    {
       "name": "sel_ready_loop",
       "what": "select screen (21 games): \"all slots in place\" test checks 21 slots",
       "confirmed": "emulator: release ROM, real presses: all 21 slots shown, reached and launched (docs/findings/ui.md, integration.md)",

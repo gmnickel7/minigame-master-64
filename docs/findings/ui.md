@@ -195,7 +195,10 @@ host of its "Who's the Best?" mode, or store −1 to `*next_ptr` so the menu is 
 again. In the tests a RAM stand-in at 0x80400000 did the latter; the release
 build's stub (`s2_host_whos_the_best`, payload/src/s2) does the former.
 
-### Evidence (scratch ROM `m2.z64` = user ROM + boot-to-menu patches + this table + label bank + help text)
+### Evidence
+
+Scratch ROM `m2.z64` = user ROM + boot-to-menu patches + this table + label bank +
+help text.
 
 - `t_menu.py`: boot lands on page 0 with PLAY A MINI-GAME / MINIGAME MASTER; down
   highlights MINIGAME MASTER; A flies the buttons out and shows WHO'S THE BEST? /
@@ -243,7 +246,7 @@ build's stub (`s2_host_whos_the_best`, payload/src/s2) does the former.
   right, right column 9..11 bottom to top.
 - Table 0x87E19B4C = [4, 6, 5, 8, 0, 9, 2, 10, 11, 1, 7, 3], read only through the
   accessor 0x87E067F0, is **slot → bank 370 sprite index** (the earlier note here said
-  "index = game id"; that was wrong). Neighbour table 0x87E19B7C (u8[12][4]: up,
+  "index = game id"; that was wrong). Neighbour table 0x87E19B7C (`u8[12][4]`: up,
   down, left, right). Preview record pointers 0x87E19F64 (12 × 2 pointers to 0x44-byte
   records, +0 = species), read at 0x87E05DD8/05DF4 and 0x87E05F84/05F98.
 - Name plates: one IA8 240x17 bank per slot, ids 0..11 → banks 395, 400, 396, 405,
@@ -294,7 +297,8 @@ build's stub (`s2_host_whos_the_best`, payload/src/s2) does the former.
 
 ### Design (implemented): one 7 x 3 grid
 
-Screenshots (not committed): `/home/user/work/scratch/s2-onescreen/e2e/grid1/grid_slots_sheet.png` (one picture per slot).
+Screenshots (not committed): `/home/user/work/scratch/s2-onescreen/e2e/grid1/grid_slots_sheet.png`
+(one picture per slot).
 
 - **Slot k = launcher id k** (0..11 Stadium 2 in their original order, 12..20 Stadium 1
   in theirs), laid out row by row in a 7 x 3 grid: row 1 ids 0..6, row 2 ids 7..13,
@@ -312,7 +316,8 @@ Screenshots (not committed): `/home/user/work/scratch/s2-onescreen/e2e/grid1/gri
   as the D-pad (the menu's own handling).
 - Everything 12-sized is raised to 21 by hooks (all in `tables/s2_menu_hooks.json`
   with expected words; `payload/src/s2menu/genhooks.py`): node pool 22 × 396 bytes,
-  slot structures 21 × 156, slot set-up / icon / ready / reset loops 21, scale word,
+  slot structures 21 × 156, slot set-up / icon / ready / reset loops 21, icon clear
+  on the first pass only (see "Striped icon" below), scale word,
   start/rest/exit position tables, neighbour table (hand and CPU), preview tables (all
   three lookups), name fade and name draw loops (replaced by calls into the blob,
   21 entries). The blob (4 KiB at RAM 0x807FF000, ROM 0x3FEE000, loaded each time the
@@ -333,6 +338,79 @@ Screenshots (not committed): `/home/user/work/scratch/s2-onescreen/e2e/grid1/gri
   blob's +0x30 `sel_cursor_id()` and +0x38 `sel_goto()`; they are now the identity
   (cursor = id), so the roulette steps over all 21 slots and the CPU walks to any slot.
 
+### Striped icon (slot 17): render-to-texture hazard (R, E; fixed)
+
+Symptom: on the release ROM in mupen64plus + angrylion-plus (harness defaults), the
+Sushi-Go-Round icon (slot 17, row 3, 4th column) was drawn with many horizontal
+lines missing (background through them) on almost every frame, in free play and in
+the Mini-Game Champion select; slots 18..20 showed a few lines now and then. The
+pattern changed from frame to frame and with host CPU load.
+
+Cause:
+
+- Every frame the icon loop 0x87E06808 does, per slot: color image = slot texture
+  (0x80007328), **fill the whole texture with 0xFFFE** (0x80007820 called at
+  0x87E06870; 0xFFFE is white with alpha 0), then draw the bank 370 sprite as two
+  64x32 texture rectangles. Later in the same display list each slot's quad
+  loads its texture (two LOAD_TILEs of 32 rows) and draws it with texel alpha as
+  blend alpha. Between the fill and the sprite the texture is transparent.
+- angrylion-plus with its default settings (Parallel = true, NumWorkers = all
+  cores, DpCompat = 0 "fast") buffers RDP commands and runs them in batches of
+  1024 commands (or up to a SYNC_FULL) on all workers at once; each worker draws
+  only its own scanlines (y mod workers) but loads whole textures into its own
+  TMEM. Workers wait for each other only at batch ends, so a load of RDRAM that
+  another worker writes in the same batch can see it at any stage.
+- Parsed from the frame's RDP output buffer (OSTask output 0x800AC5B0..0x800CC5B0):
+  name plate image at commands 361..445, the 21 icon renders at 445..1140 (33
+  commands each), quads from about 1170. Command 1024, a batch end, falls **between
+  slot 17's fill (1006..1012) and its sprite (from about 1020)**: the fill is
+  finished by every worker, the sprite is in the next batch with all the quads. A
+  worker that starts that batch late (thread wake-up, host load) still holds its
+  rows of slot 17 at the fill colour when another worker loads the texture for the
+  quad: transparent rows = stripes. Slots 18..20 are wholly in the second batch, so
+  they stripe only when a worker is caught between their fill and sprite (rare).
+  With the original 12 slots the icons end near command 841, before the batch end,
+  which is why the unmodified ROM only shows a stripe now and then (slot 11).
+- Evidence: write watchpoints on slot 17's texture (CPU) and the PI DMA log see no
+  writer besides the RDP; the texture in RDRAM is clean at every task boundary.
+  Redirecting slot 17's quad (draw callback 0x87E05CB4, `sw t5` of the segment 15
+  address) to a copy of its texture in unused RAM removes the stripes; pointing
+  slot 16's quad at slot 17's texture moves them to slot 16. With angrylion
+  single-threaded (Parallel = false, or NumWorkers = 1) or DpCompat = 1 (a colour
+  image change ends a batch) there are no stripes. Real hardware and accurate
+  renderers run the RDP in order and never show it; the ROM must not depend on
+  the renderer, so the fix is in the ROM.
+
+Fix (hook `sel_icon_clear`, 0x87E06870, blob entry +0x28 `sel_icon_clear`): the
+fill runs only on the first pass of the icon loop after set-up (the textures are
+new heap blocks then; the blob and its counter are reloaded with every set-up,
+free play and Champion). After that every frame still renders the sprite into the
+texture, as before (renderers that emulate render-to-texture in host memory keep
+seeing it every frame), but over the same picture: the texture rectangles write
+the same texels (opaque texels with full coverage; transparent texels are not
+written and keep the first fill), so no stage of the render differs from the
+finished texture and the load order no longer matters. The 21 textures are
+byte-identical to the ones the per-frame fill produced (SHA-1 of all 21 compared
+on the same screen), and the display list is 126 commands shorter.
+
+Results (release ROM; scratch script, not committed: the same savestate run twice,
+angrylion defaults vs single-threaded, all 21 icons compared every 2nd frame while
+the cursor walks the grid; a difference is an artifact of the hazard):
+
+| Screen | Before | After |
+|---|---|---|
+| free play select | slot 17 differs in 126 of 150 frames, slots 18..20 in 9..10 (cursor at 20 and 0) | 0 differing pixels in 300 frames, 15 cursor positions |
+| Champion select (hand pick) | slot 17 in 90 of 300 frames, slots 18..20 in 6..12 (17 cursor positions) | 0 differing pixels in 300 frames, same 17 positions |
+
+`tools/e2e_tests.py grid`, `free --s1 0` and `champion` pass on the fixed ROM; the
+per-slot screenshots of `grid` show no stripes (before: slot 17 striped from the
+6th screenshot on).
+
+Not fixed here (same hazard, Stadium 2's own code): the Mini-Game Champion board
+(player rows with token circles and the score digits) shows striped rows in about
+2 of 3 frames with angrylion defaults (screenshot not committed:
+`/tmp/grid17/board_par_vs_single.png`).
+
 ### Candidates looked at
 
 | Layout | Icons | Preview | Verdict |
@@ -351,13 +429,14 @@ See integration.md, "One select screen (s2-onescreen)".
   ours: the positions (a grid instead of the U), the smaller icons (36 instead of 40
   units) and the smaller preview (0.55) placed higher.
 - Stadium 1 games show Stadium 2's own model of the Pokémon of their game, with
-  animations, size and placement chosen by us (below). Stadium 1 icons are the first frame of Stadium 1's animated icon, in
+  animations, size and placement chosen by us (below). Stadium 1 icons are the first frame of
+  Stadium 1's animated icon, in
   Stadium 2's frame. K, ! and the comma on Stadium 1 name plates are approximations
   (see above).
 - Left/Right crossing to the next row is our choice (needed by the CPU walk); the
   original U had no rows.
-- In angrylion the first frame after the screen appears sometimes shows one icon
-  as horizontal stripes for a frame (seen on the unmodified ROM too, slot 11).
+- Icon stripes (slot 17 on every frame, slots 11 and 18..20 now and then) were a
+  render-order hazard, fixed; see "Striped icon (slot 17)" below.
 
 ## Preview models for the Stadium 1 games (R, E)
 
@@ -470,7 +549,8 @@ went from 21 padded {pointer, alpha} pairs to two arrays. `payload_end` = 0x807F
   segment's ROM offset has to follow.
 - Select screen: the builder must (1) install `art_assets.select_page_assets(s1, s2)`
   (ten assets, about 140 KB packed: bank 370 with 22 icons about 110 KB, nine name
-  banks about 3 KB each) with `art_assets.install` at free, 16-byte aligned offsets, and (2) write `art_assets.select_page_code()` (4 KiB)
+  banks about 3 KB each) with `art_assets.install` at free, 16-byte aligned offsets, and (2)
+  write `art_assets.select_page_code()` (4 KiB)
   at ROM 0x3FEE000 of the output image (`select_page.code_rom` in the hook table).
   Moving it means regenerating the hook table. The host stub at 0x800729B0 accepts
   ids 12..20 (Stadium 1 games in the order above) and 191 (`s2_host_dispatch`).
