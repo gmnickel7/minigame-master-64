@@ -44,17 +44,22 @@ row turns), then all nine show the landing game; a pick turns every panel into
 the picked game strip by strip and blows them outwards (the middle one grows).
 
 Layout chosen: **7 x 3 at 5/6 size**: scale 1.0 instead of 1.2 (panels about
-59 px wide on a 640 px screen instead of 71), 82 units apart instead of 96, so
-the gap between panels stays about a quarter of a panel as in the original
-(18 vs 19 units). The grid spans 48..592 horizontally (margins about 7 % of the
-width) and keeps Stadium 1's three rows centred where its rows are; the banner
-at the top and the "Selecting first game..." bar at the bottom do not move.
+59 px wide on a 640 px screen instead of 71), 78 units apart instead of 96 (gap
+14 units, a little under a quarter of a panel; the original's is 19). The grid
+spans about 54..586 horizontally and keeps Stadium 1's three rows centred where
+its rows are; the banner at the top and the "Selecting first game..." bar at the
+bottom do not move. The hand sits at the panel's lower left like Stadium 1's
+(45 units left of and 12 below the centre; Stadium 1: 59 and 14 at its larger
+scale). At first the pitch was 82 with the hand 49 left: the picker's badge
+("1P") left of the hand was cut off by the screen edge at the left column (seen
+in the emulator), hence 78 / 45.
 Alternatives looked at: keeping scale 1.2 (seven columns need 672 units: off
 screen); 5 x 5 or 6 x 4 (more rows than the screen has between banner and bar
 at a readable size; 6 x 4 leaves 3 holes). 7 x 3 has no empty panel.
 
 **Tradeoff:** every picture is about 17 % smaller than in
-Stadium 1 and the grid is wider, nearly edge to edge. Pictures, frames,
+Stadium 1, the gaps between pictures are a bit narrower, and the grid is much
+wider, nearly edge to edge (about 8 % margin each side). Pictures, frames,
 banner, hand, badge, sounds, animations (flip-in, picture shuffle, the pick's
 strip turn and fly-away, the middle panel growing) are Stadium 1's own. The
 fly-away directions follow Stadium 1's 3 x 3 pattern by column/row (left three

@@ -892,7 +892,12 @@ class HumanGrid:
         s.shot("m_hand_pick_%02d" % (len(self.expect) + 1))
         self.expect.append(grid_game(pos))
         s.log("  [%d] port %d presses A on %s" % (emu.frame, port, game_name(grid_game(pos))))
-        emu.press(H.A, port=port, hold=3, after=10)
+        emu.press(H.A, port=port, hold=3, after=2)
+        n = len(self.expect)
+        for i in range(8):                 # the pick: strips turn, panels fly out
+            emu.run_frames(5)
+            s.shot("m_picked_%02d_%d" % (n, i))
+        s.sheet("wtb_pick_%02d_sheet" % n, [x for x in s.shots if "/m_picked_%02d_" % n in x], cols=4)
 
 
 GRID_KEY = {"R": H.D_RIGHT, "L": H.D_LEFT, "U": H.D_UP, "D": H.D_DOWN}
