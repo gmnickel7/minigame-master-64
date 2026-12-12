@@ -216,7 +216,10 @@ Details that mattered:
   with an empty DAC and simply queues its next buffer. **(E)** After each
   resume the host wrote AI_LEN 120 times in 120 frames and never rewrote the
   rate registers; no hang. Whether there is an audible click cannot be judged
-  in the harness **(N)**.
+  in the harness **(N)**. What each engine still plays at the park and
+  resume is now measured with the audio capture (docs/findings/audio.md):
+  both sides of a Stadium 2 guest call are faded and silent at the switch
+  **(E)**; a Stadium 2 host still cuts its menu music at the park **(E)**.
 - **Controllers.** The saved PIF RAM is the host's last command block with
   answers. The error bits are cleared, the block is written back with the
   "new commands" flag, and the interface parses it again. **(E)** The resumed
