@@ -98,6 +98,21 @@
 #define CB_DIFF_HARD         2
 #define CB_DIFF_TOP          3
 
+/* return_menu (with role CB_ROLE_HOST_BOOT) */
+#define CB_RETURN_TITLE      0   /* normal start (power-on behaviour)         */
+#define CB_RETURN_MINIGAME_MASTER 1 /* Stadium 2: open the "Minigame Master"
+                                       submenu (WHO'S THE BEST? / MINI-GAME
+                                       CHAMPION) instead of the title         */
+
+/* return_reason */
+#define CB_EXIT_BACK         0   /* the player backed out of the mode's set-up */
+#define CB_EXIT_QUIT         1   /* the player chose Quit after a game         */
+#define CB_EXIT_ERROR        2   /* the mode could not run                     */
+
+/* cb->mode with role CB_ROLE_MODE_ENTRY and target Stadium 1 */
+#define CB_S1_MODE_PICK_A_GAME   0   /* Kids Club, its own first menu        */
+#define CB_S1_MODE_WHOS_THE_BEST 1   /* Kids Club "Who's the best?" set-up   */
+
 /* status */
 #define CB_STATUS_IDLE       0
 #define CB_STATUS_REQUESTED  1   /* set by the switcher when a call starts   */
@@ -171,7 +186,14 @@ typedef struct ControlBlock {
     /* 0x6C */ u32 last_error;
     /* 0x70 */ u8  winner[4];                /* 1 = this port won the game; all
                                                 zero = draw                    */
-    /* 0x74 */ u32 reserved[2];
+    /* 0x74 */ u32 reserved;              /* switcher_panic: full argument   */
+    /* 0x78 */ u8  return_menu;              /* CB_RETURN_*: where the engine
+                                                booted with CB_ROLE_HOST_BOOT
+                                                should open; set by the mode
+                                                that ends, cleared by the
+                                                engine that consumes it        */
+    /* 0x79 */ u8  return_reason;            /* CB_EXIT_*: how that mode ended */
+    /* 0x7A */ u16 pad1;
     /* 0x7C */ u32 checksum;                 /* over 0x30..0x7B, see below     */
 } ControlBlock; /* size 0x80 */
 

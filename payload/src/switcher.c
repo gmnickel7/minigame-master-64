@@ -539,7 +539,7 @@ void switcher_panic_c(unsigned int code, unsigned int arg) {
     unsigned int x, y;
 
     cb->last_error = (code << 24) | (arg & 0x00FFFFFF);
-    cb->reserved[0] = arg;
+    cb->reserved = arg;
     cb->status = CB_STATUS_ERROR;
     cb->checksum = cb_checksum(cb);
 

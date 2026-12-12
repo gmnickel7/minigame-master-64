@@ -41,8 +41,14 @@ class ControlBlock(unittest.TestCase):
                            ("port", control_block.CB_PORT), ("status", control_block.CB_STATUS),
                            ("placing", control_block.CB_PLACING),
                            ("native_result", control_block.CB_NATIVE_RESULT),
-                           ("winner", control_block.CB_WINNER)):
+                           ("winner", control_block.CB_WINNER),
+                           ("mode", control_block.CB_MODE),
+                           ("return_menu", control_block.CB_RETURN_MENU),
+                           ("return_reason", control_block.CB_RETURN_REASON)):
             self.assertRegex(text, r"/\* 0x%02X \*/ \w+\s+%s\b" % (off, field))
+        for name in ("CB_RETURN_MINIGAME_MASTER", "CB_EXIT_BACK", "CB_EXIT_QUIT",
+                     "CB_S1_MODE_WHOS_THE_BEST", "CB_ROLE_MODE_ENTRY"):
+            self.assertRegex(text, r"#define %s\s+%d\b" % (name, getattr(control_block, name)))
         self.assertIn("#define CB_VERSION           %d" % control_block.VERSION, text)
         for name in ("SWITCHER_BASE", "RESIDENT_S1_BASE", "RESIDENT_S2_BASE", "RESIDENT_END",
                      "CONTROL_BLOCK_ADDR", "SWITCHER_STATE_ADDR", "PARK_BASE", "PARK_LIMIT",
@@ -56,9 +62,9 @@ class ControlBlock(unittest.TestCase):
             self.assertRegex(text, r"#define %s\s+0x%03X\b" % (name, getattr(control_block, name)))
 
     def test_engine_config(self):
-        rec = control_block.engine_config(0x1000, 0x80077164, 0x80000400, 0x800851A0,
+        rec = control_block.engine_config(0x1000, 0x80077174, 0x80000400, 0x800851A0,
                                           ai_dacrate=0x5F0, ai_bitrate=0xF)
-        self.assertEqual(struct.unpack(">8I", rec), (0x1000, 0x80077164, 0x80000400, 0x800851A0,
+        self.assertEqual(struct.unpack(">8I", rec), (0x1000, 0x80077174, 0x80000400, 0x800851A0,
                                                      0x80400000, 0x5F0, 0xF, 0))
         with self.assertRaises(ValueError):     # nothing left out: 4 MB does not fit
             control_block.engine_config(0x1000, 0x80000400, 0x80000400, 0x80000400)
@@ -83,15 +89,25 @@ class HookTables(unittest.TestCase):
         base = hook.vaddr
         cfg = resident.load_config()["engines"]["s2"]
         resume = int(cfg["entry"], 16)
-        self.assertEqual(words[3] >> 16, 0x1509)                       # bne t0,t1
-        self.assertEqual(base + 4 * 4 + 4 * (words[3] & 0xFFFF), resume)
-        self.assertEqual(words[13], 0x1520FFFD)                        # bnez t1, wait
-        self.assertEqual(words[15], 0x0C000000 | ((control_block.SWITCHER_BASE + 0x18) >> 2 & 0x3FFFFFF))
-        self.assertEqual((resume - base) // 4, 17)
-        self.assertEqual(words[17:20], [0x3C08800A, 0x08000102, 0x3C090008])
+        self.assertEqual(len(words), 24)
+        self.assertEqual(words[6] >> 16, 0x1500)                       # bnez t0,go
+        self.assertEqual(6 + 1 + (words[6] & 0xFFFF), 12)              # go = the PI writes
+        self.assertEqual(words[17], 0x15C0FFFD)                        # bnez t6, wait
+        self.assertEqual(words[19], 0x01E0F809)                        # jalr t7
+        # t7 = 0x807F0000 | 0x18 (SWITCHER_INIT) or 0x80200000 | 0x18 (no-Pak screen)
+        self.assertEqual(words[5], 0x3C0F0000 | (control_block.SWITCHER_INIT >> 16))
+        self.assertEqual(words[18], 0x35EF0000 | (control_block.SWITCHER_INIT & 0xFFFF))
+        self.assertEqual(words[11], 0x3C0F0000 | (resident.NOPAK_BASE >> 16))
+        self.assertEqual(words[8], 0x3C0B0000 | (resident.NOPAK_BASE >> 16 & 0x1FFF))   # PI DRAM address
+        self.assertEqual(words[9] & 0xFFFF, resident.NOPAK_OFFSET)
+        self.assertEqual(words[10] & 0xFFFF, 0x800 - 1)
+        self.assertEqual(words[3] & 0xFFFF, control_block.RESIDENT_SIZE - 1)
+        self.assertEqual((resume - base) // 4, 21)
+        self.assertEqual(words[21:24], [0x3C08800A, 0x08000102, 0x3C090008])
         entry = {h.name: h for h in table.hooks}["s2_switcher_entry"]
         self.assertEqual(entry.expect, (0x3C08800A, 0x3C090008))
-        self.assertEqual(hooks.assemble(entry, {})[0], 0x08000000 | (base >> 2 & 0x3FFFFFF))
+        self.assertEqual(hooks.assemble(entry, {}), [0x08000000 | (base >> 2 & 0x3FFFFFF),
+                                                     0x3C088000])      # lui t0,0x8000 in the delay slot
 
     def test_merge_drops_identical_and_rejects_overlap(self):
         doc = {"rom": "s2", "hooks": [{"name": "a", "what": "", "confirmed": "", "vaddr": "0x80003340",
@@ -151,7 +167,7 @@ class DevBuild(unittest.TestCase):
         self.assertEqual(struct.unpack_from(">8I", image, cbm.CONFIG_OFFSET + 0x20)[:2],
                          (0x4001000, 0x80000400))
         self.assertEqual(struct.unpack_from(">8I", image, cbm.CONFIG_OFFSET + 0x40)[:2],
-                         (0x1000, 0x80077164))
+                         (0x1000, 0x80077174))
         at = cbm.RESIDENT_S1_BASE - cbm.RESIDENT_BASE
         self.assertEqual(image[at:at + len(s1_payload.data)], s1_payload.data)
         # Dev layout: one extent, all of Stadium 1 at 0x4000000.

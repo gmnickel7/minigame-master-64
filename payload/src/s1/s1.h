@@ -49,9 +49,33 @@
 #define K_PATCH_DATA_OLD    3
 #define K_PATCH_DATA_NEW    0
 
-/* What a mini-game module returns to the launcher. */
+/* What a mini-game module returns to the launcher, and the code the
+ * launcher hands to the game-select module next time:
+ *   0  back to the Kids Club's first menu (free play: "back to the selector")
+ *   1  next game of the session (free play: pick again; Who's the best?:
+ *      the player with the fewest stars picks, or the computer does)
+ *   4  Who's the best? set-up again (player screen)
+ * Who's the best? end menus (module 0x878 +0xF99C / +0xF9A8) give 1, 4, 0 and
+ * 4, 0: 0 is always "Quit". */
 #define S1_RET_SELECTOR   0
 #define S1_RET_QUIT       1     /* "quit" from the pause menu */
+#define S1_CODE_TOP_MENU  0
+#define S1_CODE_NEXT_GAME 1
+#define S1_CODE_WTB_SETUP 4
+
+/* The game-select module ("fragment39", module 0x825, gFragments[] slot 0x15)
+ * as loaded for one call.  Offsets from its load address. */
+#define S1_FRAGMENT39_INDEX  0x15
+#define F39_STATE      0xA26C   /* s16: screen state; 7 = fade out and return   */
+#define F39_SLOT       0xA28E   /* s16: picked slot 0..8, -1 = none (returns 0) */
+#define F39_BACK_CALL  0x3504   /* "B" on the player screen: jal 0x82502FAC
+                                   (back to the first menu)                    */
+#define F39_BACK_FUNC  0x2FAC
+#define F39_STATE_LEAVE 7
+
+/* Module 0x878: the player with the fewest stars picks next (the game end
+ * code calls this after the stars are given). */
+#define K_FUNC_NEXT_PICKER 0x304C
 
 #ifndef _ASM
 typedef signed short s16;
@@ -71,6 +95,13 @@ extern u32 osGetCount(void);
 extern S1Fragment gFragments[];
 extern s32 gCurrentGameState;
 extern u32 s1_guRandom_seed;
+typedef s32 (*S1Entry)(s32 arg0, s32 arg1);
+extern S1Entry func_80004454(s32 id, u32 rom_start, u32 rom_end);   /* load a module */
+extern void main_pool_try_free(void *p);
+extern u32 guRandom(void);
+extern void func_80007990(s32 arg);     /* screen fade-out start */
+extern void func_80006CB4(s32 frames);
+extern void func_8004B9C4(s32 frames);  /* music fade-out */
 
 typedef struct S1Extent {
     u32 start;      /* Stadium 1 cartridge offset, inclusive */
@@ -93,6 +124,13 @@ typedef struct S1Vars {
     u32 mode_boot;          /* cb->switch_count of the boot whose mode
                                entry has been started                     */
     u32 unmapped_reads;     /* non-dev builds: reads that had no mapping  */
+    u32 wtb_boot;           /* cb->switch_count of the boot whose Who's the
+                               best? set-up has been entered              */
+    u32 played21;           /* Who's the best?: bit i = combined game i was
+                               a random pick since the last reset         */
+    u32 s2_games;           /* Stadium 2 games played as guests (stats)   */
+    s32 last_s2_result;     /* what the last guest call returned          */
+    u32 back_patched;       /* 1 = the player-screen "B" patch was applied */
 } S1Vars;
 
 #define S1_VARS_ADDR  0x807FE600
