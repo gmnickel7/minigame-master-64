@@ -131,7 +131,8 @@ menu; it now looks for the menu's gold box in two bands. Not a ROM fault.
 - **Pause menu / Quit paths**: superseded, see "Verification (champ-verify)".
 - Stadium 1 sounds never reached by the traces still read unmapped in a release
   build (counter at 0x807FE608, 0 in every run here) **(S)**.
-- No audio check (harness has no audio capture), no console. Second emulator
+- Audio: superseded, see docs/findings/audio.md (audio capture in the
+  harness, `e2e_tests.py --audio`). No console. Second emulator
   (ares): see "Verification (champ-verify)".
 - Harness SIGBUS (exit 135) at start-up: cause found and fixed, see
   "Verification (champ-verify)".

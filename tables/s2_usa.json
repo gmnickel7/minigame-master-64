@@ -108,7 +108,7 @@
    "19": "0x800651D4"
   },
   "states": {
-   "17": "boot: fragment15 (N64 logo, ROM 0x10CF70..0x10D470) then intro fragment67 (ROM 0x33CB00..0x357D20), then set_state(1)",
+   "17": "boot: fragment15 (N64 logo, ROM 0x10CF70..0x10D470) then intro fragment67 (ROM 0x33CB00..0x357D20), then set_state(1). The logo fragment's lasting work is func_8004C09C(3) (message system, which the init needs), func_8002596C(10), func_80064F54 (one-time init), func_8004C398, inside pool push/pop LGVW; func_80064F54 alone stops the game thread (emulator, docs/findings/stadium2.md 'N64 logo'; hook s2_boot_logo in tables/s2_hooks.json)",
    "1": "title / attract loop func_80065A18",
    "10": "mini-game mode: func_800354B4(6,0,0); func_800727D4(0); set_state(3); func_800355D4()",
    "3": "where the mini-game mode returns to (main menu side)"
@@ -2592,7 +2592,6 @@
   "audio table references into 0x4FB680..0x1550000",
   "role of module 0x86C",
   "safe park / resume points for the switcher",
-  "whether the N64 logo fragment can be skipped by calling func_80064F54 directly",
   "2 to 4 human players, Transfer Pak paths, quiz modes",
   "behaviour on ares / Project64 / hardware (only mupen64plus core was used)"
  ]

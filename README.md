@@ -21,8 +21,9 @@ been one game.
   Easy / Normal / Hard / Hyper. The level carries over by position when a game
   from the other title runs (Very Hard maps to Hyper). Very Hard and Hyper are
   available from the first boot.
-- **Power-on:** the ROM boots straight to the mini-game menu, with no logos and
-  no title screen.
+- **Power-on:** the ROM boots to the mini-game menu right after the N64 logo,
+  with no intro and no title screen. Switching between the two games never
+  shows a logo or intro.
 
 > **This repository contains no Nintendo code, graphics, sound or text.** It
 > holds original source code, address tables and build recipes. Everything
@@ -85,8 +86,10 @@ interface, on a flash cart or on a real console yet.
   played, and the roulette over all 21. The original's weighting among its own
   nine is not documented, so this is a choice, written up in
   `docs/findings/whos_the_best.md`.
-- **Not checked:** audio quality around a switch (the test harness cannot
-  capture sound), Transfer Pak features, real hardware, and a reset in the
+- **Sound around a switch** is checked in the test emulator only
+  (`docs/findings/audio.md`). When Stadium 2 is the host, its menu music
+  stops abruptly when a Stadium 1 game starts.
+- **Not checked:** Transfer Pak features, real hardware, and a reset in the
   exact middle of an engine switch (the test emulator cannot simulate it).
 
 ## Requirements

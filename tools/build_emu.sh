@@ -1,14 +1,43 @@
 #!/usr/bin/env bash
 # Builds the headless emulator used by tools/harness.py.
-# Usage: tools/build_emu.sh [target-dir]   (default: ./emu, ignored by git)
+# Usage: tools/build_emu.sh [--plugins] [target-dir]   (default: ./emu, ignored by git)
+#   --plugins: only (re)build the small harness plugins (input_harness,
+#   video_null, audio_capture; PLUGINS="audio_capture" picks some) into an
+#   existing emulator dir; needs the core checkout there.
 # Needs: git, gcc, g++, make, nasm, pkg-config and the dev packages
 #   libsdl2-dev libpng-dev zlib1g-dev libfreetype-dev binutils-dev libiberty-dev
 # Nothing here contains or needs game data.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
+PLUGINS_ONLY=0
+if [ "${1:-}" = "--plugins" ]; then PLUGINS_ONLY=1; shift; fi
 EMU="${1:-$HERE/../emu}"
 mkdir -p "$EMU" && cd "$EMU"
 EMU="$(pwd)"
+
+# Install by rename, never by overwriting in place: a running harness maps
+# these files, and truncating a mapped library kills it with SIGBUS.
+install_lib() { cp -f "$1" "$2.new.$$" && mv -f "$2.new.$$" "$2"; }
+
+# Small plugins written for the harness: source tools/emu-patches/NAME.c ->
+# EMU/mupen64plus-SO.so.  Default all three.
+plugin_so() { case "$1" in input_harness) echo input-harness;; video_null) echo video-null;;
+              audio_capture) echo audio-capture;; *) echo "unknown plugin $1" >&2; exit 1;; esac; }
+build_plugins() {
+  local T n; T="$(mktemp -d)"
+  for n in "${@:-input_harness video_null audio_capture}"; do
+    for n in $n; do
+      gcc -O2 -fPIC -shared -I mupen64plus-core/src/api "$HERE/emu-patches/$n.c" -o "$T/$n.so"
+      install_lib "$T/$n.so" "$EMU/mupen64plus-$(plugin_so "$n").so"
+      echo "installed $EMU/mupen64plus-$(plugin_so "$n").so"
+    done
+  done
+  rm -rf "$T"
+}
+if [ "$PLUGINS_ONLY" = 1 ]; then
+  [ -d mupen64plus-core/src/api ] || { echo "no core checkout in $EMU; run without --plugins first"; exit 1; }
+  build_plugins ${PLUGINS:-}; exit 0
+fi
 
 # Commits this harness was developed against.
 CORE_REV=eb40331
@@ -48,19 +77,9 @@ make -C mupen64plus-rsp-cxd4/projects/unix -j"$(nproc)" all APIDIR="$EMU/mupen64
   g++ -shared -o "$EMU/mupen64plus-video-angrylion-headless.so.new" "$O"/*.o -lpthread
   mv -f "$EMU/mupen64plus-video-angrylion-headless.so.new" "$EMU/mupen64plus-video-angrylion-headless.so" )
 
-# 4. scripted input plugin
-gcc -O2 -fPIC -shared -I mupen64plus-core/src/api \
-    "$HERE/emu-patches/input_harness.c" -o "$EMU/mupen64plus-input-harness.so.new"
-mv -f "$EMU/mupen64plus-input-harness.so.new" "$EMU/mupen64plus-input-harness.so"
+# 4. scripted input, null video (fast runs without pictures) and audio capture
+build_plugins
 
-# 5. null video plugin for fast runs without pictures
-gcc -O2 -fPIC -shared -I mupen64plus-core/src/api \
-    "$HERE/emu-patches/video_null.c" -o "$EMU/mupen64plus-video-null.so.new"
-mv -f "$EMU/mupen64plus-video-null.so.new" "$EMU/mupen64plus-video-null.so"
-
-# Install by rename, never by overwriting in place: a running harness maps
-# these files, and truncating a mapped library kills it with SIGBUS.
-install_lib() { cp -f "$1" "$2.new.$$" && mv -f "$2.new.$$" "$2"; }
 install_lib mupen64plus-core/projects/unix/libmupen64plus.so.2.0.0 "$EMU/libmupen64plus.so.2"
 install_lib "$(ls mupen64plus-rsp-cxd4/projects/unix/mupen64plus-rsp-cxd4*.so | head -1)" "$EMU/mupen64plus-rsp-cxd4.so"
 mkdir -p "$EMU/data" && cp -f mupen64plus-core/data/* "$EMU/data/" 2>/dev/null || true

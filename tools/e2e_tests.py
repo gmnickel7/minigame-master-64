@@ -32,6 +32,13 @@ TEST is one of
     grid        the one select screen: every slot reached, every direction from
                 every slot (D-pad, stick), then 12 Stadium 2 slots + one Stadium 1 slot (--ids) launched
 
+--film N (any test): a screenshot every --film-every (10) frames for N frames
+from power-on and from every engine boot or resume by the switcher (black
+while the VI is blanked, as a television shows it), a contact sheet per boot
+(film*_sheet.png) and in TEST.json "films": the frame of the first picture,
+of the game's dispatch and of its first picture (the instruction screen)
+after each boot, and frames that look like uninitialised RAM ("noise").
+
 Everything written (screenshots, logs, savestates) goes to --out, outside the
 repository.  One emulator per process; run one TEST per invocation.  Each
 test prints ok/FAIL lines and a final PASS/FAIL, and writes TEST.json.
@@ -51,6 +58,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "tools"))
 
 import harness as H                      # noqa: E402
+from audio_trace import AudioTrace       # noqa: E402
 from builder import control_block as C   # noqa: E402
 
 CB = C.CONTROL_BLOCK_ADDR
@@ -96,6 +104,40 @@ KEYS = {"A": H.A, "B": H.B, "S": H.START, "U": H.D_UP, "D": H.D_DOWN, "L": H.D_L
         "R": H.D_RIGHT, "Z": H.Z, "l": H.L, "r": H.R}
 
 
+NOISE_LIMIT = 15     # picture_stats: screens of both games measured 1..8, RAM shown as video 21..24
+
+
+def picture_stats(px: bytes) -> tuple[float, float]:
+    """(mean brightness 0..255, mean colour step between horizontal
+    neighbours) over about 300 sampled pixels of an RGBA frame.  Uninitialised
+    RAM shown as a picture is coloured noise: a step far above any screen
+    of either game."""
+    step = 4 * 1009
+    idx = range(0, len(px) - 8, step)
+    lum = sum(px[i] + px[i + 1] + px[i + 2] for i in idx) / (3.0 * len(idx))
+    noise = sum(abs(px[i] - px[i + 4]) + abs(px[i + 1] - px[i + 5]) + abs(px[i + 2] - px[i + 6])
+                for i in idx) / (3.0 * len(idx))
+    return round(lum, 1), round(noise, 1)
+
+
+def vi_blanked(emu) -> bool:
+    """True while the VI sends no picture: type bits blank, or an empty
+    horizontal video range (H_VIDEO start == end, what osViBlack(TRUE) and the
+    switcher write).  The core then keeps returning the last picture it made."""
+    hv = emu.vi_reg(9)
+    return (emu.vi_reg(0) & 3) < 2 or (hv >> 16) & 0x3FF == hv & 0x3FF
+
+
+def write_black_png(path: str, w: int, h: int):
+    import zlib
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+    rows = (b"\x00" + b"\x00" * (3 * w)) * h
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(rows, 6)) + chunk(b"IEND", b""))
+
+
 class Session:
     def __init__(self, args, **emu_kwargs):
         self.args = args
@@ -106,13 +148,108 @@ class Session:
         self.manifest = json.loads(Path(args.manifest).read_text())
         self.sym = {k: int(v, 16) for k, v in self.manifest["symbols"].items()}
         self.s2sym = {k: int(v, 16) for k, v in self.manifest.get("s2_symbols", {}).items()}
+        self.atrace = None
+        if getattr(args, "audio", False):
+            emu_kwargs["audio"] = str(self.out / ((args.name or args.test) + ".wav"))
         self.emu = H.Emulator(args.rom, emu_dir=args.emu_dir, **emu_kwargs)
+        if getattr(args, "audio", False):
+            self.atrace = AudioTrace(self.emu, rom_path=args.rom,
+                                     manifest=None if getattr(args, "orig", False) else self.manifest)
         self.shots: list[str] = []
         self.failures: list[str] = []
         self.log_lines: list[str] = []
         self.result: dict = {"rom_sha1": self.manifest["sha1"], "layout": self.manifest["layout"],
                              "debug": self.manifest.get("debug")}
         self.rnd = random.Random(args.seed)
+        # --film N: a screenshot every --film-every frames for N frames from
+        # power-on and from every engine boot or resume by the switcher
+        # (Watch starts those), with a timing summary in TEST.json "films"
+        self.films: list[dict] = []
+        self._film: dict | None = None
+        if getattr(args, "film", 0):
+            self.emu.frame_hook = self._film_hook
+            self.start_film("power_on", engine=2, role="power-on")
+
+    # -- films -------------------------------------------------------------
+    def start_film(self, tag: str, **info):
+        """Start filming at the current frame (ends a film still running).
+        Runs on the emulator thread when called from a breakpoint."""
+        n = len(self.films)
+        film = {"tag": "film%02d_%s" % (n, tag), "start": self.emu.frame,
+                "every": self.args.film_every, "length": self.args.film, "shots": []}
+        film.update(info)
+        self.films.append(film)
+        self._film = film
+        return film
+
+    def stop_film(self, discard: bool = False):
+        if self._film is not None and discard:
+            self.films.remove(self._film)
+        self._film = None
+
+    def _film_hook(self, emu):
+        f = self._film
+        if f is None:
+            return
+        k = emu.frame - f["start"]
+        if k % f["every"] == 0:
+            fr = emu.frame_rgba()
+            if fr is not None:
+                path = str(self.out / ("%s_%04d.png" % (f["tag"], k)))
+                if vi_blanked(emu):
+                    # the core keeps its last picture while the VI is blanked;
+                    # a television shows black
+                    write_black_png(path, fr[0], fr[1])
+                    lum, noise = 0.0, 0.0
+                else:
+                    emu.screenshot(path)
+                    lum, noise = picture_stats(fr[2])
+                f["shots"].append((k, path, lum, noise))
+        if k >= f["length"]:
+            self._film = None
+
+    def film_report(self, events=()):
+        """Contact sheets (one per film, frame offsets written on each cell)
+        and timing: first frame with a picture, and for a boot that starts a
+        game, frames from the boot to the game's dispatch and to its first
+        picture (the instruction screen)."""
+        try:
+            from PIL import Image, ImageDraw
+        except ImportError:
+            Image = None
+        out = []
+        for f in self.films:
+            shots = f["shots"]
+            noisy = [k for k, _, _, noise in shots if noise > NOISE_LIMIT]
+            lit = [k for k, _, lum, noise in shots if lum > 8 and noise <= NOISE_LIMIT]
+            rep = {"tag": f["tag"], "start_frame": f["start"], "engine": f.get("engine"),
+                   "role": f.get("role"), "first_picture": lit[0] if lit else None,
+                   "noise_frames": noisy,
+                   "luminance_noise": [(k, lum, noise) for k, _, lum, noise in shots]}
+            end = f["start"] + f["length"]
+            game = next((ev for ev in events if ev["kind"] == "dispatch" and 0 <= ev["next"] < 21
+                         and f["start"] <= ev["frame"] <= end), None)
+            if game is not None:
+                rep["game_dispatch"] = game["frame"] - f["start"]
+                after = [k for k in lit if k >= rep["game_dispatch"]]
+                rep["game_first_picture"] = after[0] if after else None
+            if Image is not None and shots:
+                cols = 8
+                rows = (len(shots) + cols - 1) // cols
+                im = Image.new("RGB", (cols * 240, rows * 180))
+                dr = ImageDraw.Draw(im)
+                for i, (k, path, lum, noise) in enumerate(shots):
+                    x, y = (i % cols) * 240, (i // cols) * 180
+                    im.paste(Image.open(path).convert("RGB").resize((240, 180)), (x, y))
+                    dr.text((x + 3, y + 2), "+%d" % k, fill=(255, 255, 0))
+                rep["sheet"] = str(self.out / (f["tag"] + "_sheet.png"))
+                im.save(rep["sheet"])
+            self.log("  film %s: start frame %d, first picture +%s, noise at %s%s" % (
+                f["tag"], f["start"], rep["first_picture"], noisy or "none",
+                "" if game is None else ", game dispatched +%d, its first picture +%s"
+                % (rep["game_dispatch"], rep["game_first_picture"])))
+            out.append(rep)
+        return out
 
     # -- plumbing ----------------------------------------------------------
     def log(self, *parts):
@@ -148,11 +285,19 @@ class Session:
 
     def finish(self, name: str) -> int:
         self.sheet(name + "_sheet")
+        if self.films:
+            self._film = None
+            self.result["films"] = self.film_report(getattr(self, "watch_events", ()))
         (self.out / (name + ".log")).write_text("\n".join(self.log_lines) + "\n")
         self.result["failures"] = self.failures
         self.result["pass"] = not self.failures
         (self.out / (name + ".json")).write_text(json.dumps(self.result, indent=1, default=str))
-        self.emu.close()
+        self.emu.close()               # also writes the WAV
+        if self.atrace:
+            summ = self.atrace.write(str(self.out), name)
+            print("audio: %s, calls %s, %d of %d frames silent, %d Stadium 2 reads in "
+                  "reclaimed spans" % (summ.get("wav"), summ["calls"], summ.get("silent_frames", 0),
+                                       summ.get("frames", 0), len(summ.get("s2_reads_in_reclaimed", []))))
         print("%s: %s" % (name, "PASS" if not self.failures else "FAIL: " + "; ".join(self.failures)))
         return 1 if self.failures else 0
 
@@ -217,6 +362,8 @@ class Session:
             return
         path = self.out / ("top_%s.st" % self.manifest["sha1"][:16])
         if path.exists() and not self.args.no_state:
+            if self.films and self.films[0]["tag"].endswith("power_on"):
+                self.stop_film(discard=True)   # the state skips power-on
             self.emu.load_state(str(path))
             self.emu.run_frames(10)
             return
@@ -275,6 +422,8 @@ class Watch:
         self.force_winner = None          # champ_full --force-tie
         emu = s.emu
         emu.clear_breakpoints()
+        if s.atrace:
+            s.atrace.install()
         emu.add_exec_breakpoint(DISPATCH, self.on_dispatch)
         emu.add_exec_breakpoint(s.sym["switcher_guest_call_entry"], self.on_call)
         emu.add_exec_breakpoint(s.sym["switcher_mark_parked"], self.on_parked)
@@ -284,11 +433,16 @@ class Watch:
         emu.add_exec_breakpoint(s.sym["switcher_cold_boot_entry"], self.on_cold)
         if "s2_capture_hook" in s.s2sym:
             emu.add_exec_breakpoint(s.s2sym["s2_capture_hook"], self.on_capture)
+        s.watch_events = self.events
+        if getattr(s.args, "film", 0):
+            emu.add_exec_breakpoint(s.sym["switcher_jump_to_engine"], self.on_engine_boot)
 
     def add(self, kind, **kw):
         ev = {"kind": kind, "frame": self.s.emu.frame}
         ev.update(kw)
         self.events.append(ev)
+        if self.s.atrace and not (kind == "dispatch" and kw.get("next") == -1):
+            self.s.atrace.mark(kind if kind != "dispatch" else "dispatch %s" % kw.get("next"))
         if kind != "dispatch" or kw.get("next") not in (-1,):
             self.s.log("    [%d] %s %s" % (ev["frame"], kind, kw if kw else ""))
         return ev
@@ -336,7 +490,19 @@ class Watch:
         self.add("guest_return", **kw)
         return False
 
+    def on_engine_boot(self, e, pc):
+        """--film: the switcher jumps to an engine's entry (cold boot or guest
+        call); film it from here."""
+        c = self.s.cb()
+        role = {0: "host", 1: "guest", 2: "return", 3: "mode"}.get(c["role"], str(c["role"]))
+        self.add("engine_boot", engine=c["target"], role=role, switches=c["switches"])
+        self.s.start_film("s%d_%s" % (c["target"], role), engine=c["target"], role=role)
+        return False
+
     def on_resume(self, e, pc):
+        if getattr(self.s.args, "film", 0):
+            c = self.s.cb()
+            self.s.start_film("s%d_resume" % c["host"], engine=c["host"], role="resume")
         kw = {}
         if self.hash_ram:
             kw["sha"] = hashlib.sha1(e.read(0x80000000, 0x400000)).hexdigest()
@@ -941,6 +1107,8 @@ def test_wtb_match(args) -> int:
     w = Watch(s)
     if orig:
         emu.clear_breakpoints()           # the payload's addresses mean nothing there
+        if s.atrace:
+            s.atrace.install()
     else:
         emu.add_exec_breakpoint(s.sym["s1_wtb_results"],
                                 lambda e, pc: (w.add("s1_results"), False)[1])
@@ -1948,6 +2116,9 @@ def main() -> int:
     ap.add_argument("--name", help="name of the log/json/sheet files")
     ap.add_argument("--no-state", action="store_true", help="do not use a cached savestate")
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--audio", action="store_true", help="capture what is played to NAME.wav, "
+                    "per-frame RMS to NAME_audio.tsv and every sound/song request of both "
+                    "engines to NAME_calls.tsv (tools/audio_trace.py)")
     ap.add_argument("--keep-going", action="store_true", help="wtb_play: do not stop after "
                     "the first Stadium 2 game")
     ap.add_argument("--picks", help="wtb_match: forced picks, e.g. s2:10,s1:7 (debug-trigger builds)")
@@ -1977,6 +2148,11 @@ def main() -> int:
                     help="reset: put the real RAM size in osMemSize before RESET (proposed fix)")
     ap.add_argument("--orig", action="store_true", help="champ_full / wtb_match: --rom is the unmodified "
                     "Stadium 2 / Stadium 1 (reference run; --manifest still names a built ROM's manifest)")
+    ap.add_argument("--film", type=int, default=0, metavar="N",
+                    help="screenshots every --film-every frames for N frames from power-on and "
+                    "from every engine boot or resume by the switcher, with contact sheets and "
+                    "boot timing (TEST.json 'films')")
+    ap.add_argument("--film-every", type=int, default=10, metavar="K")
     ap.add_argument("test", choices=sorted(TESTS))
     args = ap.parse_args()
     return TESTS[args.test](args)

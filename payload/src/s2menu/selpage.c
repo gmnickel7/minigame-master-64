@@ -18,7 +18,8 @@
  * What this file provides
  *   tables    neighbours, preview record pointers, resting and fly-in
  *             positions: filled by sel_init at the fixed offsets of entry.S
- *   icons     sel_icon(slot) -> bank 370 sprite
+ *   icons     sel_icon(slot) -> bank 370 sprite; sel_icon_clear() clears
+ *             the slot textures on the first pass only
  *   names     21 {sprite, alpha} entries (the widget has room for 12):
  *             sel_fade() is the per-frame cross-fade, sel_names_draw()
  *             draws them into the name plate image
@@ -215,6 +216,32 @@ s32 sel_icon(s32 k)
     if (k < S2_GAMES)
         return *(s32 *)(frag_base() + F_SLOT_SPRITE + 4 * k);
     return ICON_S1_FIRST + (k - S1_FIRST_ID);
+}
+
+/* Entry +0x28: the icon loop's clear of slot k's texture (was a direct call
+ * of the engine's fill 0x80007820 at 0x87E06870, once per slot per frame).
+ * Only the first pass after set-up clears (the textures are new heap
+ * blocks); later frames draw the same sprite over the same picture, which
+ * writes the same texels, so nothing in the texture ever changes again.
+ *
+ * Why: the menu draws each icon into its texture and loads that texture
+ * for the slot's quad later in the same display list.  A per-frame clear
+ * leaves the texture transparent between the clear and the sprite; any
+ * renderer that runs RDP commands out of order across scanlines can load
+ * it in that state.  angrylion-plus (multi-threaded, default "fast"
+ * compatibility) runs batches of 1024 commands in parallel workers that
+ * only wait for each other at batch ends; with 21 icons a batch end falls
+ * between slot 17's clear and its sprite, so a worker that starts the next
+ * batch late leaves its rows of slot 17 transparent while another worker
+ * already loads them: horizontal stripes (docs/findings/ui.md). */
+static u8 icon_clears;
+
+void sel_icon_clear(void *dl_head, s32 color)
+{
+    if (icon_clears >= GAMES)
+        return;
+    icon_clears++;
+    ((void (*)(void *, s32))0x80007820)(dl_head, color);
 }
 
 static void *name_sprite(s32 k)
