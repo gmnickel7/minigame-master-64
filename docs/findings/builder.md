@@ -85,7 +85,9 @@ sets the RAM size word at 0x80000318 to 4 MiB and the reset type at
 ## Stadium 2 trailing padding
 
 ROM 0x3FEDFD0..0x4000000 of Stadium 2 (73,776 bytes) is all 0xFF. The dev
-build stores the switcher at 0x3FF0000 inside it.
+build stores the resident image (switcher and engine payloads, 0xC000 bytes)
+at 0x3FF0000 inside it and the Stadium 1 extent table at 0x3FFC000
+(`tables/switcher_config.json`).
 
 ## Payload toolchain
 
@@ -102,9 +104,6 @@ build stores the switcher at 0x3FF0000 inside it.
 
 ## Not verified
 
-- The switcher's cold-boot path (`payload/src/switcher.c`) compiles and links
-  but has never run: nothing calls it yet, because no hook copies it into
-  RAM. Its hardware sequence is written from documentation and needs to be
-  proven in an emulator.
 - The values the switcher puts in s3..s7 before jumping mimic the boot code,
   but neither entry stub reads them, so they are untested by design.
+- Everything about the switcher is in `docs/findings/switcher.md`.

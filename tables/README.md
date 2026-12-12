@@ -36,6 +36,24 @@ find, which are there so the builder can refuse to patch anything else.
   `SWITCHER_ROM`, `SWITCHER_SIZE` and `DEV_S1_BASE`.
 - `"enabled": false` keeps an entry in the table without applying it.
 - If any enabled hook's `expect` words are not found, nothing is written.
+- Two tables may list the same hook (same place, same `expect`, same
+  `replace`); it is applied once. Any other overlap between hooks stops the
+  build.
+
+Current hook tables: `s1_hooks.json` (Stadium 1: cartridge reads, save stubs,
+state loop, launcher), `s2_switcher_hooks.json` (Stadium 2: switcher install
+at the entry stub, heap pinned to 4 MB).
+
+`debug_trigger_s2.json` has the same format but is applied only by
+`build.py --debug-trigger`: a test command channel for the emulator tests in
+`tools/switcher_tests.py`. Not for release builds.
+
+## Switcher configuration (`switcher_config.json`)
+
+Where the resident image and the Stadium 1 extent table go in the output ROM,
+and one record per engine for the switcher: entry point, the address range of
+the engine's read-only code (not parked, reloaded from ROM on resume) and the
+audio rate registers to restore. See `docs/findings/switcher.md`.
 
 ## Symbol files (`*.ld`)
 

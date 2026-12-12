@@ -21,6 +21,10 @@ CFLAGS  := -EB -march=vr4300 -mtune=vr4300 -mabi=32 -mfp32 -mno-abicalls -fno-pi
            -fno-stack-protector -fno-asynchronous-unwind-tables -fno-common \
            -ffunction-sections -fdata-sections -mno-check-zero-division \
            -Os -Wall -Wextra -Werror -Iinclude
+# Loops must stay loops: there is no memcpy/memset to call.
+CFLAGS  += -fno-tree-loop-distribute-patterns
+# EXTRA_CFLAGS: optional -D flags from the command line (test builds).
+CFLAGS  += $(EXTRA_CFLAGS)
 ASFLAGS := $(CFLAGS) -D_ASM
 LDFLAGS := -EB -m elf32btsmip --gc-sections --no-warn-rwx-segments --build-id=none
 
@@ -28,7 +32,7 @@ LDFLAGS := -EB -m elf32btsmip --gc-sections --no-warn-rwx-segments --build-id=no
 export SOURCE_DATE_EPOCH := 0
 CFLAGS += -ffile-prefix-map=$(CURDIR)=.
 
-SWITCHER_OBJS := $(BUILD)/switcher_entry.o $(BUILD)/switcher.o
+SWITCHER_OBJS := $(BUILD)/switcher_entry.o $(BUILD)/switcher.o $(BUILD)/switcher_debug.o
 
 .PHONY: all clean engine
 all: $(BUILD)/switcher.bin $(BUILD)/switcher.sym
@@ -36,10 +40,10 @@ all: $(BUILD)/switcher.bin $(BUILD)/switcher.sym
 $(BUILD):
 	mkdir -p $@
 
-$(BUILD)/%.o: src/%.c include/control_block.h include/n64hw.h | $(BUILD)
+$(BUILD)/%.o: src/%.c $(wildcard include/*.h) | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BUILD)/%.o: src/%.S include/control_block.h include/n64hw.h | $(BUILD)
+$(BUILD)/%.o: src/%.S $(wildcard include/*.h) | $(BUILD)
 	$(CC) $(ASFLAGS) -c $< -o $@
 
 $(BUILD)/switcher.elf: $(SWITCHER_OBJS) ld/switcher.ld

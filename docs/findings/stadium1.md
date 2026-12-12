@@ -184,7 +184,8 @@ equivalent in principle but was only tested as ROM patches.
 For the 21-game mode the host should own selection, stars and the winner
 screen, and treat S1 games as "launch case N, read winner flags". Reusing
 fragment39 with a paged 3×3 grid is possible but it is the least-understood
-piece and was not tested. Entering fragment39 directly with code 4 is unverified.
+piece and was not tested. Entering fragment39 directly with code 4 (E): opens the
+Who's the best? player screen; see `docs/findings/switcher.md`.
 
 ## ROM extents
 
@@ -205,7 +206,8 @@ battle models below that are not needed.
 
 ## Not verified
 
-- Fragment39 entered directly with code 4, and any 9→21 paging inside it.
+- Any 9→21 paging inside fragment39. (Entering it directly with code 4 is
+  now proven: `docs/findings/switcher.md`, "Who's the best?".)
 - The host-side star/winner screen for games that are not S1's.
 - Skipping the flash probe; long-run effect of skipping the one-time init.
 - COM players, non-default difficulty and rare sounds were not traced, so the
