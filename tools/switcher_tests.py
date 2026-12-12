@@ -527,7 +527,11 @@ def test_trap(args) -> int:
     s.check(c["last_error"] >> 24 == 1 and c["status"] == 0x80, "unmapped read recorded (last_error 0x%08X)"
             % c["last_error"])
     frame = emu.frame_rgba()
-    px = frame[2][:4] if frame else b""
+    px = b""
+    if frame:
+        w, h, data = frame
+        at = 4 * ((h // 4) * w + w // 2)      # a quarter down, centre: away from the border and the bits
+        px = data[at:at + 4]
     s.check(len(px) >= 3 and px[0] > 200 and px[1] < 40 and px[2] < 40, "screen is solid red (%s)" % px.hex())
     return s.finish("trap")
 

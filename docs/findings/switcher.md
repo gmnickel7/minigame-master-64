@@ -35,10 +35,14 @@ repository). One emulator process per test; run them one after another.
 | `wtb` | mode entry "Who's the best?": its own player screen, native COM LEVEL screen, B leaves to Stadium 2 with `return_menu` = Minigame Master | **(E)** PASS |
 | `wtb_s2` | Who's the best? with a Stadium 2 game picked: park at the select screen, guest call, star awarded, next picker, select screen again | **(E)** PASS (Stadium 2 side faked, see below) |
 
-`games` and `roundtrips` ran on the build before the last three items were
-added (`dev3`); the others on the current code (`dev6`). The payload changes
-since `dev3` do not touch the guest path except through shared code, and
-`guest --case 3` and `trap` were rerun on `dev6`.
+`games` and `roundtrips` ran on the build before the no-Pak screen and the
+Who's the best? work were added; `install`, `install4mb` and `wtb` on the
+build before the last debug-command tweak; everything else (`wtb_s2`, `mode`,
+`guest --case 3`, `trap`, `coldboot`, `reverse`) on the current code. The
+changes since the `games`/`roundtrips` build do not touch the guest path
+except through shared code, which `guest --case 3` and `reverse` re-exercise.
+The `trap` test used to read the top-left pixel, which is the video border
+(black) in the emulator; it now samples the middle of the picture.
 
 ## Memory map
 
