@@ -11,6 +11,7 @@ Two details differ from the routine found in most public tools:
   path as "t2 > d".  The commonly copied routine tests "t2 > d", which is wrong
   when t2 == d.  Stadium 1 v1.2 hits the equal case and is the test vector.
 """
+
 from __future__ import annotations
 
 import struct

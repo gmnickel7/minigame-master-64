@@ -145,6 +145,12 @@ screen is Stadium 1's own nine (graceful fallback):
   one ambient light (F3DEX2 `G_MOVEWORD`/`G_MOVEMEM`). The colours are a
   choice (no game scene to inherit from); stars look gold, slightly dimmer
   than after a Stadium 1 game. **(E)**
+- Sound: before the guest call Stadium 1 fades and stops its select-screen
+  music and waits for the audio threads (34 fields), so nothing of it plays
+  after the resume; the guest has sound effects and does not start Stadium
+  2's after-banner music. Before this, a guest game had no sound effects and
+  a moment of two wrong songs came before "COM WINS". docs/findings/audio.md.
+  **(E)**
 - A Stadium 2 game left from its pause menu (ABORTED) ends the session like
   Stadium 1's pause-menu Quit (code 4 -> set-up). **(S)**
 - Quit in the end menu -> Stadium 2 boots on the Minigame Master page,
@@ -224,7 +230,8 @@ Builds (2026-12-12, that branch): release `build.py --stadium1 S1 --stadium2 S2
 --out OUT/r2.z64` and debug-trigger `... --debug-trigger --out OUT/t2.z64`;
 a fake-S2 variant (`EXTRA_CFLAGS=-DS1_TEST_FAKE_S2 ... --debug-trigger`: the
 selector skips the guest call and reports "port 4 won, DONE") was used to debug
-the results sequence quickly. Tests: `python3 tools/e2e_tests.py --rom OUT/x.z64 --manifest OUT/x.json --out DIR
+the results sequence quickly. Tests: `python3 tools/e2e_tests.py --rom OUT/x.z64 --manifest
+OUT/x.json --out DIR
 [--emu-dir EMU] wtb_match [--picks s2:N,s1:N] [--target N] [--quit-after N]
 [--s1-only] [--orig] [--verbose]` (options per run below; `--orig` takes the
 unmodified Stadium 1 ROM as `--rom`). Every run: no switcher panic, 0 unmapped Stadium 1 reads,

@@ -42,8 +42,8 @@
 #define music_fade         ENGINE(void (*)(s32), 0x8004B9C4)
 #define DISPLAY_LIST_HEAD  ((void *)0x800A7420)
 
-#define TAG_mini 0x6D696E69     /* the launcher's per-game pool state */
-#define TAG_MINI 0x4D494E49     /* a game module's own pool state     */
+#define TAG_mini 0x6D696E69 /* the launcher's per-game pool state */
+#define TAG_MINI 0x4D494E49 /* a game module's own pool state     */
 
 /* ROM ranges of the two UI blocks a Kids Club game has loaded (the launcher
  * loads the game UI into segment 3, the game the common menu UI into 1). */
@@ -56,9 +56,9 @@
 __attribute__((section(".data"))) volatile u32 s1_cfg_art_rom = 0;
 __attribute__((section(".data"))) volatile u32 s1_cfg_art_size = 0;
 
-#define S2_GAMES   12
-#define ALL_GAMES  21
-const u8 s1_cases_w[9] = { 1, 2, 3, 5, 6, 9, 13, 15, 16 };
+#define S2_GAMES  12
+#define ALL_GAMES 21
+const u8 s1_cases_w[9] = {1, 2, 3, 5, 6, 9, 13, 15, 16};
 
 /* Combined id of a launcher case the grid returned, -1 for none. */
 s32 s1_game_of_case(s32 c) {
@@ -91,7 +91,6 @@ static void load_art(void) {
     gS1Vars->art_ok = K32(S1_ART_RAM | 0x20000000, S1_ART_NAMES) == S1_ART_MAGIC;
 }
 
-
 /* Called with the select module loaded, before it runs (s1_main.c): read
  * the art blob with the grid's code and let the grid prepare the module.
  * Without the blob (or with a blob that does not match this payload) the
@@ -118,17 +117,20 @@ void s1_sel_prepare(u8 *k, u8 *f, s32 code, s32 picker_is_com) {
  * has no scene, so it loads one directional light and an ambient light:
  * F3DEX2 gSPNumLights(1), gSPLight(dir, 1), gSPLight(amb, 2). */
 static const u8 results_lights[32] __attribute__((aligned(16))) = {
-    0xC8, 0xC8, 0xC8, 0, 0xC8, 0xC8, 0xC8, 0, 0x28, 0x28, 0x5A, 0, 0, 0, 0, 0,   /* directional */
-    0x50, 0x50, 0x50, 0, 0x50, 0x50, 0x50, 0, 0, 0, 0, 0, 0, 0, 0, 0,            /* ambient */
+    0xC8, 0xC8, 0xC8, 0, 0xC8, 0xC8, 0xC8, 0, 0x28, 0x28, 0x5A, 0, 0, 0, 0, 0, /* directional */
+    0x50, 0x50, 0x50, 0, 0x50, 0x50, 0x50, 0, 0,    0,    0,    0, 0, 0, 0, 0, /* ambient */
 };
 
 static void results_lights_load(void) {
     u32 **head = (u32 **)DISPLAY_LIST_HEAD;
     u32 *p = *head;
     u32 phys = (u32)results_lights & 0x1FFFFFFF;
-    p[0] = 0xDB020000; p[1] = 24;              /* G_MOVEWORD G_MW_NUMLIGHT NUML(1) */
-    p[2] = 0xDC08060A; p[3] = phys;            /* G_MOVEMEM G_MV_LIGHT light 1 */
-    p[4] = 0xDC08090A; p[5] = phys + 16;       /* G_MOVEMEM G_MV_LIGHT light 2 */
+    p[0] = 0xDB020000;
+    p[1] = 24; /* G_MOVEWORD G_MW_NUMLIGHT NUML(1) */
+    p[2] = 0xDC08060A;
+    p[3] = phys; /* G_MOVEMEM G_MV_LIGHT light 1 */
+    p[4] = 0xDC08090A;
+    p[5] = phys + 16; /* G_MOVEMEM G_MV_LIGHT light 2 */
     *head = p + 6;
 }
 
@@ -155,10 +157,10 @@ s32 s1_wtb_results(u8 *k, s32 status) {
     s32 i, code;
 
     if (status == CB_STATUS_ABORTED) {
-        return S1_CODE_WTB_SETUP;   /* a game left from its pause menu ends the session */
+        return S1_CODE_WTB_SETUP; /* a game left from its pause menu ends the session */
     }
     if (status != CB_STATUS_DONE) {
-        return S1_CODE_NEXT_GAME;   /* nothing was played: pick again */
+        return S1_CODE_NEXT_GAME; /* nothing was played: pick again */
     }
     pool_push(TAG_mini);
     asset_load(3, KIDS_CLUB_GAME_UI_ROM, KIDS_CLUB_GAME_UI_ROM_END, 0);

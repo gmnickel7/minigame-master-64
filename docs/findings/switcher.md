@@ -7,7 +7,7 @@ console or on a second emulator.
 
 Everything was tested on the 96 MiB development ROM:
 
-```
+```text
 python3 build.py --stadium1 S1.z64 --stadium2 S2.z64 --dev-96mb --debug-trigger \
     --out DEV.z64 --manifest DEV.json
 python3 tools/switcher_tests.py --rom DEV.z64 --manifest DEV.json --out OUTDIR \
@@ -46,7 +46,7 @@ The `trap` test used to read the top-left pixel, which is the video border
 
 ## Memory map
 
-```
+```text
 0x80000000..0x80400000  the running engine, at its original addresses
 0x80400000..0x807E0000  parking space for the host engine's RAM image
 0x807E0000..0x807F0000  Stadium 1 extent table (count word, then triples)
@@ -115,7 +115,7 @@ first frame, and the game reaches its title screen.
 at resident image offset 0x2800 so it travels with the image): a dark blue
 320x240 picture with three lines in a 5x7 font of our own, doubled:
 
-```
+```text
 EXPANSION PAK REQUIRED          (yellow)
 
 TURN THE POWER OFF AND          (white)
@@ -151,6 +151,19 @@ Compare/FCSR and the registers the boot code would leave, jump to the entry.
 cartridge read went through the extent table to 0x4000000 and up), START,
 cold boot Stadium 2 (logo and intro play). Screenshots only; the intro movies
 were not compared frame by frame with the originals.
+
+Since `s2_boot_logo` (tables/s2_hooks.json; docs/findings/stadium2.md, "N64
+logo") a boot of Stadium 2 by the switcher shows no N64 logo: the boot state
+runs only the logo fragment's lasting work, about 120 frames sooner. The
+hook tells a switcher boot from power-on and RESET by `cb->switch_count`
+(non-zero after any `switcher_cold_boot` or `switcher_guest_call`; the
+switcher's init copies the template, which has 0). **(E)** `tools/e2e_tests.py
+--film`: Stadium 2 guest and host boots without the logo; Stadium 1 booted as
+a guest (`free --s1 0`) or for Who's the best? shows no logo or intro either
+(its payload goes from the top of its state loop to the launcher or Kids
+Club). Both engines show one field of their own RAM when their libultra starts
+the VI (stadium2.md, "One field of RAM on the screen"), which the switcher
+cannot prevent; not fixed.
 
 ## Guest call: parking the host
 
@@ -203,7 +216,10 @@ Details that mattered:
   with an empty DAC and simply queues its next buffer. **(E)** After each
   resume the host wrote AI_LEN 120 times in 120 frames and never rewrote the
   rate registers; no hang. Whether there is an audible click cannot be judged
-  in the harness **(N)**.
+  in the harness **(N)**. What each engine still plays at the park and
+  resume is now measured with the audio capture (docs/findings/audio.md):
+  both sides of a Stadium 2 guest call are faded and silent at the switch
+  **(E)**; a Stadium 2 host still cuts its menu music at the park **(E)**.
 - **Controllers.** The saved PIF RAM is the host's last command block with
   answers. The error bits are cleared, the block is written back with the
   "new commands" flag, and the interface parses it again. **(E)** The resumed
@@ -235,7 +251,7 @@ The four `jal osEPiStartDma` that read the game cartridge (0x80000848 files,
 become `jal s1_dma_hook`. The hook looks the Stadium 1 offset up in the extent
 table by binary search and rewrites the message's device address:
 
-```
+```text
 ROM, at cb->extent_table_rom:   u32 count, then count x { s1_start, s1_end, new_start }
 RAM, at 0x807E0000:             the same bytes, loaded by the switcher each time it boots Stadium 1
 ```
@@ -392,6 +408,7 @@ what the module gets after a finished Who's the best? session:
   The engine that boots reads `return_menu`, opens that menu and sets the
   field back to 0. **The Stadium 2 side of this is not written** (it belongs
   to the s2-guest-host/menu-ui payload): today Stadium 2 boots to its title.
+
 - "Quit" in a game's end menu returns code 0 to the selector; in this mode
   the hook returns 0 at once (leave, reason QUIT) instead of showing the Kids
   Club's first menu. "Play again" after a champion (code 4) goes back to the
@@ -450,7 +467,7 @@ computer's pick (forced to stay a Stadium 1 game) Snore War runs natively.
 In the first run, without forcing the second pick, the computer picked
 another Stadium 2 game and a second guest call started, as designed.
 
-**Not done / gaps**
+### Not done / gaps
 
 - **Art gap.** The roulette and the computer's cursor always land on one of
   Stadium 1's nine tiles; when the draw is a Stadium 2 game, the screen shows

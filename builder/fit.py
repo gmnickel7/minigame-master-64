@@ -33,6 +33,7 @@ Placement rules:
 
 Only offsets and sizes are handled here; the bytes are copied by ``apply()``.
 """
+
 from __future__ import annotations
 
 import json
@@ -74,9 +75,9 @@ class FreeSpan:
 
 @dataclass(frozen=True)
 class Placement:
-    kind: str            # "s1", "s1_shared" or "extra"
+    kind: str  # "s1", "s1_shared" or "extra"
     name: str
-    src_start: int       # Stadium 1 offset (s1 kinds) or -1
+    src_start: int  # Stadium 1 offset (s1 kinds) or -1
     size: int
     dst: int
 
@@ -97,7 +98,9 @@ class Plan:
 
     # -- results -----------------------------------------------------------
     def s1_placements(self) -> list[Placement]:
-        return sorted((p for p in self.placements if p.kind.startswith("s1")), key=lambda p: p.src_start)
+        return sorted(
+            (p for p in self.placements if p.kind.startswith("s1")), key=lambda p: p.src_start
+        )
 
     def extra(self, name: str) -> Placement:
         for p in self.placements:
@@ -148,10 +151,17 @@ class Plan:
             "boot_rom_s1": h(self.boot_rom_s1),
             "mapping_entries": len(self.triples()),
             "mapping": [[h(s), h(e), h(d)] for s, e, d in self.triples()],
-            "placements": [{"kind": p.kind, "name": p.name,
-                            "src": h(p.src_start) if p.src_start >= 0 else None,
-                            "size": p.size, "dst": h(p.dst), "dst_end": h(p.dst_end)}
-                           for p in sorted(self.placements, key=lambda p: p.dst)],
+            "placements": [
+                {
+                    "kind": p.kind,
+                    "name": p.name,
+                    "src": h(p.src_start) if p.src_start >= 0 else None,
+                    "size": p.size,
+                    "dst": h(p.dst),
+                    "dst_end": h(p.dst_end),
+                }
+                for p in sorted(self.placements, key=lambda p: p.dst)
+            ],
             "free_after": [[h(s), h(e)] for s, e in self.free_after],
         }
 
@@ -168,8 +178,13 @@ def load_extents(path: str | Path) -> list[Extent]:
     out = []
     for row in doc["extents"]:
         why = row.get("why", "")
-        out.append(Extent(_int(row["start"]), _int(row["end"]),
-                          "; ".join(why) if isinstance(why, list) else str(why)))
+        out.append(
+            Extent(
+                _int(row["start"]),
+                _int(row["end"]),
+                "; ".join(why) if isinstance(why, list) else str(why),
+            )
+        )
     return out
 
 
@@ -239,13 +254,20 @@ def _take(free: list[list[int]], i: int, dst: int, size: int) -> None:
         pieces.append([s, dst])
     if dst + size < e:
         pieces.append([dst + size, e])
-    free[i:i + 1] = pieces
+    free[i : i + 1] = pieces
 
 
-def plan(extents: list[Extent], free_spans: list[FreeSpan], extras: list[tuple[str, int, int]] = (),
-         *, rom_size: int = ROM_SIZE, align: int = 16, boot_window: int = BOOT_WINDOW,
-         shared: tuple[tuple[int, int], ...] = SHARED,
-         boot: tuple[int, int] = BOOT_SEGMENT) -> Plan:
+def plan(
+    extents: list[Extent],
+    free_spans: list[FreeSpan],
+    extras: list[tuple[str, int, int]] = (),
+    *,
+    rom_size: int = ROM_SIZE,
+    align: int = 16,
+    boot_window: int = BOOT_WINDOW,
+    shared: tuple[tuple[int, int], ...] = SHARED,
+    boot: tuple[int, int] = BOOT_SEGMENT,
+) -> Plan:
     """Place Stadium 1 `extents` and then `extras` ((name, size, align)) into
     `free_spans`. Raises FitError when something does not fit."""
     exts = _normalise_extents(list(extents))
@@ -263,8 +285,15 @@ def plan(extents: list[Extent], free_spans: list[FreeSpan], extras: list[tuple[s
                 if b <= ss or a >= se:
                     nxt.append((a, b))
                     continue
-                placements.append(Placement("s1_shared", "shared with Stadium 2", max(a, ss),
-                                            min(b, se) - max(a, ss), max(a, ss)))
+                placements.append(
+                    Placement(
+                        "s1_shared",
+                        "shared with Stadium 2",
+                        max(a, ss),
+                        min(b, se) - max(a, ss),
+                        max(a, ss),
+                    )
+                )
                 if a < ss:
                     nxt.append((a, ss))
                 if b > se:
@@ -287,8 +316,10 @@ def plan(extents: list[Extent], free_spans: list[FreeSpan], extras: list[tuple[s
             limit = min(limit, rom_size)
         i = _best_fit(free, x.size, x.start, align, limit)
         if i is None:
-            raise FitError(f"Stadium 1 extent 0x{x.start:X}..0x{x.end:X} (0x{x.size:X} bytes) does not fit; "
-                           f"largest free span 0x{max((e - s for s, e in free), default=0):X}")
+            raise FitError(
+                f"Stadium 1 extent 0x{x.start:X}..0x{x.end:X} (0x{x.size:X} bytes) does not fit; "
+                f"largest free span 0x{max((e - s for s, e in free), default=0):X}"
+            )
         dst = _congruent(free[i][0], x.start, align)
         _take(free, i, dst, x.size)
         placements.append(Placement("s1", x.why or f"s1 0x{x.start:X}", x.start, x.size, dst))
@@ -296,13 +327,23 @@ def plan(extents: list[Extent], free_spans: list[FreeSpan], extras: list[tuple[s
     for name, size, al in sorted(extras, key=lambda t: (-t[1], t[0])):
         i = _best_fit(free, size, 0, max(al, 1), rom_size)
         if i is None:
-            raise FitError(f"{name} (0x{size:X} bytes) does not fit; "
-                           f"largest free span 0x{max((e - s for s, e in free), default=0):X}")
+            raise FitError(
+                f"{name} (0x{size:X} bytes) does not fit; "
+                f"largest free span 0x{max((e - s for s, e in free), default=0):X}"
+            )
         dst = _congruent(free[i][0], 0, max(al, 1))
         _take(free, i, dst, size)
         placements.append(Placement("extra", name, -1, size, dst))
 
-    p = Plan(rom_size, placements, [tuple(x) for x in free], free_before, list(free_spans), boot, boot_window)
+    p = Plan(
+        rom_size,
+        placements,
+        [tuple(x) for x in free],
+        free_before,
+        list(free_spans),
+        boot,
+        boot_window,
+    )
     check(p)
     return p
 
@@ -312,7 +353,7 @@ def check(p: Plan) -> None:
     reclaimed span, S1 mapping consistent."""
     spans = sorted((s.start, s.end) for s in p.spans)
     placed = sorted((x.dst, x.dst_end, x.name) for x in p.placements if x.kind != "s1_shared")
-    for (a, b, n), (c, d, m) in zip(placed, placed[1:]):
+    for (_a, b, n), (c, _d, m) in zip(placed, placed[1:], strict=False):
         if c < b:
             raise FitError(f"{n} and {m} overlap")
     for a, b, n in placed:
@@ -322,7 +363,7 @@ def check(p: Plan) -> None:
         if x.kind.startswith("s1") and (x.dst - x.src_start) % 16:
             raise FitError(f"{x.name}: alignment not preserved")
     t = p.triples()
-    for (s, e, d), (s2, e2, d2) in zip(t, t[1:]):
+    for (_s, e, _d), (s2, _e2, _d2) in zip(t, t[1:], strict=False):
         if s2 < e:
             raise FitError("mapping entries overlap")
     if p.boot_rom_s1 + p.boot_window > p.rom_size:
@@ -342,11 +383,19 @@ def _merge_touching(spans):
 # --------------------------------------------------------------------------
 # build integration
 # --------------------------------------------------------------------------
-def plan_from_tables(tables: str | Path, extras: list[tuple[str, int, int]] = (),
-                     tiers: tuple[str, ...] = ("A",), rom_size: int = ROM_SIZE) -> Plan:
+def plan_from_tables(
+    tables: str | Path,
+    extras: list[tuple[str, int, int]] = (),
+    tiers: tuple[str, ...] = ("A",),
+    rom_size: int = ROM_SIZE,
+) -> Plan:
     tables = Path(tables)
-    return plan(load_extents(tables / "s1_extents.json"),
-                load_reclaim(tables / "s2_reclaim.json", tiers), extras, rom_size=rom_size)
+    return plan(
+        load_extents(tables / "s1_extents.json"),
+        load_reclaim(tables / "s2_reclaim.json", tiers),
+        extras,
+        rom_size=rom_size,
+    )
 
 
 def apply(layout, p: Plan, s1_data: bytes, s2_region: str = "s2") -> None:
@@ -361,8 +410,13 @@ def apply(layout, p: Plan, s1_data: bytes, s2_region: str = "s2") -> None:
         if x.kind == "s1_shared":
             layout.add_mapping("s1", x.src_start, x.size, x.dst)
             continue
-        layout.place(x.dst, s1_data[x.src_start:x.src_start + x.size],
-                     f"s1:0x{x.src_start:X}", "s1", x.src_start)
+        layout.place(
+            x.dst,
+            s1_data[x.src_start : x.src_start + x.size],
+            f"s1:0x{x.src_start:X}",
+            "s1",
+            x.src_start,
+        )
         layout.add_mapping("s1", x.src_start, x.size, x.dst)
     for a, b in p.free_after:
         layout.add_free(a, b)

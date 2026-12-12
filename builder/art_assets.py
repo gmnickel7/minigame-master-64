@@ -20,6 +20,7 @@ output ROM with Stadium 2 at offset 0 (if Stadium 2 is placed elsewhere, pass
 `base`).  Both entries were read back by the game from a relocated copy in
 the emulator (docs/findings/ui.md).
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -30,9 +31,9 @@ from . import art, art_text, payload, sprites, sprites_select
 @dataclass(frozen=True)
 class Asset:
     name: str
-    archive_rom: int     # ROM offset of the archive in Stadium 2
-    entry: int           # directory index
-    data: bytes          # what to store (already padded to 16 bytes)
+    archive_rom: int  # ROM offset of the archive in Stadium 2
+    entry: int  # directory index
+    data: bytes  # what to store (already padded to 16 bytes)
 
 
 def menu_assets(s2: bytes) -> list[Asset]:
@@ -40,24 +41,34 @@ def menu_assets(s2: bytes) -> list[Asset]:
     recipe = art_text.load_recipe()
     text = art_text.build_file(s2, recipe)
     return [
-        Asset("s2 sprite bank %d (menu labels)" % labels.bank_index,
-              sprites.SPRITE_ARCHIVE_ROM, labels.bank_index, labels.packed),
-        Asset("s2 message file %d (menu help)" % recipe["entry"],
-              art_text.TEXT_ARCHIVE_ROM, recipe["entry"], text),
+        Asset(
+            "s2 sprite bank %d (menu labels)" % labels.bank_index,
+            sprites.SPRITE_ARCHIVE_ROM,
+            labels.bank_index,
+            labels.packed,
+        ),
+        Asset(
+            "s2 message file %d (menu help)" % recipe["entry"],
+            art_text.TEXT_ARCHIVE_ROM,
+            recipe["entry"],
+            text,
+        ),
     ]
 
 
-def install(image: bytearray, asset: Asset, rom_offset: int, base: int = 0,
-            wrap: bool = False) -> None:
+def install(
+    image: bytearray, asset: Asset, rom_offset: int, base: int = 0, wrap: bool = False
+) -> None:
     """Store `asset` at `rom_offset` of the output image and repoint its
     directory entry.  `base` is where Stadium 2's ROM offset 0 sits in the
     image.  The engine computes archive start + offset, so the data must not
     be placed before the archive."""
     if rom_offset % 16:
         raise sprites.SpriteError("menu assets must be 16-byte aligned")
-    image[rom_offset:rom_offset + len(asset.data)] = asset.data
-    sprites.repoint_entry(image, base + asset.archive_rom, asset.entry, rom_offset, len(asset.data),
-                          wrap=wrap)
+    image[rom_offset : rom_offset + len(asset.data)] = asset.data
+    sprites.repoint_entry(
+        image, base + asset.archive_rom, asset.entry, rom_offset, len(asset.data), wrap=wrap
+    )
 
 
 # -- select screen with all 21 games -------------------------------------------
@@ -66,7 +77,7 @@ NAME_BANKS = (395, 400, 396, 405, 374, 408, 383, 411, 417, 375, 403, 388)  # per
 # Stadium 1 game k's name plate is sprite 1 of the name bank of Stadium 2 game
 # NAME_HOST[k] (payload/src/s2menu/selpage.c: name_bank[k - 12], sprite 1).
 NAME_HOST = (0, 1, 2, 3, 4, 5, 6, 7, 8)
-SELECT_CODE_ROM = 0x3FEE000      # fixed: the loader hook in s2_menu_hooks.json reads it from here
+SELECT_CODE_ROM = 0x3FEE000  # fixed: the loader hook in s2_menu_hooks.json reads it from here
 SELECT_CODE_SIZE = 0x1000
 
 
@@ -76,8 +87,12 @@ def _name_bank_with(s2: bytes, bank_index: int, extra: bytes) -> bytes:
     if len(sps) != 1 or (sps[0].width, sps[0].height, sps[0].fmt) != (240, 17, sprites.FMT_IA8):
         raise sprites.SpriteError("name bank %d is not one 240x17 IA8 plate" % bank_index)
     s = sps[0]
-    raw = sprites.build_bank([(s.width, s.height, s.fmt, bank[s.offset:s.offset + s.byte_size]),
-                              (240, 17, sprites.FMT_IA8, extra)])
+    raw = sprites.build_bank(
+        [
+            (s.width, s.height, s.fmt, bank[s.offset : s.offset + s.byte_size]),
+            (240, 17, sprites.FMT_IA8, extra),
+        ]
+    )
     return sprites.pack_persszp(raw)
 
 
@@ -87,16 +102,29 @@ def select_page_assets(s1: bytes, s2: bytes, names=None) -> list[Asset]:
     `names(s1, s2)` returns nine 240x17 IA8 plates (raw sprite bytes) for
     launcher ids 12..20; the default is builder.art_names.s1_name_plates."""
     icons = sprites_select.build_icon_bank(s1, s2)
-    out = [Asset("s2 sprite bank 370 (select icons + Stadium 1)", sprites.SPRITE_ARCHIVE_ROM,
-                 sprites_select.ICON_BANK, icons.packed)]
+    out = [
+        Asset(
+            "s2 sprite bank 370 (select icons + Stadium 1)",
+            sprites.SPRITE_ARCHIVE_ROM,
+            sprites_select.ICON_BANK,
+            icons.packed,
+        )
+    ]
     if names is None:
         from . import art_names
+
         names = art_names.s1_name_plates
     plates = names(s1, s2)
     for game, host in enumerate(NAME_HOST):
         bank = NAME_BANKS[host]
-        out.append(Asset("s2 sprite bank %d (name plate + Stadium 1 game %d)" % (bank, 12 + game),
-                         sprites.SPRITE_ARCHIVE_ROM, bank, _name_bank_with(s2, bank, plates[game])))
+        out.append(
+            Asset(
+                "s2 sprite bank %d (name plate + Stadium 1 game %d)" % (bank, 12 + game),
+                sprites.SPRITE_ARCHIVE_ROM,
+                bank,
+                _name_bank_with(s2, bank, plates[game]),
+            )
+        )
     return out
 
 
@@ -116,6 +144,7 @@ def _make_select_code() -> None:
     import os
     import shutil
     import subprocess
+
     if payload.PREBUILT:
         return
     cross = os.environ.get("CROSS", "mips-linux-gnu-")
@@ -125,7 +154,18 @@ def _make_select_code() -> None:
             return
         raise payload.PayloadError("select-page code not built and no MIPS compiler found")
     proc = subprocess.run(
-        ["make", "-C", str(payload.PAYLOAD_DIR), "CROSS=" + cross, "engine", "NAME=s2menu",
-         "BASE=0x807FF000", "SYMS=../tables/s2_usa_symbols.ld"], capture_output=True, text=True)
+        [
+            "make",
+            "-C",
+            str(payload.PAYLOAD_DIR),
+            "CROSS=" + cross,
+            "engine",
+            "NAME=s2menu",
+            "BASE=0x807FF000",
+            "SYMS=../tables/s2_usa_symbols.ld",
+        ],
+        capture_output=True,
+        text=True,
+    )
     if proc.returncode != 0:
         raise payload.PayloadError("select-page code build failed:\n" + proc.stdout + proc.stderr)

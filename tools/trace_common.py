@@ -4,6 +4,7 @@ The traces record which ROM offsets each game reads while a scenario runs in
 the headless emulator harness. Only offsets and lengths are written out; no
 game bytes ever leave the emulator.
 """
+
 from __future__ import annotations
 
 import json
@@ -17,14 +18,18 @@ sys.path.insert(0, os.path.dirname(HERE))
 
 from builder.crc import write_checksum  # noqa: E402
 
-
-FILL_PATTERN = b"FIT64 RECLAIMED "     # 16 bytes, written over spans under test
+FILL_PATTERN = b"FIT64 RECLAIMED "  # 16 bytes, written over spans under test
 
 
 def load_fill(path, tiers=("A",)):
     """[start, end) spans of a tables/s2_reclaim.json to overwrite in a test ROM."""
-    doc = json.load(open(path))
-    return [(int(r["start"], 16), int(r["end"], 16)) for r in doc["spans"] if r.get("tier", "A") in tiers]
+    with open(path) as fh:
+        doc = json.load(fh)
+    return [
+        (int(r["start"], 16), int(r["end"], 16))
+        for r in doc["spans"]
+        if r.get("tier", "A") in tiers
+    ]
 
 
 def fill_hits(extents, fills):
@@ -36,7 +41,8 @@ def patched_rom(src: str, out: str, patches, fills=()) -> str:
     """Write a scratch copy of `src` with (rom_offset, expected, new) word
     patches and a recomputed header checksum. `expected` may be None.
     `fills` are [start, end) spans overwritten with FILL_PATTERN."""
-    rom = bytearray(open(src, "rb").read())
+    with open(src, "rb") as fh:
+        rom = bytearray(fh.read())
     for a, b in fills:
         n = b - a
         rom[a:b] = (FILL_PATTERN * (n // 16 + 1))[:n]
@@ -52,7 +58,7 @@ def patched_rom(src: str, out: str, patches, fills=()) -> str:
     return out
 
 
-IPL_LOAD = (0x1000, 0x101000)   # power-on boot-segment copy by the IPL3
+IPL_LOAD = (0x1000, 0x101000)  # power-on boot-segment copy by the IPL3
 
 
 def merge(intervals):
@@ -69,9 +75,13 @@ def merge(intervals):
 def extents_from_log(dma_log, first=0, last=None):
     """DMA log entries -> merged [start, end) cart extents."""
     iv = []
-    for fr, cart, ram, ln, pc, ra, sp in dma_log[first:last]:
+    for fr, cart, _ram, ln, _pc, _ra, _sp in dma_log[first:last]:
         cart &= 0x0FFFFFFF
-        if cart == IPL_LOAD[0] and IPL_LOAD[1] - IPL_LOAD[0] <= ln <= IPL_LOAD[1] - IPL_LOAD[0] + 8 and fr <= 1:
+        if (
+            cart == IPL_LOAD[0]
+            and IPL_LOAD[1] - IPL_LOAD[0] <= ln <= IPL_LOAD[1] - IPL_LOAD[0] + 8
+            and fr <= 1
+        ):
             # the boot code's 1 MiB copy of the boot segment at power-on; kept
             # apart so later reads in 0x1000..0x101000 stay visible
             continue

@@ -17,6 +17,7 @@ read (builder/fit.py, tables/s1_extents.json + s2_reclaim.json).  Options:
     --debug-trigger  development only: also apply tables/debug_trigger_*.json,
                      the command channel of the emulator tests; implies --debug
 """
+
 from __future__ import annotations
 
 import argparse
@@ -25,8 +26,20 @@ import struct
 import sys
 from pathlib import Path
 
-from builder import (art_assets, art_s1, control_block, crc, fit, hooks, payload, previews,
-                     resident, rom, s2_payload, sprites)
+from builder import (
+    art_assets,
+    art_s1,
+    control_block,
+    crc,
+    fit,
+    hooks,
+    payload,
+    previews,
+    resident,
+    rom,
+    s2_payload,
+    sprites,
+)
 from builder.layout import Layout, LayoutError
 
 REPO = Path(__file__).resolve().parent
@@ -45,7 +58,7 @@ DEV_S1_BASE = 0x4000000
 SWITCHER_ROM = 0x3FF0000
 SWITCHER_ROM_LIMIT = 0x4000000
 SELECT_CODE_ROM = art_assets.SELECT_CODE_ROM
-TAIL_ROM = SELECT_CODE_ROM            # start of the trailing span this build uses
+TAIL_ROM = SELECT_CODE_ROM  # start of the trailing span this build uses
 DEBUG_TRIGGER_TABLES = ("debug_trigger_s2.json",)
 # Mini-Game Champion's roulette and the hand pick cover all 21 games: the
 # select screen's second page (s2_menu_hooks.json) shows ids 12..20.
@@ -68,7 +81,8 @@ def _check_out_path(out: Path) -> None:
         return
     raise BuildError(
         f"refusing to write a ROM inside the repository ({rel}).\n"
-        "  Use a path outside it, or under out/ (which git ignores).")
+        "  Use a path outside it, or under out/ (which git ignores)."
+    )
 
 
 def _is_padding(data: bytes) -> bool:
@@ -101,32 +115,45 @@ def _merge_tables(tables: list[hooks.HookTable], key: str) -> hooks.HookTable | 
                 continue
             clash = None
             for other in merged:
-                if other.rom_offset < hook.rom_offset + 4 * len(hook.expect) and \
-                        hook.rom_offset < other.rom_offset + 4 * len(other.expect):
+                if other.rom_offset < hook.rom_offset + 4 * len(
+                    hook.expect
+                ) and hook.rom_offset < other.rom_offset + 4 * len(other.expect):
                     clash = other
                     break
             if clash is None:
                 merged.append(hook)
-            elif (clash.rom_offset, clash.expect, clash.replace) != \
-                    (hook.rom_offset, hook.expect, hook.replace):
+            elif (clash.rom_offset, clash.expect, clash.replace) != (
+                hook.rom_offset,
+                hook.expect,
+                hook.replace,
+            ):
                 raise BuildError(f"hooks {clash.name} and {hook.name} ({table.path}) overlap")
     if not merged:
         return None
-    return hooks.HookTable(key, "+".join(Path(t.path).name for t in tables if t.rom == key),
-                           tuple(merged))
+    return hooks.HookTable(
+        key, "+".join(Path(t.path).name for t in tables if t.rom == key), tuple(merged)
+    )
 
 
 def _payloads(s1: rom.Rom, log) -> dict:
     """Compile every blob from this project's sources."""
     switcher, s1_payload = resident.build_payloads()
-    s2_blob = s2_payload.configure(s2_payload.build(), s1.data,
-                                   champion_games=CHAMPION_GAMES, hand_pick_games=HAND_PICK_GAMES)
+    s2_blob = s2_payload.configure(
+        s2_payload.build(), s1.data, champion_games=CHAMPION_GAMES, hand_pick_games=HAND_PICK_GAMES
+    )
     select_code = art_assets.select_page_code()
     return {"switcher": switcher, "s1": s1_payload, "s2": s2_blob, "select": select_code}
 
 
-def build(s1: rom.Rom, s2: rom.Rom, *, layout_kind: str = "release", debug: bool = False,
-          debug_trigger: bool = False, log=print) -> tuple[bytes, dict]:
+def build(
+    s1: rom.Rom,
+    s2: rom.Rom,
+    *,
+    layout_kind: str = "release",
+    debug: bool = False,
+    debug_trigger: bool = False,
+    log=print,
+) -> tuple[bytes, dict]:
     """Build the output image.  layout_kind: "release" (64 MiB, fitted) or
     "dev-96mb" (Stadium 1 whole at 0x4000000)."""
     if layout_kind not in ("release", "dev-96mb"):
@@ -138,8 +165,10 @@ def build(s1: rom.Rom, s2: rom.Rom, *, layout_kind: str = "release", debug: bool
         pv = previews.check_blob(s2.data, blobs["select"])
     except previews.PreviewError as exc:
         raise BuildError("select-screen preview records: %s" % exc) from exc
-    log("  preview models for Stadium 1 games: %d records checked against the Stadium 2 models"
-        % len(pv))
+    log(
+        "  preview models for Stadium 1 games: %d records checked against the Stadium 2 models"
+        % len(pv)
+    )
     if not _is_padding(s2.data[TAIL_ROM:SWITCHER_ROM_LIMIT]):
         raise BuildError("the ROM span reserved for the switcher is not padding")
 
@@ -197,21 +226,26 @@ def build(s1: rom.Rom, s2: rom.Rom, *, layout_kind: str = "release", debug: bool
 
     # Resident image: switcher (+ control block template and engine records),
     # no-Pak screen, Stadium 1 payload, Stadium 2 payload.
-    flags = (control_block.BUILD_DEV_96MB if dev else 0) | \
-        (control_block.BUILD_DEBUG if debug else 0)
+    flags = (control_block.BUILD_DEV_96MB if dev else 0) | (
+        control_block.BUILD_DEBUG if debug else 0
+    )
     cb = control_block.template(
         boot_rom_s1=boot_rom_s1,
         boot_rom_s2=rom.CRC_START,
         rom_base_s1=rom_base_s1,
         extent_table_rom=int(str(resident.load_config()["extent_rom"]), 0),
         extent_count=extent_count,
-        build_flags=flags)
+        build_flags=flags,
+    )
     engines = resident.engine_records({s1.known.key: boot_rom_s1, s2.known.key: rom.CRC_START})
     res = resident.compose(blobs["switcher"], blobs["s1"], cb, engines)
     res_image = bytearray(res.image)
     s2_payload.place_in_resident(res_image, blobs["s2"])
-    if res.rom != SWITCHER_ROM or res.rom + len(res_image) > res.extent_rom \
-            or res.extent_rom + len(extents) > min(res.extent_rom_limit, SWITCHER_ROM_LIMIT):
+    if (
+        res.rom != SWITCHER_ROM
+        or res.rom + len(res_image) > res.extent_rom
+        or res.extent_rom + len(extents) > min(res.extent_rom_limit, SWITCHER_ROM_LIMIT)
+    ):
         raise BuildError("resident image or extent table does not fit in the reserved ROM span")
     layout.place(SELECT_CODE_ROM, blobs["select"], "select_page_code")
     layout.place(res.rom, bytes(res_image), "resident")
@@ -267,41 +301,63 @@ def build(s1: rom.Rom, s2: rom.Rom, *, layout_kind: str = "release", debug: bool
         "debug_trigger": debug_trigger,
         "build_flags": flags,
         "payloads": {
-            "switcher": {"sha1": blobs["switcher"].sha1, "rom": "0x%X" % res.rom,
-                         "size": len(blobs["switcher"].data),
-                         "ram": "0x%08X" % control_block.SWITCHER_BASE},
-            "s1": {"sha1": blobs["s1"].sha1,
-                   "rom": "0x%X" % (res.rom + control_block.RESIDENT_S1_BASE
-                                    - control_block.RESIDENT_BASE),
-                   "size": len(blobs["s1"].data),
-                   "ram": "0x%08X" % control_block.RESIDENT_S1_BASE},
-            "s2": {"sha1": blobs["s2"].sha1,
-                   "rom": "0x%X" % (res.rom + control_block.RESIDENT_S2_BASE
-                                    - control_block.RESIDENT_BASE),
-                   "size": len(blobs["s2"].data),
-                   "ram": "0x%08X" % control_block.RESIDENT_S2_BASE,
-                   "champion_games": CHAMPION_GAMES, "hand_pick_games": HAND_PICK_GAMES},
-            "select_page": {"sha1": rom.sha1(blobs["select"]), "rom": "0x%X" % SELECT_CODE_ROM,
-                            "size": len(blobs["select"]), "ram": "0x807FF000"},
+            "switcher": {
+                "sha1": blobs["switcher"].sha1,
+                "rom": "0x%X" % res.rom,
+                "size": len(blobs["switcher"].data),
+                "ram": "0x%08X" % control_block.SWITCHER_BASE,
+            },
+            "s1": {
+                "sha1": blobs["s1"].sha1,
+                "rom": "0x%X"
+                % (res.rom + control_block.RESIDENT_S1_BASE - control_block.RESIDENT_BASE),
+                "size": len(blobs["s1"].data),
+                "ram": "0x%08X" % control_block.RESIDENT_S1_BASE,
+            },
+            "s2": {
+                "sha1": blobs["s2"].sha1,
+                "rom": "0x%X"
+                % (res.rom + control_block.RESIDENT_S2_BASE - control_block.RESIDENT_BASE),
+                "size": len(blobs["s2"].data),
+                "ram": "0x%08X" % control_block.RESIDENT_S2_BASE,
+                "champion_games": CHAMPION_GAMES,
+                "hand_pick_games": HAND_PICK_GAMES,
+            },
+            "select_page": {
+                "sha1": rom.sha1(blobs["select"]),
+                "rom": "0x%X" % SELECT_CODE_ROM,
+                "size": len(blobs["select"]),
+                "ram": "0x807FF000",
+            },
         },
-        "resident": {"rom": "0x%X" % res.rom, "size": len(res_image),
-                     "extent_rom": "0x%X" % res.extent_rom, "extent_count": extent_count},
+        "resident": {
+            "rom": "0x%X" % res.rom,
+            "size": len(res_image),
+            "extent_rom": "0x%X" % res.extent_rom,
+            "extent_count": extent_count,
+        },
         "boot_rom_s1": "0x%X" % boot_rom_s1,
         "stadium1_base": "0x%X" % DEV_S1_BASE if dev else None,
         "symbols": {name: "0x%08X" % value for name, value in sorted(res.symbols.items())},
-        "s2_symbols": {name: "0x%08X" % value for name, value in sorted(blobs["s2"].symbols.items())
-                       if name.startswith("s2_")},
+        "s2_symbols": {
+            name: "0x%08X" % value
+            for name, value in sorted(blobs["s2"].symbols.items())
+            if name.startswith("s2_")
+        },
         "hooks": applied,
         "art": art,
         "fit": plan.manifest() if not dev else None,
-        "regions": [{"start": "0x%X" % r.start, "end": "0x%X" % r.end, "name": r.name}
-                    for r in layout.regions],
+        "regions": [
+            {"start": "0x%X" % r.start, "end": "0x%X" % r.end, "name": r.name}
+            for r in layout.regions
+        ],
     }
     return image, manifest
 
 
-def _self_check(image: bytes, s2: rom.Rom, size: int, res, res_image: bytes, extents: bytes,
-                select_code: bytes) -> None:
+def _self_check(
+    image: bytes, s2: rom.Rom, size: int, res, res_image: bytes, extents: bytes, select_code: bytes
+) -> None:
     if len(image) != size:
         raise BuildError("output has the wrong size")
     if crc.cic6103_checksum(image) != crc.header_checksum(image):
@@ -309,35 +365,40 @@ def _self_check(image: bytes, s2: rom.Rom, size: int, res, res_image: bytes, ext
     header = rom.parse_header(image)
     if header.game_code != "NP3E" or header.name != INTERNAL_NAME:
         raise BuildError("output header is wrong")
-    if image[rom.BOOT_START:rom.BOOT_END] != s2.data[rom.BOOT_START:rom.BOOT_END]:
+    if image[rom.BOOT_START : rom.BOOT_END] != s2.data[rom.BOOT_START : rom.BOOT_END]:
         raise BuildError("boot code changed")
-    if image[SWITCHER_ROM:SWITCHER_ROM + len(res_image)] != res_image:
+    if image[SWITCHER_ROM : SWITCHER_ROM + len(res_image)] != res_image:
         raise BuildError("resident image is not at the installer's ROM offset")
-    if image[res.extent_rom:res.extent_rom + len(extents)] != extents:
+    if image[res.extent_rom : res.extent_rom + len(extents)] != extents:
         raise BuildError("extent table is not where the switcher reads it")
-    if image[SELECT_CODE_ROM:SELECT_CODE_ROM + len(select_code)] != select_code:
+    if image[SELECT_CODE_ROM : SELECT_CODE_ROM + len(select_code)] != select_code:
         raise BuildError("select-page code is not where its loader reads it")
-    if res_image[control_block.RESIDENT_S2_BASE - control_block.RESIDENT_BASE + 0x38:][:4] \
-            != s2_payload.S2_PAYLOAD_MARKER:
+    if (
+        res_image[control_block.RESIDENT_S2_BASE - control_block.RESIDENT_BASE + 0x38 :][:4]
+        != s2_payload.S2_PAYLOAD_MARKER
+    ):
         raise BuildError("Stadium 2 payload is missing from the resident image")
     # the control block template's extent fields agree with the table
-    cb = res_image[control_block.TEMPLATE_OFFSET:control_block.TEMPLATE_OFFSET + control_block.SIZE]
+    cb = res_image[
+        control_block.TEMPLATE_OFFSET : control_block.TEMPLATE_OFFSET + control_block.SIZE
+    ]
     count = struct.unpack_from(">I", extents)[0]
     if count not in struct.unpack_from(">16I", cb):
         raise BuildError("control block template does not carry the extent count")
 
 
-def build_dev(s1: rom.Rom, s2: rom.Rom, log=print, debug_trigger: bool = False
-              ) -> tuple[bytes, dict]:
+def build_dev(
+    s1: rom.Rom, s2: rom.Rom, log=print, debug_trigger: bool = False
+) -> tuple[bytes, dict]:
     """96 MiB development image: Stadium 2 at 0, Stadium 1 at 0x4000000."""
     return build(s1, s2, layout_kind="dev-96mb", debug_trigger=debug_trigger, log=log)
 
 
-def build_release(s1: rom.Rom, s2: rom.Rom, log=print, debug: bool = False,
-                  debug_trigger: bool = False) -> tuple[bytes, dict]:
+def build_release(
+    s1: rom.Rom, s2: rom.Rom, log=print, debug: bool = False, debug_trigger: bool = False
+) -> tuple[bytes, dict]:
     """64 MiB release image (fitted)."""
-    return build(s1, s2, layout_kind="release", debug=debug, debug_trigger=debug_trigger,
-                 log=log)
+    return build(s1, s2, layout_kind="release", debug=debug, debug_trigger=debug_trigger, log=log)
 
 
 def main(argv=None) -> int:
@@ -345,15 +406,25 @@ def main(argv=None) -> int:
     ap.add_argument("--stadium1", required=True, help="Pokemon Stadium (USA) v1.0 ROM")
     ap.add_argument("--stadium2", required=True, help="Pokemon Stadium 2 (USA) ROM")
     ap.add_argument("--out", required=True, help="output ROM path (z64 order)")
-    ap.add_argument("--dev-96mb", action="store_true",
-                    help="build the 96 MiB development layout instead of the 64 MiB release")
-    ap.add_argument("--debug", action="store_true",
-                    help="stop with a red screen on any Stadium 1 read outside the extent table")
-    ap.add_argument("--debug-trigger", action="store_true",
-                    help="development only: also apply tables/debug_trigger_*.json so emulator "
-                         "tests can start engine switches (never for a release)")
-    ap.add_argument("--manifest", help="also write a JSON description of the output "
-                                       "(offsets and hashes only)")
+    ap.add_argument(
+        "--dev-96mb",
+        action="store_true",
+        help="build the 96 MiB development layout instead of the 64 MiB release",
+    )
+    ap.add_argument(
+        "--debug",
+        action="store_true",
+        help="stop with a red screen on any Stadium 1 read outside the extent table",
+    )
+    ap.add_argument(
+        "--debug-trigger",
+        action="store_true",
+        help="development only: also apply tables/debug_trigger_*.json so emulator "
+        "tests can start engine switches (never for a release)",
+    )
+    ap.add_argument(
+        "--manifest", help="also write a JSON description of the output (offsets and hashes only)"
+    )
     args = ap.parse_args(argv)
 
     try:
@@ -370,10 +441,14 @@ def main(argv=None) -> int:
             if crc.cic6103_checksum(r.data) != crc.header_checksum(r.data):
                 raise BuildError(f"{r.path}: header checksum does not verify")
         kind = "dev-96mb" if args.dev_96mb else "release"
-        print("Building " + ("96 MiB development image" if args.dev_96mb else "64 MiB image")
-              + (" (debug)" if args.debug or args.debug_trigger else ""))
-        image, manifest = build(s1, s2, layout_kind=kind, debug=args.debug,
-                                debug_trigger=args.debug_trigger)
+        print(
+            "Building "
+            + ("96 MiB development image" if args.dev_96mb else "64 MiB image")
+            + (" (debug)" if args.debug or args.debug_trigger else "")
+        )
+        image, manifest = build(
+            s1, s2, layout_kind=kind, debug=args.debug, debug_trigger=args.debug_trigger
+        )
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_bytes(image)
         if args.manifest:
@@ -381,15 +456,24 @@ def main(argv=None) -> int:
         print(f"Wrote {out} ({len(image)} bytes)")
         if manifest["fit"]:
             f = manifest["fit"]
-            print(f"  Stadium 1: {f['s1_bytes']} bytes in {f['mapping_entries']} extents, "
-                  f"{f['free_after_bytes']} bytes left free")
+            print(
+                f"  Stadium 1: {f['s1_bytes']} bytes in {f['mapping_entries']} extents, "
+                f"{f['free_after_bytes']} bytes left free"
+            )
         print(f"  CRC1 {manifest['crc1']}  CRC2 {manifest['crc2']}")
         for name in ("switcher", "s1", "s2", "select_page"):
             print(f"  {name} payload SHA-1 {manifest['payloads'][name]['sha1']}")
         print(f"  SHA-1 {manifest['sha1']}")
         return 0
-    except (rom.RomError, BuildError, LayoutError, hooks.HookError,
-            payload.PayloadError, fit.FitError, sprites.SpriteError) as exc:
+    except (
+        rom.RomError,
+        BuildError,
+        LayoutError,
+        hooks.HookError,
+        payload.PayloadError,
+        fit.FitError,
+        sprites.SpriteError,
+    ) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 

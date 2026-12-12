@@ -62,64 +62,64 @@
 #define object_init        ENGINE(void (*)(void *), 0x8001BB58)
 #define object_attach      ENGINE(void (*)(void *, s32, s32, void *), 0x8001BC34)
 #define play_sound         ENGINE(void (*)(s32), 0x80048B90)
-#define CURRENT_OBJECT     (*(u8 *volatile *)0x8006F09C)   /* object being drawn */
+#define CURRENT_OBJECT     (*(u8 *volatile *)0x8006F09C) /* object being drawn */
 
 /* Buttons in the module's per-player edge state (stick folded into the
  * d-pad bits). */
-#define BTN_A      0x8000
-#define BTN_B      0x4000
-#define BTN_UP     0x0800
-#define BTN_DOWN   0x0400
-#define BTN_LEFT   0x0200
-#define BTN_RIGHT  0x0100
+#define BTN_A     0x8000
+#define BTN_B     0x4000
+#define BTN_UP    0x0800
+#define BTN_DOWN  0x0400
+#define BTN_LEFT  0x0200
+#define BTN_RIGHT 0x0100
 
 /* Sounds the module plays. */
-#define SND_MOVE   1
-#define SND_BACK   3
-#define SND_PICK   0x11
+#define SND_MOVE 1
+#define SND_BACK 3
+#define SND_PICK 0x11
 
-#define S2_GAMES   12
-#define ALL_GAMES  21
-#define COLS       7
-#define ROWS       3
-#define CENTRE     (COLS + COLS / 2)          /* position 10: the middle panel */
+#define S2_GAMES  12
+#define ALL_GAMES 21
+#define COLS      7
+#define ROWS      3
+#define CENTRE    (COLS + COLS / 2) /* position 10: the middle panel */
 
 /* Grid geometry, in the module's 640 x 480 screen units. */
-#define PITCH      78.0f                      /* module: 96 */
-#define SCALE      1.0f                       /* module: 1.2 */
-#define PANEL_Z    (-579.0f)
+#define PITCH   78.0f /* module: 96 */
+#define SCALE   1.0f  /* module: 1.2 */
+#define PANEL_Z (-579.0f)
 
 /* First words of the overlay: checked by the resident part before it calls
  * in (a blob from another build of the payload is not used). */
 __attribute__((section(".text.overlay_head"), used))
-const u32 s1_ovl_head[2] = { S1_OVL_MAGIC, (u32)s1_grid_prepare };
+const u32 s1_ovl_head[2] = {S1_OVL_MAGIC, (u32)s1_grid_prepare};
 
 /* ---- object layout (the module's panel object, 0x1A4 bytes) ---- */
-#define P_STATE    0x002      /* s16 */
-#define P_IMG_A    0x00A      /* s16: picture row shown        */
-#define P_IMG_B    0x00C      /* s16: picture row faded to     */
-#define P_FADE     0x00E      /* s16[4]: per-strip LOD fraction (255 = row A) */
-#define P_NODE     0x03C      /* graph object */
-#define P_SIZE     0x1A4
-#define N_FLAGS    0x01       /* u8: bit 0 drawn */
-#define N_ID       0x14       /* s32: the module's slot; payload: 0x100 + position */
-#define N_ROT      0x1E       /* s16[3] */
-#define N_POS      0x24       /* f32[3] */
-#define N_SCALE    0x30       /* f32[3] */
-#define ID_BASE    0x100
+#define P_STATE        0x002 /* s16 */
+#define P_IMG_A        0x00A /* s16: picture row shown        */
+#define P_IMG_B        0x00C /* s16: picture row faded to     */
+#define P_FADE         0x00E /* s16[4]: per-strip LOD fraction (255 = row A) */
+#define P_NODE         0x03C /* graph object */
+#define P_SIZE         0x1A4
+#define N_FLAGS        0x01 /* u8: bit 0 drawn */
+#define N_ID           0x14 /* s32: the module's slot; payload: 0x100 + position */
+#define N_ROT          0x1E /* s16[3] */
+#define N_POS          0x24 /* f32[3] */
+#define N_SCALE        0x30 /* f32[3] */
+#define ID_BASE        0x100
 #define F32(base, off) (*(volatile float *)((u8 *)(base) + (off)))
 
 /* The hand cursor object: +0x168/+0x16A its base x/y, +0x16E shown. */
-#define H_X        0x168
-#define H_Y        0x16A
-#define H_SHOWN    0x16E
+#define H_X     0x168
+#define H_Y     0x16A
+#define H_SHOWN 0x16E
 
 typedef struct GridMem {
     u8 panel[ALL_GAMES][P_SIZE];
-    float dir[ALL_GAMES][3];       /* fly-away direction, unit length        */
-    u8 cur[ALL_GAMES];             /* game each panel shows                  */
-    u8 next[ALL_GAMES];            /* game it fades to                       */
-    signed char fade[ALL_GAMES];          /* fade frames left                       */
+    float dir[ALL_GAMES][3];     /* fly-away direction, unit length        */
+    u8 cur[ALL_GAMES];           /* game each panel shows                  */
+    u8 next[ALL_GAMES];          /* game it fades to                       */
+    signed char fade[ALL_GAMES]; /* fade frames left                       */
 } GridMem;
 _Static_assert(S1_GRID_RAM + sizeof(GridMem) <= S1_GRID_RAM_END, "grid memory");
 #define gGrid ((GridMem *)S1_GRID_RAM)
@@ -152,7 +152,8 @@ static u32 name_of(u32 g) {
 }
 
 static u32 picture_of(u32 g, u32 frame) {
-    return g < S2_GAMES ? S1_ART_RAM + g * S1_ART_TILE : gS1Vars->orig_images[4 * (g - S2_GAMES) + frame];
+    return g < S2_GAMES ? S1_ART_RAM + g * S1_ART_TILE
+                        : gS1Vars->orig_images[4 * (g - S2_GAMES) + frame];
 }
 
 /* The Kids Club's rand(n), as the module uses it. */
@@ -199,7 +200,7 @@ static float base_x(u32 pos) {
 }
 
 static float base_y(u32 pos) {
-    return (1 - (s32)(pos / COLS)) * PITCH - 12.0f;   /* rows centred where the module's are */
+    return (1 - (s32)(pos / COLS)) * PITCH - 12.0f; /* rows centred where the module's are */
 }
 
 /* The module's base position of its slot s (func_8250182C). */
@@ -508,7 +509,8 @@ static s32 cursor_step(u8 *f, s32 picker) {
             } else if ((entry == 1 || entry == 4) && K16(f, F39_ROW) == 0) {
                 r = -1;
                 K16(f, F39_ENTRY) = 0;
-                ((void (*)(u8 *, u8 *))(f + F39_LINK))(*(u8 **)(f + F39_MENU_OBJ), module_panel(f, 0));
+                ((void (*)(u8 *, u8 *))(f + F39_LINK))(*(u8 **)(f + F39_MENU_OBJ),
+                                                       module_panel(f, 0));
             }
         }
     } else {
@@ -543,10 +545,11 @@ static s32 roulette_step(u8 *f, s32 t) {
             volatile SwitcherState *st = gSwitcherState;
             u32 g = k_rand(ALL_GAMES);
 
-            if ((gControlBlock->build_flags & CB_BUILD_DEBUG) && (st->debug_cmd & DEBUG_CMD_FORCE_PICK)) {
+            if ((gControlBlock->build_flags & CB_BUILD_DEBUG) &&
+                (st->debug_cmd & DEBUG_CMD_FORCE_PICK)) {
                 u32 forced = (st->debug_cmd & DEBUG_CMD_CASE_MASK) - 1;
                 if (forced < ALL_GAMES) {
-                    g = forced;           /* debug builds: the roulette lands here */
+                    g = forced; /* debug builds: the roulette lands here */
                 }
                 if (t == 0) {
                     st->debug_cmd = 0;
@@ -563,17 +566,17 @@ static s32 roulette_step(u8 *f, s32 t) {
                 for (i = 0; i < ALL_GAMES; i++) {
                     u32 row = i / COLS, col = i % COLS, from;
                     switch (K16(f, F39_ROUL_MODE)) {
-                    case 0: {                 /* swap with a random panel */
+                    case 0: { /* swap with a random panel */
                         u32 o = k_rand(ALL_GAMES);
                         u8 mine = gm->next[i];
                         fade_to(i, gm->next[o], 0);
                         gm->next[o] = mine;
                         continue;
                     }
-                    case 1:                   /* every row turns right */
+                    case 1: /* every row turns right */
                         from = row * COLS + (col + COLS - 1) % COLS;
                         break;
-                    default:                  /* rows turn the opposite ways */
+                    default: /* rows turn the opposite ways */
                         from = row == 1 ? row * COLS + (col + 1) % COLS
                                         : row * COLS + (col + COLS - 1) % COLS;
                         break;
@@ -650,19 +653,19 @@ void s1_sel_update(void) {
 
 struct Patch {
     u16 at;
-    u16 orig;     /* module offset the original word calls or points to */
+    u16 orig; /* module offset the original word calls or points to */
     void *to;
-    u8 jal;       /* 1 = a jal, 0 = a data word */
+    u8 jal; /* 1 = a jal, 0 = a data word */
 };
 
 /* Called by s1_sel_prepare once the overlay is in place. */
 void s1_grid_prepare(u8 *k, u8 *f, s32 code, s32 picker_is_com) {
     static const struct Patch patches[] = {
-        { F39_LOOP_INPUT, F39_INPUT_FUNC, s1_sel_frame, 1 },
-        { F39_LOOP_UPDATE, F39_UPDATE_FUNC, s1_sel_update, 1 },
-        { F39_LOOP_GRID, F39_GRID_FUNC, s1_grid_step, 1 },
-        { F39_HAND_CALL, F39_HAND_FUNC, s1_hand, 1 },
-        { F39_PANEL_GEO_FN, F39_PANEL_DRAW, s1_panel_draw, 0 },
+        {F39_LOOP_INPUT, F39_INPUT_FUNC, s1_sel_frame, 1},
+        {F39_LOOP_UPDATE, F39_UPDATE_FUNC, s1_sel_update, 1},
+        {F39_LOOP_GRID, F39_GRID_FUNC, s1_grid_step, 1},
+        {F39_HAND_CALL, F39_HAND_FUNC, s1_hand, 1},
+        {F39_PANEL_GEO_FN, F39_PANEL_DRAW, s1_panel_draw, 0},
     };
     u32 i, n = sizeof(patches) / sizeof(patches[0]);
 
@@ -677,7 +680,7 @@ void s1_grid_prepare(u8 *k, u8 *f, s32 code, s32 picker_is_com) {
         const struct Patch *p = &patches[i];
         u32 want = p->jal ? jal_to(f + p->orig) : (u32)(f + p->orig);
         if (K32(f, p->at) != want) {
-            return;                       /* not the module we know: keep its nine */
+            return; /* not the module we know: keep its nine */
         }
     }
     if (K32(f, F39_HAND2D_X) != F39_HAND2D_X_OLD || K32(f, F39_HAND2D_Y) != F39_HAND2D_Y_OLD) {
@@ -713,8 +716,7 @@ void s1_sel_frame(void) {
         gS1Vars->sel_pos = pos;
         gS1Vars->sel_hl = game_at(pos);
         K16(f, F39_SLOT) = 1;
-        show_name(f, game_at(pos), 0);    /* slot 0 holds it when the banner comes in */
+        show_name(f, game_at(pos), 0); /* slot 0 holds it when the banner comes in */
         gS1Vars->sel_init = 1;
     }
 }
-

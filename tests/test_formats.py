@@ -15,9 +15,23 @@ class Yay0Synthetic(unittest.TestCase):
         return packed
 
     def test_edge_cases(self):
-        for data in (b"", b"a", b"ab", b"abc", b"aaaa", bytes(1), bytes(17), bytes(18),
-                     bytes(19), bytes(272), bytes(273), bytes(274), bytes(5000),
-                     b"abc" * 1000, bytes(range(256)) * 20):
+        for data in (
+            b"",
+            b"a",
+            b"ab",
+            b"abc",
+            b"aaaa",
+            bytes(1),
+            bytes(17),
+            bytes(18),
+            bytes(19),
+            bytes(272),
+            bytes(273),
+            bytes(274),
+            bytes(5000),
+            b"abc" * 1000,
+            bytes(range(256)) * 20,
+        ):
             self.roundtrip(data)
 
     def test_compresses(self):
@@ -116,8 +130,7 @@ class Fragments(unittest.TestCase):
             self.assertEqual(target, bases[m.tag] + (m.entry - m.link_base))
             # Relocating to the link address itself must change nothing.
             same = fragment.relocate(data, m, lambda a: a)
-            self.assertEqual(same[:m.reloc_offset],
-                             data[m.offset:m.offset + m.reloc_offset])
+            self.assertEqual(same[: m.reloc_offset], data[m.offset : m.offset + m.reloc_offset])
         return mods
 
     def test_stadium1_v10(self):
@@ -140,17 +153,20 @@ class Fragments(unittest.TestCase):
     def test_synthetic_relocation(self):
         # header + 4 code words + reloc table, linked as module tag 0x860
         code = [
-            mips.lui("t0", 0x8601),          # HI16/LO16 -> 0x86008FF0 (lo is negative)
+            mips.lui("t0", 0x8601),  # HI16/LO16 -> 0x86008FF0 (lo is negative)
             mips.addiu("t0", "t0", 0x8FF0 - 0x10000),
             mips.jal(0x86000030),
-            0x86000020,                      # data pointer
+            0x86000020,  # data pointer
         ]
         relocs = [(5 << 24) | 0x20, (6 << 24) | 0x24, (4 << 24) | 0x28, (2 << 24) | 0x2C]
         body = mips.words_to_bytes(code)
         table = struct.pack(">I", len(relocs)) + mips.words_to_bytes(relocs)
         reloc_off = 0x20 + len(body)
-        header = mips.words_to_bytes([mips.j(0x86000020), 0]) + b"FRAGMENT" + \
-            struct.pack(">4I", 0x20, reloc_off, reloc_off + len(table), reloc_off + 0x40)
+        header = (
+            mips.words_to_bytes([mips.j(0x86000020), 0])
+            + b"FRAGMENT"
+            + struct.pack(">4I", 0x20, reloc_off, reloc_off + len(table), reloc_off + 0x40)
+        )
         blob = header + body + table
         frag = fragment.parse(blob)
         self.assertEqual((frag.tag, frag.index, len(frag.relocs)), (0x860, 0x50, 4))
@@ -186,7 +202,7 @@ class Mips(unittest.TestCase):
             mips.j(0x80000402)
         with self.assertRaises(ValueError):
             mips.addiu("t0", "t0", 0x8000)
-        mips.jal(0x807F0000, pc=0x80001000)   # same 256 MB region: fine
+        mips.jal(0x807F0000, pc=0x80001000)  # same 256 MB region: fine
 
 
 if __name__ == "__main__":

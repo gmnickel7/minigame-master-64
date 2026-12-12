@@ -12,14 +12,13 @@ Branch `w3/integrate` merges w2/switcher-s1, w2/s2-guest-host, w2/select-page
 `return_menu`/`return_reason`). The Stadium 2 stand-in switcher
 (`payload/src/s2_standin`, `tools/s2_testrom.py`) stays test-only.
 
-
 > The select screen's second page (R / L) described in the earlier sections was
 > replaced by one screen with all 21 games: see "One select screen (s2-onescreen)"
 > at the end. The older results below were taken with the two-page screen.
 
 ## Build
 
-```
+```text
 python3 build.py --stadium1 S1.z64 --stadium2 S2.z64 --out OUT/mm64.z64 [--manifest OUT/mm64.json]
         [--debug]            # trap (red screen) on any Stadium 1 read outside the extent table
         [--dev-96mb]         # Stadium 1 whole at 0x4000000, 96 MiB (always traps)
@@ -123,7 +122,8 @@ menu; it now looks for the menu's gold box in two bands. Not a ROM fault.
 ## What is not proven / known gaps
 
 - **Who's the best?**: superseded by docs/findings/whos_the_best.md (21 games on
-  one 7x3 screen in Stadium 1's style (w5/s1-onescreen; earlier three pages), Stadium 1's own results and champion ceremony
+  one 7x3 screen in Stadium 1's style (w5/s1-onescreen; earlier three pages), Stadium 1's own
+  results and champion ceremony
   after Stadium 2 games, full matches and Quit **(E)**).
 - **Champion**: superseded, see "Verification (champ-verify)" below: full
   matches to 7 and 5 tokens, hand pick from page 2, CPU walk to a Stadium 1
@@ -131,14 +131,15 @@ menu; it now looks for the menu's gold box in two bands. Not a ROM fault.
 - **Pause menu / Quit paths**: superseded, see "Verification (champ-verify)".
 - Stadium 1 sounds never reached by the traces still read unmapped in a release
   build (counter at 0x807FE608, 0 in every run here) **(S)**.
-- No audio check (harness has no audio capture), no console. Second emulator
+- Audio: superseded, see docs/findings/audio.md (audio capture in the
+  harness, `e2e_tests.py --audio`). No console. Second emulator
   (ares): see "Verification (champ-verify)".
 - Harness SIGBUS (exit 135) at start-up: cause found and fixed, see
   "Verification (champ-verify)".
 
 ## Commands
 
-```
+```text
 export M64P_EMU_DIR=/home/user/work/emu
 python3 build.py --stadium1 roms/s1.z64 --stadium2 roms/s2.z64 --out OUT/rel.z64 --manifest OUT/rel.json
 python3 build.py ... --debug --out OUT/dbg.z64 --manifest OUT/dbg.json
@@ -281,7 +282,7 @@ RDP renderer is parallel-RDP (Vulkan), so checks are RAM only.
 
 ### Commands
 
-```
+```text
 E="python3 tools/e2e_tests.py --rom OUT/rel.z64 --manifest OUT/rel.json --emu-dir $M64P_EMU_DIR --out DIR"
 $E --name cf7 champ_full --level 1 --hand-s1 [--target 5] [--force-tie] [--states] --max-frames 250000
 $E --rom roms/s2.z64 --name orig champ_full --orig --level 1      # unmodified Stadium 2 reference
@@ -322,7 +323,7 @@ here draws no pixels).
 
 Commands:
 
-```
+```text
 E="python3 tools/e2e_tests.py --rom OUT/rel.z64 --manifest OUT/rel.json --emu-dir $M64P_EMU_DIR --out DIR"
 $E --ids 0,1,2,3,4,5,6,7,8,9,10,11,20 grid
 $E --level 2 --s1 0,1,2,3,4,5,6,7,8 free

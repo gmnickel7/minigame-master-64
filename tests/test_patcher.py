@@ -3,6 +3,7 @@
 ROM-dependent tests skip without STADIUM_ROM_DIR.  The prebuilt-payload test
 also needs the MIPS compiler (it compiles, copies, then builds both ways).
 """
+
 from __future__ import annotations
 
 import io
@@ -73,10 +74,14 @@ class Prebuilt(TempDir):
 
 class OutputPath(TempDir):
     def test_default_follows_inputs(self):
-        self.assertEqual(core.default_output(None, str(self.tmp / "s2.n64")),
-                         self.tmp.resolve() / core.OUTPUT_NAME)
-        self.assertEqual(core.default_output(str(self.tmp / "s1.z64"), None),
-                         self.tmp.resolve() / core.OUTPUT_NAME)
+        self.assertEqual(
+            core.default_output(None, str(self.tmp / "s2.n64")),
+            self.tmp.resolve() / core.OUTPUT_NAME,
+        )
+        self.assertEqual(
+            core.default_output(str(self.tmp / "s1.z64"), None),
+            self.tmp.resolve() / core.OUTPUT_NAME,
+        )
 
     def test_problems(self):
         rom_in = self.tmp / "s1.z64"
@@ -118,9 +123,20 @@ class Cli(TempDir):
         report = self.tmp / "r.json"
         log = self.tmp / "log.txt"
         with redirect_stdout(io.StringIO()):
-            code = cli.main(["--stadium1", str(junk), "--stadium2", str(junk),
-                             "--out", str(self.tmp / "o.z64"), "--report", str(report),
-                             "--log", str(log)])
+            code = cli.main(
+                [
+                    "--stadium1",
+                    str(junk),
+                    "--stadium2",
+                    str(junk),
+                    "--out",
+                    str(self.tmp / "o.z64"),
+                    "--report",
+                    str(report),
+                    "--log",
+                    str(log),
+                ]
+            )
         self.assertEqual(code, 1)
         data = json.loads(report.read_text())
         self.assertIsNone(data["result"])
@@ -160,9 +176,12 @@ class WithRoms(TempDir):
     def test_prebuilt_build_matches_compiled_build(self):
         """The app's prebuilt-payload path gives the same bytes as build.py."""
         import importlib.util
+
         import build
+
         spec = importlib.util.spec_from_file_location(
-            "prebuild_payloads", core.ROOT / "tools" / "prebuild_payloads.py")
+            "prebuild_payloads", core.ROOT / "tools" / "prebuild_payloads.py"
+        )
         prebuild_payloads = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(prebuild_payloads)
         if shutil.which(os.environ.get("CROSS", "mips-linux-gnu-") + "gcc") is None:
@@ -174,8 +193,9 @@ class WithRoms(TempDir):
         try:
             payload.use_prebuilt(shipped)
             out = self.tmp / "out.z64"
-            result = core.run_build(core.check_rom(self.s1.path), core.check_rom(self.s2.path),
-                                    out, log=lambda *_: None)
+            result = core.run_build(
+                core.check_rom(self.s1.path), core.check_rom(self.s2.path), out, log=lambda *_: None
+            )
         finally:
             payload.BUILD_DIR, payload.PREBUILT = saved
         self.assertEqual(out.read_bytes(), compiled)
