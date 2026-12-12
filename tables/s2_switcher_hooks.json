@@ -1,0 +1,116 @@
+{
+  "note": "Stadium 2 (USA) hooks that install the switcher. The installer runs before anything else of the game on every console boot (power-on or reset). 8 MB console: it reads the resident image (ROM 0x3FF0000, 0xC000 bytes) to 0x807F0000 with a raw cartridge transfer and calls SWITCHER_INIT (0x807F0018), then runs the two instructions it displaced and continues in the entry stub. 4 MB console: it reads the 0x800 bytes at image offset 0x2800 (the 'Expansion Pak required' screen, payload/src/nopak) to 0x80200000 and jumps to 0x80200018, which never returns. The switcher itself starts Stadium 2 at the label after the installer (0x80077174), so the image is copied once per console boot. Addresses and the expected original words only.",
+  "rom": "s2",
+  "hooks": [
+    {
+      "name": "s2_switcher_entry",
+      "what": "first two instructions of the entry stub (lui t0,0x800A; lui t1,0x0008) become a jump to the installer; the delay slot holds the installer's first instruction (lui t0,0x8000)",
+      "confirmed": "emulator: resident image and control block present before Main runs; game boots and plays (tools/switcher_tests.py install)",
+      "vaddr": "0x80000400",
+      "expect": [
+        "0x3C08800A",
+        "0x3C090008"
+      ],
+      "replace": [
+        "j 0x80077120",
+        "0x3C088000"
+      ]
+    },
+    {
+      "name": "s2_switcher_installer",
+      "what": "24 instructions in 24 words of zero padding between two libultra objects (ROM 0x77D20..0x77D80): memory size check (osMemSize >> 23), raw PI read of the resident image to 0x807F0000 (8 MB) or of the no-Pak screen to 0x00200000 (4 MB), wait for the PI, jalr to 0x807F0018 (SWITCHER_INIT) or 0x80200018 (no-Pak screen, no return), displaced instructions, jump back to 0x80000408",
+      "confirmed": "ROM scan: the 24 words are zero and nothing jumps or points into them; emulator: as above, and with rdram_mb=4 the game boots without the switcher; 4 MB 'Expansion Pak required' screen: tools/switcher_tests.py install4mb",
+      "asm": [
+        "lw t0,0x318(t0)",
+        "lui t3,0x007F",
+        "lui t4,0x13FF",
+        "ori t5,zero,0xBFFF",
+        "srl t0,t0,23",
+        "lui t7,0x807F",
+        "bnez t0,go",
+        "lui t2,0xA460",
+        "lui t3,0x0020",
+        "ori t4,t4,0x2800",
+        "ori t5,zero,0x07FF",
+        "lui t7,0x8020",
+        "go: sw t3,0(t2)",
+        "sw t4,4(t2)",
+        "sw t5,12(t2)",
+        "wait: lw t6,16(t2)",
+        "andi t6,t6,3",
+        "bnez t6,wait",
+        "ori t7,t7,0x18",
+        "jalr t7",
+        "nop",
+        "resume: lui t0,0x800A",
+        "j 0x80000408",
+        "lui t1,0x0008"
+      ],
+      "vaddr": "0x80077120",
+      "expect": [
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0"
+      ],
+      "replace": [
+        "0x8D080318",
+        "0x3C0B007F",
+        "0x3C0C13FF",
+        "0x340DBFFF",
+        "0x000845C2",
+        "0x3C0F807F",
+        "0x15000005",
+        "0x3C0AA460",
+        "0x3C0B0020",
+        "0x358C2800",
+        "0x340D07FF",
+        "0x3C0F8020",
+        "0xAD4B0000",
+        "0xAD4C0004",
+        "0xAD4D000C",
+        "0x8D4E0010",
+        "0x31CE0003",
+        "0x15C0FFFD",
+        "0x35EF0018",
+        "0x01E0F809",
+        "nop",
+        "0x3C08800A",
+        "j 0x80000408",
+        "0x3C090008"
+      ]
+    },
+    {
+      "name": "s2_force_4mb",
+      "what": "osGetMemSize call in Util_InitMainPools becomes lui v0,0x40: Stadium 2 never uses RAM above 4 MB, with or without an Expansion Pak",
+      "confirmed": "emulator: cached size reads 0x400000; no cartridge read lands above 0x803FFA90 in boot, menus or any of the 12 games",
+      "vaddr": "0x80003340",
+      "expect": [
+        "0x0C01E858"
+      ],
+      "replace": [
+        "0x3C020040"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "note": "Stadium 1 (USA v1.0) hooks. Targets are functions of the Stadium 1 payload (payload/src/s1, linked at RESIDENT_S1_BASE 0x807F3000 and part of the resident image). Addresses and the expected original words only.",
+  "rom": "s1_v10",
+  "hooks": [
+    {
+      "name": "s1_dma_file",
+      "what": "generic ROM read (modules, assets): osEPiStartDma call goes through s1_dma_hook, which translates the Stadium 1 ROM offset through the extent table",
+      "confirmed": "emulator: all nine games load and play on the dev ROM, where every Stadium 1 read is redirected to 0x4000000+ (tools/switcher_tests.py)",
+      "vaddr": "0x80000848",
+      "expect": ["0x0C01783C", "0x00003025"],
+      "replace": ["jal s1_dma_hook", "keep"]
+    },
+    {
+      "name": "s1_dma_audio_samples",
+      "what": "audio sample DMA callback: same translation",
+      "confirmed": "emulator: as s1_dma_file; cartridge-read log shows sample reads at 0x4000000+",
+      "vaddr": "0x8003CAB0",
+      "expect": ["0x0C01783C", "0x00003025"],
+      "replace": ["jal s1_dma_hook", "keep"]
+    },
+    {
+      "name": "s1_dma_stream",
+      "what": "streamed data reader: same translation",
+      "confirmed": "static: call site read from the ROM, same calling convention as the other three",
+      "vaddr": "0x8004566C",
+      "expect": ["0x0C01783C", "0x00003025"],
+      "replace": ["jal s1_dma_hook", "keep"]
+    },
+    {
+      "name": "s1_dma_audio_bank",
+      "what": "audio bank and sequence loads: same translation",
+      "confirmed": "emulator: as s1_dma_file",
+      "vaddr": "0x8004AE34",
+      "expect": ["0x0C01783C", "0x00003025"],
+      "replace": ["jal s1_dma_hook", "keep"]
+    },
+    {
+      "name": "s1_flash_page_io",
+      "what": "FlashRAM page read/write returns 0 at once: Stadium 1 never touches the save chip (reads leave the caller's zeroed buffer)",
+      "confirmed": "emulator: mini-games run; no FlashRAM command is issued after the probe",
+      "vaddr": "0x80003A14",
+      "expect": ["0x27BDFFB8", "0xAFB10024"],
+      "replace": ["0x03E00008", "0x00001025"]
+    },
+    {
+      "name": "s1_flash_erase",
+      "what": "FlashRAM sector erase returns 0 at once",
+      "confirmed": "emulator: as s1_flash_page_io",
+      "vaddr": "0x80003B04",
+      "expect": ["0x27BDFFE8", "0x00042C00"],
+      "replace": ["0x03E00008", "0x00001025"]
+    },
+    {
+      "name": "s1_kids_club_flags",
+      "what": "Kids Club save flags getter returns 1: Hyper difficulty is always available",
+      "confirmed": "emulator: difficulty 3 accepted in a guest call",
+      "vaddr": "0x800280C4",
+      "expect": ["0x3C0E800B", "0x8DCEE504"],
+      "replace": ["0x03E00008", "0x24020001"]
+    },
+    {
+      "name": "s1_state",
+      "what": "jal Game_DoCopyProtection at the top of the game-state loop becomes jal s1_state_hook (guest: go straight to the Kids Club launcher; otherwise the original call)",
+      "confirmed": "emulator: tools/switcher_tests.py",
+      "vaddr": "0x8002B390",
+      "expect": ["0x0C00A3E8", "0x8C440000"],
+      "replace": ["jal s1_state_hook", "keep"]
+    },
+    {
+      "name": "s1_selector",
+      "what": "the launcher's load-and-call of the game-select module becomes jal s1_selector_hook (guest: player set-up and the requested launcher case, then results and return to the switcher; otherwise the original call)",
+      "confirmed": "emulator: tools/switcher_tests.py",
+      "vaddr": "0x8002F38C",
+      "expect": ["0x0C00A402"],
+      "replace": ["jal s1_selector_hook"]
+    }
+  ]
+}
