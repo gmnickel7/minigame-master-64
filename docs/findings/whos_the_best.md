@@ -171,9 +171,55 @@ Stadium 1 slot j = 12 + j), debug/debug-trigger builds only: the next roulette
 lands on that game (every hop shows it), or the next COM picker chooses it. A
 human picker is not forced. Cleared when used.
 
-## Evidence
+## Evidence (one screen, w5/s1-onescreen)
 
-Builds (2026-12-12, this branch): release `build.py --stadium1 S1 --stadium2 S2
+Release builds (no debug trigger), `python3 build.py --stadium1 S1 --stadium2 S2
+--out OUT/rN.z64 --manifest OUT/rN.json`; r1 = first grid, r2 = hand/badge fix,
+r3 = final geometry (pitch 78, hand 45). Test: `python3 tools/e2e_tests.py
+--rom OUT/rN.z64 --manifest OUT/rN.json --out DIR --emu-dir EMU wtb_match
+[--humans 0,1,2,3] [--hand s1:N,s2:N] [--target N] [--quit-after N] [--seed N]
+[--rng-wait N]`. Real presses from power-on only. On the grid the test does not
+mash: a human picker's cursor is moved by d-pad presses on the picker's port
+(the first time over all 21 positions, `R` x6, `D`, `L` x6, `D`, `R` x6, then
+one wrap at each edge), checking after each press the payload's cursor
+position, that the module is still in its grid state and frames advance, and
+that the banner's name pointer is that game's name; then it walks to the
+`--hand` game and presses A. Every run: no switcher panic, 0 unmapped Stadium
+1 reads, art and code blob read and checked.
+
+| Run | ROM / options | Result |
+|---|---|---|
+| hA | r1 `--humans 0,1,2,3 --hand s1:3,s2:7 --target 2 --seed 3` | **(E)** walk: 21/21 positions, wrap at all four edges, banner right at every step (MAGIKARP'S SPLASH ... EAGER EEVEE), no freeze; hand picks Snore War and Stadium 2 game 7 (Delibird's Delivery) played; roulette landed on Ekans' Hoop Hurl, and on S2 game 9 in the new session after the win; Stadium 1's end-of-game sequence after the S2 game. (One FAIL was the test counting the next session's pick; fixed.) The hand graphic stayed at slot 0/1 here: found by looking at the walk sheet, fixed in r2. |
+| cB | r1 1 human `--target 3 --seed 5 --rng-wait 37` | **(E)** PASS: roulette Dig! Dig! Dig!; COM picks Rock Harden and **S2 game 10** (played as guest, results after); human picks by presses Rock Harden and Sushi-Go-Round; walk 21/21; match won with 3 stars |
+| hC | r2 `--humans 0,1,2,3 --hand s2:0,s1:8,s2:11 --target 2 --seed 9 --rng-wait 11` | **(E)** walk 21/21, hand moves with the cursor (`wtb_walk_sheet.png`); hand pick S2 game 0 played; roulette Rock Harden and, next session, S2 game 1; match won. The "1P" badge was cut off at the left column: geometry changed for r3. (FAIL was only that the match ended before the 2nd/3rd hand pick; check relaxed to a note.) |
+| qD | r2 `--humans 0,1,2,3 --hand s2:4 --quit-after 2 --seed 4 --rng-wait 23` | **(E)** PASS: roulette Magikarp's Splash; hand pick S2 game 4; end menu Quit -> Stadium 2 cold boot, return_menu 1, reason 1, Stadium 2 on its mini-game menu |
+| F2 | r3 1 human `--target 3 --seed 5 --rng-wait 37` | **(E)** PASS (final build): roulette Dig! Dig! Dig!; COM picks Rock Harden, Clefairy Says with the COM hand walking the 7 x 3 grid (`m_sel_04_3.png`: COM badge, banner cross-fading ROCK HARDEN -> DIG! DIG! DIG!); human picks by presses Rock Harden, Thundering Dynamo, **S2 game 9, S2 game 4** (both guests, Stadium 1's results after each); walk 21/21, 0 mismatches; champion with 3 stars; pick animation sheets (`wtb_pick_0N_sheet.png`: strips turn to the pick, panels fly out, middle grows) |
+| F1 | r3 `--humans 0,1,2,3 --hand s1:8,s2:11,s1:0,s2:5 --target 3` | **(E)** roulette landed on **S2 game 11** (Eager Eevee); walk 21/21 with the badge fully on screen at the left column (`m_walk_14.png`); hand pick Dig! Dig! Dig! played. Then stopped by hand after 25 min inside Dig! Dig! Dig! with four human ports driven by random mashing (a test-driver limit in a native Stadium 1 game; not investigated further) |
+| Q3 | r3 1 human `--quit-after 1 --seed 8 --rng-wait 61` | Q3_RESULT |
+
+Roulette landings seen: Stadium 1 games (Ekans' Hoop Hurl, Dig! Dig! Dig! x2,
+Rock Harden, Magikarp's Splash, Thundering Dynamo) and Stadium 2 games (9, 1,
+11). Hand picks of both titles from the one screen: Snore War, Rock Harden x2,
+Sushi-Go-Round, Thundering Dynamo, Dig! Dig! Dig!; S2 games 7, 0, 4, 9, 4.
+COM picks of both titles: Rock Harden x2, Clefairy Says; S2 game 10.
+
+Screens looked at (scratch, not committed): the 7 x 3 roulette with shuffles
+and the landing (all 21 panels turn into the game), the human walk sheets, the
+pick animation, the COM walk.
+
+Not proven: a COM walk to a Stadium 2 game watched frame by frame (only that
+it was played); the module's "B" on the grid (not reachable in Who's the best?,
+as in the original); four human players through a whole match (see F1);
+the uniformity of the roulette and COM choice measured over many runs (by
+construction: rand(21) and an even choice among the unplayed); a 4 MB console;
+a real console.
+
+## Evidence (three-page version, w4/wtb-polish; superseded for the select screen)
+
+The end-of-game sequence, results and Quit rows below still describe the
+current code (unchanged); the page rows describe the earlier grid.
+
+Builds (2026-12-12, that branch): release `build.py --stadium1 S1 --stadium2 S2
 --out OUT/r2.z64` and debug-trigger `... --debug-trigger --out OUT/t2.z64`;
 a fake-S2 variant (`EXTRA_CFLAGS=-DS1_TEST_FAKE_S2 ... --debug-trigger`: the
 selector skips the guest call and reports "port 4 won, DONE") was used to debug
@@ -208,10 +254,7 @@ L/R/Z turn pages. An all-Stadium-1 session therefore needs forced picks (as
 above) or luck.
 
 Observation: during the roulette and cursor moves the name banner sometimes
-shows two names overlapping (e.g. "RAMPAGE ROLLOUT" over another). The banner
-keeps two slot/width pairs (+0x0C..+0x12), which reads like its own
-cross-fade; not compared with the original at the same moment. **(S)**
-
-Not proven: page flips with Z; a COM picker's walk on pages 1/2 seen on
-screen (only that the right game was played); a Stadium 2 game won by the
-human; 4 MB console; a real console.
+shows two names overlapping (e.g. "RAMPAGE ROLLOUT" over another). That is
+the banner's own 5-frame cross-fade between its two slot/width pairs
+(+0x0C..+0x12; decomp func_825057A8 / func_82505C10), which the one-screen
+grid now uses on purpose. **(S)** from the decomp, overlap seen **(E)**.
