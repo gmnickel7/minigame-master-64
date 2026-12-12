@@ -121,14 +121,18 @@ class Emulator:
     def __init__(self, rom_path: str, emu_dir: str | None = None, *, video: bool = True,
                  rdram_mb: int = 8, emumode: int = 1, save_dir: str | None = None,
                  verbose: bool = False, log_dma: bool = True, controllers=(1, 1, 1, 1),
-                 pause_at_start: bool = False):
+                 pause_at_start: bool = False, audio: str | None = None):
         """rom_path: any byte order. emumode: 0 pure interpreter, 1 cached
         interpreter (default; both support breakpoints), 2 dynarec (no breakpoints).
         video=False uses a null renderer (about 3x faster, no screenshots).
         pause_at_start: return before the first CPU instruction (needs emumode
         0 or 1) so breakpoints can be set that catch the boot code.
         save_dir: where the cartridge save file lives; default is a fresh temp
-        dir, so every run starts with a blank save."""
+        dir, so every run starts with a blank save.
+        audio: capture what the audio interface plays (plugin
+        mupen64plus-audio-capture.so) into this WAV file, written at close();
+        `audio_log` gets one (frame, sample_frames_total, n, rms, peak) row per
+        video frame (write_audio_log)."""
         emu_dir = os.path.abspath(emu_dir or os.environ.get("M64P_EMU_DIR")
                                   or os.path.join(os.path.dirname(__file__), "..", "emu"))
         self.emu_dir = emu_dir
@@ -208,7 +212,24 @@ class Emulator:
         else:
             self._null_gfx = self._load_plugin("mupen64plus-video-null.so")
             self._check(core.CoreAttachPlugin(_PLUGIN_GFX, self._null_gfx._handle), "attach null gfx")
-        self._check(core.CoreAttachPlugin(_PLUGIN_AUDIO, None), "attach dummy audio")
+        self.audio_path = os.path.abspath(audio) if audio else None
+        self.audio_log: list[tuple[int, int, int, float, int]] = []
+        self._audio = None
+        if audio:
+            self._audio = self._load_plugin("mupen64plus-audio-capture.so")
+            self._audio.harness_audio_open.argtypes = [C.c_char_p]
+            self._audio.harness_audio_window.restype = C.c_uint64
+            self._audio.harness_audio_window.argtypes = [C.POINTER(C.c_uint32), C.POINTER(C.c_double),
+                                                         C.POINTER(C.c_int32)]
+            self._audio.harness_audio_frequency.restype = C.c_uint32
+            self._audio.harness_audio_frequency.argtypes = [C.POINTER(C.c_uint32), C.POINTER(C.c_uint32)]
+            self._audio_raw = self.audio_path + ".raw"
+            if self._audio.harness_audio_open(self._audio_raw.encode()) != 0:
+                raise HarnessError("cannot write " + self._audio_raw)
+            self._aw = (C.c_uint32(), C.c_double(), C.c_int32())
+            self._check(core.CoreAttachPlugin(_PLUGIN_AUDIO, self._audio._handle), "attach audio capture")
+        else:
+            self._check(core.CoreAttachPlugin(_PLUGIN_AUDIO, None), "attach dummy audio")
         self.input = self._load_plugin("mupen64plus-input-harness.so")
         for port, present in enumerate(controllers):
             self.input.harness_set_present(port, int(bool(present)), 1)
@@ -269,6 +290,28 @@ class Emulator:
             self.core.CoreShutdown()
         except Exception:
             pass
+        if self._audio is not None:
+            self._audio.harness_audio_open(None)
+            self._finish_wav()
+
+    def _finish_wav(self):
+        """Raw capture -> WAV (16-bit stereo at the rate the game set)."""
+        raw = self._audio_raw
+        if not os.path.exists(raw):
+            return
+        rate = self._audio.harness_audio_frequency(None, None) or 32000
+        size = os.path.getsize(raw)
+        hdr = (b"RIFF" + struct.pack("<I", 36 + size) + b"WAVEfmt "
+               + struct.pack("<IHHIIHH", 16, 1, 2, rate, rate * 4, 4, 16)
+               + b"data" + struct.pack("<I", size))
+        with open(self.audio_path, "wb") as f, open(raw, "rb") as r:
+            f.write(hdr)
+            while True:
+                chunk = r.read(1 << 20)
+                if not chunk:
+                    break
+                f.write(chunk)
+        os.remove(raw)
 
     def _load_plugin(self, name):
         lib = C.CDLL(os.path.join(self.emu_dir, name))
@@ -319,6 +362,11 @@ class Emulator:
 
     def _on_vi(self):
         self.frame += 1
+        if self._audio is not None:
+            n, sq, pk = self._aw
+            total = self._audio.harness_audio_window(C.byref(n), C.byref(sq), C.byref(pk))
+            rms = (sq.value / (2 * n.value)) ** 0.5 if n.value else 0.0
+            self.audio_log.append((self.frame, total, n.value, rms, pk.value))
         if self.frame_hook:
             self.frame_hook(self)
         if self._frames_left is not None:
@@ -580,6 +628,53 @@ class Emulator:
         fr = self.frame_rgba()
         return hashlib.sha1(fr[2]).hexdigest() if fr else None
 
+    # --- audio --------------------------------------------------------------
+    @property
+    def audio_rate(self) -> int:
+        return self._audio.harness_audio_frequency(None, None) if self._audio is not None else 0
+
+    def audio_rms(self, lo: int, hi: int) -> float:
+        """RMS (16-bit units, both channels) of what was played in frames lo..hi-1."""
+        sq = n = 0.0
+        for fr, _t, k, rms, _p in self.audio_log:
+            if lo <= fr < hi:
+                sq += rms * rms * k
+                n += k
+        return (sq / n) ** 0.5 if n else 0.0
+
+    def write_audio_log(self, path: str, since_frame: int = 0):
+        """Tab-separated, one row per video frame: frame, sample frames played
+        so far (offset into the WAV), played this frame, RMS, peak."""
+        with open(path, "w") as f:
+            f.write("frame\tsample\tn\trms\tpeak\n")
+            for fr, total, k, rms, pk in self.audio_log:
+                if fr >= since_frame:
+                    f.write(f"{fr}\t{total}\t{k}\t{rms:.1f}\t{pk}\n")
+
+    # --- call log -------------------------------------------------------------
+    def trace_calls(self, addr: int, name: str, regs=("a0", "a1", "a2", "a3"), expect=None,
+                    log: list | None = None, extra=None):
+        """Log every execution of `addr` (a function entry) as
+        (frame, name, {reg: value}, ra) in `self.call_log` (or `log`).
+        expect: the instruction word that must be at addr (the RAM is shared by
+        two engines; a call is only logged when the expected code is there).
+        extra(emu) -> dict adds fields."""
+        if not hasattr(self, "call_log"):
+            self.call_log = []
+        dest = self.call_log if log is None else log
+
+        def cb(e, pc):
+            if expect is not None and e.read32(addr) != expect:
+                return False
+            rec = {"frame": e.frame, "fn": name, "ra": e.reg("ra")}
+            for r in regs:
+                rec[r] = e.reg(r)
+            if extra:
+                rec.update(extra(e))
+            dest.append(rec)
+            return False
+        self.add_exec_breakpoint(addr, cb)
+
     # --- DMA log ------------------------------------------------------------
     def write_dma_log(self, path: str, since: int = 0):
         """Tab-separated: frame, cart offset, RAM address, length, pc, ra, sp."""
@@ -600,10 +695,12 @@ def _main(argv):
     ap.add_argument("--dma-log", action="store_true")
     ap.add_argument("--no-video", action="store_true")
     ap.add_argument("--rdram-mb", type=int, default=8)
+    ap.add_argument("--audio", action="store_true", help="write audio.wav and audio.tsv")
     a = ap.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
     t0 = time.time()
-    with Emulator(a.rom, a.emu_dir, video=not a.no_video, rdram_mb=a.rdram_mb) as emu:
+    with Emulator(a.rom, a.emu_dir, video=not a.no_video, rdram_mb=a.rdram_mb,
+                  audio=os.path.join(a.out, "audio.wav") if a.audio else None) as emu:
         step = a.shot_every or a.frames
         while emu.frame < a.frames:
             emu.run_frames(min(step, a.frames - emu.frame))
@@ -613,6 +710,8 @@ def _main(argv):
         print(f"{emu.frame} frames in {dt:.1f}s ({emu.frame / dt:.1f} fps), {len(emu.dma_log)} DMAs")
         if a.dma_log:
             emu.write_dma_log(os.path.join(a.out, "dma.tsv"))
+        if a.audio:
+            emu.write_audio_log(os.path.join(a.out, "audio.tsv"))
 
 
 if __name__ == "__main__":
