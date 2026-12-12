@@ -90,12 +90,15 @@ void nopak_main(void) {
         }
     }
 
-    /* Plain NTSC 320 x 240 non-interlaced mode. */
+    /* Plain NTSC 320 x 240 non-interlaced mode.  The vertical interrupt line
+     * is a normal one (2) although nothing listens (the MI mask is clear):
+     * mupen64plus schedules no vertical retrace at all while V_INTR is past
+     * V_SYNC, which freezes its video output and frame counting. */
     IO_WRITE(VI_ORIGIN, FB & 0x00FFFFFF);
     IO_WRITE(VI_WIDTH, W);
-    IO_WRITE(VI_V_INTR, 0x3FF);
     IO_WRITE(VI_BURST, 0x03E52239);
     IO_WRITE(VI_V_SYNC, 0x20D);
+    IO_WRITE(VI_V_INTR, 2);
     IO_WRITE(VI_H_SYNC, 0x00000C15);
     IO_WRITE(VI_LEAP, 0x0C150C15);
     IO_WRITE(VI_H_VIDEO, 0x006C02EC);

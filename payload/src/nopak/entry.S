@@ -17,7 +17,7 @@ nopak_header:
     .word   0, 0, 0, 0
     .globl nopak_entry
 nopak_entry:                         /* +0x18 */
-    mtc0    $zero, $12               /* Status: interrupts off */
-    lui     $sp, 0x8028              /* own stack, well inside 4 MB */
+    lui     $sp, 0x8028              /* own stack, well inside 4 MB; the boot
+                                        code left interrupts off */
     j       nopak_main
      nop
