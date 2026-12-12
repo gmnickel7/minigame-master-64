@@ -18,10 +18,28 @@ sys.path.insert(0, os.path.dirname(HERE))
 from builder.crc import write_checksum  # noqa: E402
 
 
-def patched_rom(src: str, out: str, patches) -> str:
+FILL_PATTERN = b"FIT64 RECLAIMED "     # 16 bytes, written over spans under test
+
+
+def load_fill(path, tiers=("A",)):
+    """[start, end) spans of a tables/s2_reclaim.json to overwrite in a test ROM."""
+    doc = json.load(open(path))
+    return [(int(r["start"], 16), int(r["end"], 16)) for r in doc["spans"] if r.get("tier", "A") in tiers]
+
+
+def fill_hits(extents, fills):
+    """Read extents that touch a filled span (should be none)."""
+    return [[f"{s:#x}", f"{e:#x}"] for s, e in extents if any(a < e and s < b for a, b in fills)]
+
+
+def patched_rom(src: str, out: str, patches, fills=()) -> str:
     """Write a scratch copy of `src` with (rom_offset, expected, new) word
-    patches and a recomputed header checksum. `expected` may be None."""
+    patches and a recomputed header checksum. `expected` may be None.
+    `fills` are [start, end) spans overwritten with FILL_PATTERN."""
     rom = bytearray(open(src, "rb").read())
+    for a, b in fills:
+        n = b - a
+        rom[a:b] = (FILL_PATTERN * (n // 16 + 1))[:n]
     for off, old, new in patches:
         have = struct.unpack_from(">I", rom, off)[0]
         if old is not None and have != old:
