@@ -39,6 +39,11 @@
 #define FOREIGN_FIRST   12      /* 12..20 = Stadium 1 games, see s2_host.c   */
 #define FOREIGN_COUNT   9
 
+/* Tie-break quiz header: text bank 57, entry 617 + game id. */
+#define S2_QUIZ_TITLE_BANK  57
+#define S2_QUIZ_TITLE_FIRST 617
+#define S1_NAME_SIZE        32      /* bytes per name in s2_s1_game_names   */
+
 /* Values a mini-game module returns to the launcher. */
 #define GAME_RET_FREE_PLAY_DONE 0
 #define GAME_RET_QUIT           1

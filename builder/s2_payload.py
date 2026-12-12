@@ -101,3 +101,60 @@ def place_resident(image: bytearray, resident: bytes, base: int = 0) -> None:
     if span.count(0xFF) != len(span):
         raise payload.PayloadError("the ROM span for the resident image is not padding")
     image[lo:lo + len(resident)] = resident
+
+
+# --- build-time configuration --------------------------------------------------
+# Stadium 1 (USA v1.0, z64 order): the Kids Club text holds the nine game names
+# in selector order (= launcher ids 12..20), NUL-terminated, right after the
+# COM level names.  Checked by fingerprint, so no game text lives here.
+S1_NAMES_ROM = 0x791B90
+S1_NAMES_SHA1 = "fe76bfd2eb40760dee891418c56e71ef52f453ad"   # the 9 names with their NULs
+S1_NAME_SIZE = 32                # s2.h S1_NAME_SIZE
+S2_FOREIGN_COUNT = 9
+S2_GAMES_MAX = 21
+
+
+def s1_game_names(s1_z64: bytes) -> list[bytes]:
+    """The nine Stadium 1 game names (ids 12..20), restyled the way Stadium 2
+    writes its own (FURRET's FROLIC): "'S " -> "'s "."""
+    block = s1_z64[S1_NAMES_ROM:S1_NAMES_ROM + 0x100]
+    names = block.split(b"\0")[:S2_FOREIGN_COUNT]
+    joined = b"\0".join(names) + b"\0"
+    import hashlib
+    if len(names) != S2_FOREIGN_COUNT or hashlib.sha1(joined).hexdigest() != S1_NAMES_SHA1:
+        raise payload.PayloadError("Stadium 1 game names not found where expected (v1.0 only)")
+    out = []
+    for n in names:
+        n = n.replace(b"'S ", b"'s ")
+        if len(n) >= S1_NAME_SIZE:
+            raise payload.PayloadError("Stadium 1 game name too long")
+        out.append(n)
+    return out
+
+
+def configure(blob: payload.Payload, s1_z64: bytes | None = None,
+              champion_games: int = 12, hand_pick_games: int = 12) -> payload.Payload:
+    """Return the blob with its build-time data filled in.
+
+    champion_games / hand_pick_games: 12 keeps Mini-Game Champion's pick exactly
+    as the original; 21 lets the roulette (and the hand pick) land on Stadium 1
+    games.  Use 21 only together with a select screen that can show ids 12..20
+    (select-page).  s1_z64: the user's Stadium 1 ROM, for the tie-break quiz
+    header of Stadium 1 games (without it the original text is shown)."""
+    for n in (champion_games, hand_pick_games):
+        if n not in (12, S2_GAMES_MAX):
+            raise payload.PayloadError("games must be 12 or 21")
+    if hand_pick_games > champion_games:
+        raise payload.PayloadError("hand pick cannot have more games than the roulette")
+    data = bytearray(blob.data)
+
+    def put(sym: str, raw: bytes) -> None:
+        at = blob.symbols[sym] - S2_PAYLOAD_BASE
+        data[at:at + len(raw)] = raw
+
+    put("s2_cfg_champion_games", bytes([champion_games]))
+    put("s2_cfg_hand_pick_games", bytes([hand_pick_games]))
+    if s1_z64 is not None:
+        table = b"".join(n.ljust(S1_NAME_SIZE, b"\0") for n in s1_game_names(s1_z64))
+        put("s2_s1_game_names", table)
+    return payload.Payload(blob.name, bytes(data), dict(blob.symbols))

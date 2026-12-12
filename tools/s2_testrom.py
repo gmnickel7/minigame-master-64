@@ -55,7 +55,8 @@ def standin_config(guest: int | None = None, ports: str = "HCCC", diff: int = 1,
 
 
 def build(src: str, out: str, config: bytes = bytes(0x20),
-          only: set[str] | None = None) -> dict:
+          only: set[str] | None = None, s1: str | None = None,
+          champion_games: int = 12, hand_pick_games: int = 12) -> dict:
     out_path = Path(out).resolve()
     if REPO in out_path.parents:
         raise SystemExit("refusing to write a ROM inside the repository")
@@ -64,6 +65,8 @@ def build(src: str, out: str, config: bytes = bytes(0x20),
         raise SystemExit("not Pokemon Stadium 2 (USA)")
 
     blob = s2_payload.build()
+    s1_img = rom.to_z64(Path(s1).read_bytes()) if s1 else None
+    blob = s2_payload.configure(blob, s1_img, champion_games, hand_pick_games)
     standin = s2_payload.build_engine("s2_standin", STANDIN_BASE)
     if standin.symbols["payload_end"] > STANDIN_LIMIT:
         raise SystemExit("stand-in switcher is too large")
@@ -98,11 +101,15 @@ def main() -> int:
     ap.add_argument("--winners", default="0000")
     ap.add_argument("--native-game", type=int, default=5)
     ap.add_argument("--only", help="comma-separated hook names to apply")
+    ap.add_argument("--s1", help="Stadium 1 ROM: Stadium 1 game names for the quiz header")
+    ap.add_argument("--champion-games", type=int, default=12, choices=(12, 21))
+    ap.add_argument("--hand-pick-games", type=int, default=12, choices=(12, 21))
     args = ap.parse_args()
     cfg = standin_config(args.guest, args.ports, args.diff, args.mode, args.call,
                          args.status, args.winners, args.native_game)
     info = build(args.stadium2, args.out, cfg,
-                 set(args.only.split(",")) if args.only else None)
+                 set(args.only.split(",")) if args.only else None, args.s1,
+                 args.champion_games, args.hand_pick_games)
     print("hooks: " + ", ".join(info["hooks"]))
     print("payload: %d bytes, 0x%08X..0x%08X" % (info["payload_size"],
           s2_payload.S2_PAYLOAD_BASE, info["payload_end"]))
