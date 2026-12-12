@@ -122,8 +122,8 @@ menu; it now looks for the menu's gold box in two bands. Not a ROM fault.
 
 ## What is not proven / known gaps
 
-- **Who's the best?**: superseded by docs/findings/whos_the_best.md (21 games in
-  three pages of Stadium 1's grid, Stadium 1's own results and champion ceremony
+- **Who's the best?**: superseded by docs/findings/whos_the_best.md (21 games on
+  one 7x3 screen in Stadium 1's style (w5/s1-onescreen; earlier three pages), Stadium 1's own results and champion ceremony
   after Stadium 2 games, full matches and Quit **(E)**).
 - **Champion**: superseded, see "Verification (champ-verify)" below: full
   matches to 7 and 5 tokens, hand pick from page 2, CPU walk to a Stadium 1

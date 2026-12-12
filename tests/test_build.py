@@ -221,7 +221,8 @@ class DevBuild(unittest.TestCase):
         self.assertEqual(image[at:at + len(s1_payload.data)], s1_payload.data)
         art = int(s1_art["rom"], 16)
         self.assertEqual(self.image[art:art + s1_art["size"]],
-                         art_s1.build_select_art(self.s1.data, self.s2.data))
+                         art_s1.build_select_art(self.s1.data, self.s2.data,
+                                                 payload.load_overlay("s1")))
         at = cbm.RESIDENT_S2_BASE - cbm.RESIDENT_BASE
         self.assertEqual(image[at + 0x38:at + 0x3C], b"S2MG")
         # No-Pak screen: where the 4 MB branch of the installer reads it.

@@ -22,7 +22,12 @@ TEST is one of
                 game was picked and played as Stadium 1's guest
     wtb_match   Who's the best? to the win target (--target), picks forced with
                 --picks s2:N,s1:N on a --debug-trigger build; --quit-after N
-                chooses Quit in the end menu after game N instead
+                chooses Quit in the end menu after game N instead.  On the
+                one-screen 7x3 grid a human picker is driven by presses: the
+                first time the cursor visits all 21 positions (checked), then
+                it walks to the next --hand game (s1:N,s2:N) and presses A.
+                --humans 0,1,2,3 joins more players; --rng-wait N varies the
+                session's random numbers (roulette landing)
     nopak       4 MB console: the Expansion Pak screen
     grid        the one select screen: every slot reached, every direction from
                 every slot (D-pad, stick), then 12 Stadium 2 slots + one Stadium 1 slot (--ids) launched
@@ -720,11 +725,45 @@ def test_wtb_play(args) -> int:
 # Who's the best? over 21 games (wtb-polish).  These two tests may use the
 # debug trigger (a --debug-trigger build) to force what the roulette or a COM
 # picker lands on; on a release build they play whatever is picked.
-V_SEL_PAGE = S1_VARS + 0x20
+V_SEL_POS = S1_VARS + 0x20               # grid position under the cursor (0..20)
+V_SEL_PATCHED = S1_VARS + 0x30
 V_LAST_GAME = S1_VARS + 0x38
 V_ART_OK = S1_VARS + 0x3C
 V_RESULTS_RUNS = S1_VARS + 0x44
+V_MOVES = S1_VARS + 0x40
 V_RESULTS_CODE = S1_VARS + 0x48
+F39_STATE = 0xA26C
+F39_PANEL0 = 0xA240                      # panel *; +2 s16 = 2 while the grid takes input
+K_PICKER = 0xFA48
+K_IS_COM = 0xFA30
+COLS = 7                                 # the one-screen grid: 7 x 3, row-major
+
+
+def grid_game(pos: int) -> int:
+    """Combined id of the game at a grid position: Stadium 1's nine first."""
+    return 12 + pos if pos < 9 else pos - 9
+
+
+def grid_pos(g: int) -> int:
+    return g - 12 if g >= 12 else g + 9
+
+
+def grid_path(src: int, dst: int) -> str:
+    """Presses (U/D/L/R) from grid position src to dst, shortest with wrap."""
+    out = ""
+    dc = (dst % COLS - src % COLS) % COLS
+    out += "R" * dc if dc <= COLS // 2 else "L" * (COLS - dc)
+    dr = (dst // COLS - src // COLS) % 3
+    out += "D" * dr if dr <= 1 else "U"
+    return out
+
+
+GRID_STEP = {"R": (0, 1), "L": (0, -1), "D": (1, 0), "U": (-1, 0)}
+
+
+def grid_after(pos: int, key: str) -> int:
+    dr, dc = GRID_STEP[key]
+    return ((pos // COLS + dr) % 3) * COLS + (pos % COLS + dc) % COLS
 K_STARS = 0xFA40
 K_OVERLAY_STATE = 0xFC40
 DEBUG_CMD = ST + 4
@@ -748,7 +787,11 @@ def _parse_picks(text: str | None) -> list[int]:
 
 
 def _wtb_setup(s: Session, level: int, target: int, first_pick: int | None = None,
-               orig: bool = False):
+               orig: bool = False, humans=(0,), rng_wait: int = 0):
+    """Power-on to the Who's the best? roulette.  humans: ports that join
+    (port 0 always; with all four the COM level screen is skipped).
+    rng_wait: frames on the top menu first (the session's random seed takes
+    the CPU count when the mode starts, so this varies the roulette)."""
     if orig:
         # the unmodified Stadium 1 (docs/findings/harness.md): power-on to
         # Kids Club's "Pick a game / Who's the best?", then the lower button
@@ -764,15 +807,25 @@ def _wtb_setup(s: Session, level: int, target: int, first_pick: int | None = Non
         s.keys("A", wait=10)              # WHO'S THE BEST?
     else:
         s.to_top_menu()
+        if rng_wait:
+            s.emu.run_frames(rng_wait)
         s.keys("D", wait=110)
         s.keys("A", wait=140)
         s.keys("A", wait=10)              # WHO'S THE BEST?
     s.emu.run_frames(600)
     s.shot("m_player_screen")
+    others = [p for p in humans if p != 0]
+    if others:
+        s.keys("U", wait=40)              # "Who wants to play?" row
+        for p in others:
+            s.emu.press(H.A, port=p, after=40)
+        s.keys("D", wait=40)
+        s.shot("m_players_joined")
     s.keys("A", wait=120)                 # Ready! -> COM LEVEL (cursor on Normal)
-    moves = 1 - level
-    s.keys(("D" if moves > 0 else "U") * abs(moves), wait=40)
-    s.keys("A", wait=120)                 # -> win target (3)
+    if len(set(humans) | {0}) < 4:
+        moves = 1 - level
+        s.keys(("D" if moves > 0 else "U") * abs(moves), wait=40)
+        s.keys("A", wait=120)             # -> win target (3)
     d = target - 3
     s.keys(("U" if d > 0 else "D") * abs(d), wait=30)
     s.shot("m_win_target")
@@ -785,6 +838,94 @@ def _wtb_setup(s: Session, level: int, target: int, first_pick: int | None = Non
 def _kids(s: Session):
     k = s.emu.read32(G_FRAGMENTS_S1 + F2_S1 * 8)
     return k if 0x80000000 <= k < 0x80400000 else None
+
+
+def _h16(emu, addr: int) -> int:
+    return struct.unpack(">h", emu.read(addr, 2))[0]
+
+
+def _cstr(emu, addr: int) -> str:
+    raw = emu.read(addr & 0x9FFFFFFF | 0x80000000, 40)
+    return raw.split(b"\0")[0].decode("latin-1")
+
+
+def _banner(emu, fv: int) -> tuple[int, str]:
+    """(name pointer, text) the select screen's banner holds for its slot."""
+    slot = _h16(emu, fv + 0xA28E)
+    ptr = emu.read32(fv + 0xA4B0 + 4 * slot) if slot in (0, 1) else 0
+    return ptr, (_cstr(emu, ptr) if 0x80000000 <= ptr < 0xC0000000 else "?")
+
+
+def _name_ptr(emu, g: int) -> int:
+    """Where the payload takes game g's name from (s1_grid_ovl.c name_of)."""
+    if g < 12:
+        return 0xA07A0000 + 0x18008 + 32 * g
+    return emu.read32(S1_VARS + 0x4C + 36 * 4 + 4 * (g - 12))
+
+
+class HumanGrid:
+    """A human picker on the one-screen grid: the first time, the cursor visits
+    all 21 positions (and wraps at each edge), checking position, banner name
+    and that the screen keeps running; every time, it walks to the next hand
+    pick (--hand) or a random position and presses A."""
+
+    def __init__(self, s: Session, hand: list[int], walk: bool = True):
+        self.s, self.hand, self.walk = s, list(hand), walk
+        self.walked = False
+        self.expect: list[int] = []        # games picked by hand, in order
+        self.visited: set[int] = set()
+        self.errors = 0
+
+    def press(self, port: int, key: str, fv: int, pos: int, tag: str) -> int:
+        emu = self.s.emu
+        f0 = emu.frame
+        emu.press(GRID_KEY[key], port=port, hold=3, after=14)
+        want = grid_after(pos, key)
+        got = emu.read32(V_SEL_POS)
+        state = _h16(emu, fv + F39_STATE)
+        ptr, text = _banner(emu, fv)
+        ok = got == want and state == 5 and emu.frame > f0 and ptr == _name_ptr(emu, grid_game(want))
+        if not ok:
+            self.errors += 1
+        self.visited.add(got)
+        self.s.log("    %s %s -> pos %d (want %d) state %d banner %r %s" % (
+            tag, key, got, want, state, text, "" if ok else "  <-- mismatch"))
+        return got
+
+    def run(self, fv: int, port: int):
+        s, emu = self.s, self.s.emu
+        for _ in range(60):                # the panels flip in first
+            p0 = emu.read32(fv + F39_PANEL0)
+            if 0x80000000 <= p0 < 0x80800000 and _h16(emu, p0 + 2) == 2:
+                break
+            emu.run_frames(10)
+        pos = emu.read32(V_SEL_POS)
+        s.log("  [%d] human picker port %d on the grid at %d (%s)" % (
+            emu.frame, port, pos, game_name(grid_game(pos))))
+        s.shot("m_grid_human_%d" % emu.frame)
+        if self.walk and not self.walked:
+            self.walked = True
+            self.visited.add(pos)
+            keys = grid_path(pos, 0) + "RRRRRRDLLLLLLDRRRRRR" + "RDLU"
+            for i, key in enumerate(keys):
+                pos = self.press(port, key, fv, pos, "walk")
+                s.shot("m_walk_%02d" % i)
+            s.sheet("wtb_walk_sheet", [x for x in s.shots if "/m_walk_" in x], cols=7)
+        target = grid_pos(self.hand.pop(0)) if self.hand else s.rnd.randrange(21)
+        for key in grid_path(pos, target):
+            pos = self.press(port, key, fv, pos, "to pick")
+        s.shot("m_hand_pick_%02d" % (len(self.expect) + 1))
+        self.expect.append(grid_game(pos))
+        s.log("  [%d] port %d presses A on %s" % (emu.frame, port, game_name(grid_game(pos))))
+        emu.press(H.A, port=port, hold=3, after=2)
+        n = len(self.expect)
+        for i in range(8):                 # the pick: strips turn, panels fly out
+            emu.run_frames(5)
+            s.shot("m_picked_%02d_%d" % (n, i))
+        s.sheet("wtb_pick_%02d_sheet" % n, [x for x in s.shots if "/m_picked_%02d_" % n in x], cols=4)
+
+
+GRID_KEY = {"R": H.D_RIGHT, "L": H.D_LEFT, "U": H.D_UP, "D": H.D_DOWN}
 
 
 def test_wtb_match(args) -> int:
@@ -804,15 +945,20 @@ def test_wtb_match(args) -> int:
         emu.add_exec_breakpoint(s.sym["s1_wtb_results"],
                                 lambda e, pc: (w.add("s1_results"), False)[1])
     picks = _parse_picks(args.picks)
+    hand = _parse_picks(args.hand)
+    humans = sorted({0} | {int(x) for x in (args.humans or "0").split(",") if x != ""})
     debug = bool(s.manifest.get("debug_trigger") or s.manifest.get("debug"))
     if picks and (orig or not debug):
         s.check(False, "--picks needs a --debug-trigger build")
         return s.finish(args.name or "wtb_match")
-    # --s1-only: no L/R/Z in the mashed input, so a human picker stays on
-    # Stadium 1's page (for the comparison with the unmodified Stadium 1)
+    # --s1-only: no L/R/Z in the mashed input (the comparison with the
+    # unmodified Stadium 1)
     choices = [H.A, H.A, H.B, 0, H.A | H.D_UP, H.D_LEFT, H.D_RIGHT, H.D_DOWN, H.A,
                H.C_LEFT, H.C_RIGHT, 0] if args.s1_only else None
-    _wtb_setup(s, args.level, args.target or 3, picks[0] if picks else None, orig)
+    grid = HumanGrid(s, hand, walk=not orig)
+    _wtb_setup(s, args.level, args.target or 3, picks[0] if picks else None, orig, humans,
+               args.rng_wait)
+    s.log("  humans on ports %s" % humans)
     k = _kids(s)
     mode = struct.unpack(">h", emu.read(k + K_MODE, 2))[0] if k else None
     s.check(mode == 1, "Kids Club in Who's the best? mode (K_MODE %s)" % mode)
@@ -820,7 +966,14 @@ def test_wtb_match(args) -> int:
     flow: list = []                       # per game: overlay states seen, in order
     last_ov = 0
     sel_slot, sel_seen, pending = -1, False, False
-    frames, started, shots, s1_start, sel_shots, flip = 0, set(), 0, [], 0, None
+    frames, started, shots, s1_start, sel_shots = 0, set(), 0, [], 0
+    roulettes: list[int] = []             # games the first-game roulette landed on
+    pick_frames: list[int] = []
+    champ_stars = None
+    roulette_now = False
+    hand_picks: list[int] = []            # (expected, got) checked at each human pick
+    human_now = False
+    max_pos_seen = -1
     champion = quit_sent = False
     champ_emu_frame = 0
     end_frame = None
@@ -838,7 +991,27 @@ def test_wtb_match(args) -> int:
         call = w.last("guest_call")
         if call is not None and call["cb"]["target"] == 2:
             in_s2 = not any(ev["kind"] == "guest_return" for ev in w.events[w.events.index(call):])
-        if 1 <= ov <= 5 and not in_s2:   # 6 = finished; it stays until the next game
+        fv0 = emu.read32(G_FRAGMENTS_S1 + F39_S1 * 8)
+        grid_up = (not orig and not in_s2 and k and 0x80000000 <= fv0 < 0x80400000
+                   and emu.read32(V_SEL_PATCHED) == 1 and _h16(emu, fv0 + F39_STATE) in (0, 5, 6, 7))
+        if grid_up:
+            # the select screen's grid: no mashing; a human picker is driven
+            # by HumanGrid, the roulette and a COM picker run by themselves
+            picker = _h16(emu, k + K_PICKER)
+            st5 = _h16(emu, fv0 + F39_STATE) == 5
+            if st5:
+                max_pos_seen = max(max_pos_seen, emu.read32(V_SEL_POS))
+            if picker < 0 and st5 and not roulette_now:
+                roulette_now = True
+                s.shot("m_roulette_%02d" % (len(played) + 1))
+            if st5 and 0 <= picker <= 3 and _h16(emu, k + K_IS_COM + 2 * picker) == 0 \
+                    and not human_now:
+                human_now = True
+                grid.run(fv0, picker)
+            else:
+                emu.run_frames(30)
+            frames += 30
+        elif 1 <= ov <= 5 and not in_s2:   # 6 = finished; it stays until the next game
             # Stadium 1's end-of-game overlay: A only (B/Down would reach Quit)
             if ov == 3 and args.quit_after and len(played) >= args.quit_after and not quit_sent:
                 emu.run_frames(30)
@@ -855,7 +1028,7 @@ def test_wtb_match(args) -> int:
             if args.verbose:
                 s.shot("m_ov_%05d_s%d" % (emu.frame, ov))
         else:
-            s.mash(60, choices=choices)
+            s.mash(60, ports=tuple(humans), choices=choices)
             frames += 60
         if k and ov != last_ov:
             if ov != 0:
@@ -895,22 +1068,16 @@ def test_wtb_match(args) -> int:
             if g >= 12:
                 s1_start = [emu.frame + 300, emu.frame + 650]
             played.append(g)
-            s.log("  [%d] pick %d: %s" % (emu.frame, len(played), game_name(g)))
+            pick_frames.append(emu.frame)
+            how = "roulette" if roulette_now else "human" if human_now else "COM"
+            s.log("  [%d] pick %d (%s): %s" % (emu.frame, len(played), how, game_name(g)))
             s.shot("m_pick_%02d" % len(played))
+            if roulette_now:
+                roulettes.append(g)
+            if human_now and grid.expect:
+                hand_picks.append((grid.expect[-1], g))
+            roulette_now = human_now = False
         fv = emu.read32(G_FRAGMENTS_S1 + F39_S1 * 8)
-        if not orig and not args.s1_only and flip is None and k and 0x80000000 <= fv < 0x80400000 \
-                and struct.unpack(">h", emu.read(k + 0xFA48, 2))[0] == 0 \
-                and struct.unpack(">h", emu.read(fv + 0xA26C, 2))[0] == 5:
-            # a human picker's grid: R, R, L must turn the pages 0/1/2
-            emu.run_frames(60)
-            pages = [emu.read32(V_SEL_PAGE)]
-            s.shot("m_flip_0")
-            for i, key in enumerate("rrl"):
-                s.keys(key, wait=40)
-                pages.append(emu.read32(V_SEL_PAGE))
-                s.shot("m_flip_%d" % (i + 1))
-            flip = pages
-            s.log("  human picker's pages after R, R, L: %s" % pages)
         if not in_s2 and 0x80000000 <= fv < 0x80400000 and sel_shots < 4 * (len(played) + 1) \
                 and frames % 120 == 0:
             s.shot("m_sel_%02d_%d" % (len(played) + 1, sel_shots % 4))
@@ -931,6 +1098,7 @@ def test_wtb_match(args) -> int:
                 shots += 1
                 if max(stars) >= (args.target or 3) and not champion:
                     champion = True
+                    champ_stars = list(stars)
                     end_frame = frames
                     champ_emu_frame = emu.frame
         if champion and ov == 3 and "m_champion" not in " ".join(s.shots):
@@ -939,7 +1107,8 @@ def test_wtb_match(args) -> int:
             break
         if quit_sent and w.last("cold_boot") and w.last("cold_boot")["engine"] == 2:
             break
-    s.result.update(picks=played, stars=stars, events=w.events, flow=flow)
+    s.result.update(picks=played, stars=stars, events=w.events, flow=flow, roulettes=roulettes,
+                    hand_picks=hand_picks, walk_visited=sorted(grid.visited))
     s.log("  played: %s" % [game_name(g) for g in played])
     s.log("  end-of-game overlay states per game: %s" % flow)
     if orig:
@@ -949,7 +1118,8 @@ def test_wtb_match(args) -> int:
     # start a new session (Play again); only the match that was won counts.
     s2_calls = [ev for ev in w.events if ev["kind"] == "guest_call" and ev["cb"]["target"] == 2
                 and (not champion or ev.get("frame", 0) <= champ_emu_frame)]
-    s2_played = [g for g in played if g < 12]
+    s2_played = [g for g, fr in zip(played, pick_frames) if g < 12
+                 and (not champion or fr <= champ_emu_frame)]
     s.check(emu.read32(V_ART_OK) == 1, "Stadium 2 select art read and its magic checked")
     s.check(not w.last("panic"), "no switcher panic")
     s.check(emu.read32(S1_UNMAPPED) == 0, "no unmapped Stadium 1 reads (%d)" % emu.read32(S1_UNMAPPED))
@@ -966,10 +1136,23 @@ def test_wtb_match(args) -> int:
         res = next((x for x in w.events[i:] if x["kind"] == "s1_results"), None)
         s.check(res is not None, "Stadium 1's end-of-game sequence ran after Stadium 2 game %d"
                 % ev["cb"]["native"])
-    if flip is not None:
-        p0 = flip[0]
-        s.check(flip[1:] == [(p0 + 1) % 3, (p0 + 2) % 3, (p0 + 1) % 3],
-                "a human picker turns the pages with R and L: %s" % flip)
+    s.check(emu.read32(V_SEL_PATCHED) == 1, "the select screen ran as the one-screen 21-game grid")
+    s.log("  roulette landed on: %s" % [game_name(g) for g in roulettes])
+    s.log("  highest grid position seen under a cursor: %d" % max_pos_seen)
+    if grid.walked:
+        s.check(len(grid.visited) == 21 and grid.errors == 0,
+                "a human picker's cursor visited all 21 positions with wrap at every edge, "
+                "banner name right each step, screen kept running (%d visited, %d mismatches)"
+                % (len(grid.visited), grid.errors))
+    for want, got in hand_picks:
+        s.check(want == got, "human pick by presses: wanted %s, played %s"
+                % (game_name(want), game_name(got)))
+    if hand:
+        turns = sum(1 for g, fr in zip(played, pick_frames) if not champion or fr <= champ_emu_frame)
+        if len(hand_picks) < len(hand):
+            s.log("  note: %d of %d --hand picks made; the match had %d picks in all"
+                  % (len(hand_picks), len(hand), turns))
+        s.check(len(hand_picks) >= 1, "at least one --hand pick was made")
     if args.quit_after:
         cold = w.last("cold_boot")
         s.check(quit_sent, "end menu reached and Quit chosen")
@@ -981,7 +1164,8 @@ def test_wtb_match(args) -> int:
             s.shot("m_back_in_s2")
             s.check(emu.read32(S2_STATE) == 10, "Stadium 2 back in its mini-game menu")
     else:
-        s.check(champion, "a player reached the win target %d: stars %s" % (args.target or 3, stars))
+        s.check(champion, "a player reached the win target %d: stars %s"
+                % (args.target or 3, champ_stars or stars))
         s.check(emu.read32(V_RESULTS_RUNS) >= len(s2_calls), "results runs %d"
                 % emu.read32(V_RESULTS_RUNS))
     return s.finish(args.name or "wtb_match")
@@ -1768,10 +1952,14 @@ def main() -> int:
                     "the first Stadium 2 game")
     ap.add_argument("--picks", help="wtb_match: forced picks, e.g. s2:10,s1:7 (debug-trigger builds)")
     ap.add_argument("--quit-after", type=int, default=0, help="wtb_match: Quit after game N")
-    ap.add_argument("--s1-only", action="store_true", help="wtb_match: no page flips in the "
+    ap.add_argument("--s1-only", action="store_true", help="wtb_match: no L/R/Z in the "
                     "mashed input")
+    ap.add_argument("--hand", help="wtb_match: games human pickers pick by presses, in order, "
+                    "e.g. s1:3,s2:7 (then random positions)")
+    ap.add_argument("--rng-wait", type=int, default=0, help="wtb_match: frames on the top menu "
+                    "before the mode starts (varies the session's random numbers)")
     ap.add_argument("--target", type=int, help="champ_full: coin target 5..9; wtb_match: win target (default 3)")
-    ap.add_argument("--humans", help="champ_full: human ports, comma separated (default 0)")
+    ap.add_argument("--humans", help="champ_full / wtb_match: human ports, comma separated (default 0)")
     ap.add_argument("--hand-s1", action="store_true", help="champ_full: a human hand pick "
                     "takes a Stadium 1 game")
     ap.add_argument("--hand-slot", type=int, default=4, help="champ_full/quit: Stadium 1 game 0..8 to pick")
