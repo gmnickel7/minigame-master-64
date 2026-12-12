@@ -22,7 +22,12 @@ TEST is one of
                 game was picked and played as Stadium 1's guest
     wtb_match   Who's the best? to the win target (--target), picks forced with
                 --picks s2:N,s1:N on a --debug-trigger build; --quit-after N
-                chooses Quit in the end menu after game N instead
+                chooses Quit in the end menu after game N instead.  On the
+                one-screen 7x3 grid a human picker is driven by presses: the
+                first time the cursor visits all 21 positions (checked), then
+                it walks to the next --hand game (s1:N,s2:N) and presses A.
+                --humans 0,1,2,3 joins more players; --rng-wait N varies the
+                session's random numbers (roulette landing)
     nopak       4 MB console: the Expansion Pak screen
 
 Everything written (screenshots, logs, savestates) goes to --out, outside the
