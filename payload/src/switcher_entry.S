@@ -186,6 +186,25 @@ switcher_flush_dcache:
     jr      $ra
      nop
 
+/* void switcher_inval_icache_range(u32 start, u32 len): Hit_Invalidate_I on
+ * every line of [start, start + len).  The index flush below already empties
+ * the whole cache; this one names the addresses, which is what Project64's
+ * recompiler needs to drop code it compiled there (it maps each hit op to its
+ * own line and an index op to 0x80000000 + index).  See emulators.md. */
+    .globl switcher_inval_icache_range
+switcher_inval_icache_range:
+    beqz    $a1, 2f
+     addu   $t1, $a0, $a1
+    li      $t2, ~(ICACHE_LINE - 1)
+    and     $t0, $a0, $t2
+1:  cache   0x10, 0($t0)                  /* Hit_Invalidate_I */
+    addiu   $t0, $t0, ICACHE_LINE
+    sltu    $at, $t0, $t1
+    bnez    $at, 1b
+     nop
+2:  jr      $ra
+     nop
+
 /* void switcher_flush_icache(void): invalidate every line. */
     .globl switcher_flush_icache
 switcher_flush_icache:
