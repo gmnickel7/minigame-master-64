@@ -784,7 +784,7 @@ def test_wtb_match(args) -> int:
     played, stars, pi = [], [0, 0, 0, 0], 1 if picks else 0
     flow: list = []                       # per game: overlay states seen, in order
     last_ov = 0
-    sel_slot, sel_seen = -1, False
+    sel_slot, sel_seen, pending = -1, False, False
     frames, started, shots, s1_start, sel_shots, flip = 0, set(), 0, [], 0, None
     champion = quit_sent = False
     end_frame = None
@@ -796,6 +796,8 @@ def test_wtb_match(args) -> int:
                 pi += 1
         k = _kids(s)
         ov = struct.unpack(">i", emu.read(k + K_OVERLAY_STATE, 4))[0] if k else 0
+        if not 0 <= ov <= 6:
+            ov = 0                        # module memory not (yet) the Kids Club's
         in_s2 = False
         call = w.last("guest_call")
         if call is not None and call["cb"]["target"] == 2:
@@ -839,6 +841,9 @@ def test_wtb_match(args) -> int:
         # a pick = the select module freed (the same game may be picked again)
         fv_now = emu.read32(G_FRAGMENTS_S1 + F39_S1 * 8)
         g = None
+        if pending:       # the payload records the pick after the module returned
+            pending = False
+            g = emu.read32(V_LAST_GAME)
         if 0x80000000 <= fv_now < 0x80400000:
             sel_seen = True
             sel_slot = struct.unpack(">h", emu.read(fv_now + 0xA28E, 2))[0]
@@ -847,7 +852,7 @@ def test_wtb_match(args) -> int:
             if orig:      # the unmodified game: slot j = Stadium 1 game j
                 g = 12 + sel_slot if 0 <= sel_slot < 9 else None
             else:
-                g = emu.read32(V_LAST_GAME)
+                pending = True
         if g is not None and g < 21:
             if g >= 12:
                 s1_start = [emu.frame + 300, emu.frame + 650]
