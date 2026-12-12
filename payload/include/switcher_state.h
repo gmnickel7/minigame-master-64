@@ -61,7 +61,7 @@
 #define ST_CP0_WATCHLO  11
 #define ST_CP0_WATCHHI  12
 #define ST_CP0_ERROREPC 13
-#define ST_CP0_LLADDR   14
+#define ST_CP0_LLADDR   14  /* unused: LLAddr is not saved or restored (Project64 3.0.1 has no MTC0 LLAddr) */
 #define ST_CP0_CONFIG   15
 
 #define ST_INSTALLED_MAGIC 0x53574B21   /* "SWK!" */
