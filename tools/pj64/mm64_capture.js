@@ -26,7 +26,7 @@ var RING = 1800;            // frames kept in memory for dumps (30 s)
 var FLUSH_FRAMES = 60;      // file mode: flush to disk every second
 var STREAM_FRAMES = 6;      // watcher mode: send every 0.1 s
 var MODTAB_EVERY = 10;      // frames between module-table scans
-var FREEZE_FRAMES = 180;    // same framebuffer this long = "picture frozen"
+var FREEZE_FRAMES = 300;    // same framebuffer for 5 s = "picture frozen"
 var ROTATE_BYTES = 48 * 1024 * 1024;
 
 // ---------------------------------------------------------------- addresses

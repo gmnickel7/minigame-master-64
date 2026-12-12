@@ -43,7 +43,7 @@ namespace MM64
         public bool AudioRing = true;          // keep the last 60 s of sound in memory
         public bool FullDumps = true;          // full-memory minidump on error boxes (max 2)
         public int SnapshotSeconds = 30;
-        public int SavestateSeconds = 120;
+        public int SavestateSeconds = 180;
         public int TimelineShotSeconds = 10;
         public int RingFps = 5;
         public int RingSeconds = 30;
@@ -720,7 +720,7 @@ namespace MM64
                 try { pj.Refresh(); } catch (Exception) { }
             }
             Finish();
-            return pj.ExitCode;
+            try { return pj.ExitCode; } catch (Exception) { return -1; }
         }
 
         IntPtr MainWindow()
@@ -783,7 +783,7 @@ namespace MM64
                 log.Say("Opening the ROM: " + Path.GetFileName(opt.RomPath), ConsoleColor.Cyan);
                 W.PostMessage(main, W.WM_COMMAND, (IntPtr)ID_RECENT_ROM_START, IntPtr.Zero);
                 t = DateTime.Now;
-                while (lastFrame < 1 && !pj.HasExited && (DateTime.Now - t).TotalSeconds < 20) { Pump(); Thread.Sleep(50); }
+                while (lastFrame < 1 && !pj.HasExited && (DateTime.Now - t).TotalSeconds < 20) { Pump(); ScanPopups(); Thread.Sleep(50); }
                 if (lastFrame < 1 && helloSeen) log.Say("The ROM did not start; open it in Project64 (File > Open ROM). Capture is running.", ConsoleColor.Yellow);
             }
             W.SetForegroundWindow(main);
@@ -929,7 +929,7 @@ namespace MM64
                     case "engine": case "switch": case "cb_error": case "unmapped_read": case "script_error": case "picture_moving":
                         log.Say(kind + ": " + text, kind == "unmapped_read" || kind == "cb_error" || kind == "script_error" ? ConsoleColor.Yellow : ConsoleColor.Gray); break;
                     case "picture_frozen":
-                        log.Say("The picture has not changed for 3 s: " + text, ConsoleColor.Yellow);
+                        log.Say("The picture has not changed for 5 s: " + text, ConsoleColor.Yellow);
                         if (++frozenIncidents <= 3) Incident("frozen", text, true); break;
                     case "mark":
                         Incident("mark", text, true); break;
@@ -1126,6 +1126,7 @@ namespace MM64
             if (main == IntPtr.Zero) return;
             Directory.CreateDirectory(destDir);
             pendingSavestateDir = destDir; pendingSavestateSince = DateTime.Now; savestateRequested = DateTime.Now;
+            log.Event(lastFrame, lastFrameMs, "watcher", "savestate", why);
             W.PostMessage(main, W.WM_COMMAND, (IntPtr)ID_CURRENT_SAVE_10, IntPtr.Zero);
             W.PostMessage(main, W.WM_COMMAND, (IntPtr)ID_SYSTEM_SAVE, IntPtr.Zero);
             pendingSlotRestore = true;
@@ -1167,7 +1168,20 @@ namespace MM64
         // ---------------------------------------------------------------- incidents
         string Incident(string kind, string text, bool cpuRunning) { return Incident(kind, text, cpuRunning, IntPtr.Zero); }
 
+        bool inIncident;
         string Incident(string kind, string text, bool cpuRunning, IntPtr popup)
+        {
+            if (inIncident)
+            {   // a mark or frozen picture reported while another capture is being written
+                log.Event(lastFrame, lastFrameMs, "watcher", "incident_skipped", kind + " " + text);
+                return "";
+            }
+            inIncident = true;
+            try { return IncidentInner(kind, text, cpuRunning, popup); }
+            finally { inIncident = false; }
+        }
+
+        string IncidentInner(string kind, string text, bool cpuRunning, IntPtr popup)
         {
             incidentNo++;
             string dir = Path.Combine(opt.RunDir, "incidents", incidentNo.ToString("00") + "_" + kind + "_" + DateTime.Now.ToString("HHmmss"));

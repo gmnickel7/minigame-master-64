@@ -19,7 +19,7 @@ param(
     [switch]$NoSound,
     [switch]$NoFullDumps,
     [switch]$NoAutoStart,
-    [int]$SavestateSeconds = 120,
+    [int]$SavestateSeconds = 180,
     [switch]$SelfTest
 )
 
