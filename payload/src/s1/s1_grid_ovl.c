@@ -161,10 +161,6 @@ static u32 k_rand(u32 n) {
     return ((u32 (*)(u32))(kids_club_module() + K_FUNC_RAND))(n);
 }
 
-static u32 rnd(u32 n) {
-    return n == 0 ? 0 : guRandom() % n;
-}
-
 static float fsqrt(float x) {
     float r;
     __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
@@ -451,7 +447,9 @@ static void move_cursor(u8 *f, u32 pos) {
 }
 
 /* The computer's choice: evenly among the games not picked yet this session
- * (all 21 again once every one has been picked). */
+ * (all 21 again once every one has been picked), drawn with the Kids Club's
+ * own rand(n) like the module's func_825060E0.  A bare guRandom() % n would
+ * repeat a short cycle in its low bits (odd/even alternates every call). */
 static u32 computer_choice(void) {
     volatile SwitcherState *st = gSwitcherState;
     u32 played = gS1Vars->played21, free = 0, r, g;
@@ -470,7 +468,7 @@ static u32 computer_choice(void) {
         gS1Vars->played21 = played = 0;
         free = ALL_GAMES;
     }
-    r = rnd(free);
+    r = k_rand(free);
     for (g = 0; g < ALL_GAMES; g++) {
         if (!(played >> g & 1) && r-- == 0) {
             break;
