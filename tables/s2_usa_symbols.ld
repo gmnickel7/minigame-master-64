@@ -57,6 +57,7 @@ PROVIDE(func_800723C4 = 0x800723C4);
 PROVIDE(func_800723FC = 0x800723FC);
 PROVIDE(func_80072740 = 0x80072740);
 PROVIDE(func_80072774 = 0x80072774);
+PROVIDE(s2_fill_line = 0x80001E18);     /* fills the one-line frame buffer shown while a scene loads (RGBA5551); new scenes take its first pixel as their hold colour */
 PROVIDE(func_800727A4 = 0x800727A4);
 PROVIDE(func_800727D4 = 0x800727D4);
 PROVIDE(s2_minigame_launcher = 0x800727D4);
