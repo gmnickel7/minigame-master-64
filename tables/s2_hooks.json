@@ -295,6 +295,138 @@
     "0x24020001"
    ],
    "enabled": true
+  },
+  {
+   "name": "s2_champ_count",
+   "what": "Mini-Game Champion pick (menu module 0x87E + 0x7278, ROM 0x30ABE8): the count of games already played jumps to payload slot 8, which counts over s2_cfg_champion_games ids and returns played - (games - 12), because the only caller (the roulette) divides by 13 - count. No relocation entry on either word",
+   "confirmed": "NOT YET CONFIRMED",
+   "rom_offset": "0x30ABE8",
+   "expect": [
+    "0x8C8E0170",
+    "0x00001825"
+   ],
+   "replace": [
+    "j 0x807F5040",
+    "nop"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_champ_record",
+   "what": "Mini-Game Champion pick (0x87E + 0x72FC, ROM 0x30AC6C): 'mark the picked game as played' jumps to payload slot 9, which marks the id under the cursor (obj+8; both callers pass 1 << that id as a u16) in the widened played mask and clears it once every game has been played. No relocation entry",
+   "confirmed": "NOT YET CONFIRMED",
+   "rom_offset": "0x30AC6C",
+   "expect": [
+    "0xAFA50004",
+    "0x8C820170"
+   ],
+   "replace": [
+    "j 0x807F5048",
+    "nop"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_champ_roulette_step",
+   "what": "Mini-Game Champion roulette (0x87E + 0x73CC, ROM 0x30AD3C): the step to the next id (original wraps at 12) calls payload slot 10, which wraps at s2_cfg_champion_games. No relocation entries",
+   "confirmed": "NOT YET CONFIRMED",
+   "rom_offset": "0x30AD3C",
+   "expect": [
+    "0x8E0F0008",
+    "0x25F80001",
+    "0x2B01000C",
+    "0x14200002",
+    "0xAE180008",
+    "0xAE000008"
+   ],
+   "replace": [
+    "0x0C1FD414",
+    "0x02002025",
+    "0x00000000",
+    "0x00000000",
+    "0x00000000",
+    "0x00000000"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_champ_roulette_test",
+   "what": "Mini-Game Champion roulette (0x87E + 0x73FC, ROM 0x30AD6C): the 'already played?' test on ctx+0x21F4 calls payload slot 11 (a0 = ctx, a1 = id) and leaves the answer in t8 for the original branch. The bit the original kept in a1/sp+42 is only passed to the record function, which no longer uses it. No relocation entries",
+   "confirmed": "NOT YET CONFIRMED",
+   "rom_offset": "0x30AD6C",
+   "expect": [
+    "0x8E0E0170",
+    "0x8E0C0008",
+    "0x240D0001",
+    "0x95CF21F4",
+    "0x018D2804",
+    "0x30A5FFFF",
+    "0x01E5C024"
+   ],
+   "replace": [
+    "0x8E040170",
+    "0x8E050008",
+    "0x0C1FD416",
+    "0x00000000",
+    "0x0040C025",
+    "0x00000000",
+    "0x00000000"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_champ_random",
+   "what": "Mini-Game Champion pick (0x87E + 0x7A2C, ROM 0x30B39C): the random game (target of the CPU picker's cursor) jumps to payload slot 12: rand % 145 steps over the games not yet played, as the original, over s2_cfg_champion_games ids (s2_cfg_hand_pick_games when the pick is by hand). No relocation entry",
+   "confirmed": "NOT YET CONFIRMED",
+   "rom_offset": "0x30B39C",
+   "expect": [
+    "0x27BDFFE0",
+    "0xAFBF0014"
+   ],
+   "replace": [
+    "j 0x807F5060",
+    "nop"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_quiz_title_1",
+   "what": "tie-break quiz (results module 0x8AB + 0xE390, ROM 0x233510): the header text call get_text(57, 617 + game id) goes through payload slot 13, which returns Stadium 1's own name for ids 12..20 (entries 629..637 are other texts). The word has an R_MIPS_26 entry; the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "NOT YET CONFIRMED",
+   "rom_offset": "0x233510",
+   "expect": [
+    "0x0C01321D"
+   ],
+   "replace": [
+    "0x0C1FD41A"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_quiz_title_2",
+   "what": "tie-break quiz (results module 0x8AB + 0xE55C, ROM 0x2336DC): the header text call get_text(57, 617 + game id) goes through payload slot 13, which returns Stadium 1's own name for ids 12..20 (entries 629..637 are other texts). The word has an R_MIPS_26 entry; the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "NOT YET CONFIRMED",
+   "rom_offset": "0x2336DC",
+   "expect": [
+    "0x0C01321D"
+   ],
+   "replace": [
+    "0x0C1FD41A"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_quiz_title_3",
+   "what": "tie-break quiz (results module 0x8AB + 0xF64C, ROM 0x2347CC): the header text call get_text(57, 617 + game id) goes through payload slot 13, which returns Stadium 1's own name for ids 12..20 (entries 629..637 are other texts). The word has an R_MIPS_26 entry; the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "NOT YET CONFIRMED",
+   "rom_offset": "0x2347CC",
+   "expect": [
+    "0x0C01321D"
+   ],
+   "replace": [
+    "0x0C1FD41A"
+   ],
+   "enabled": true
   }
  ]
 }

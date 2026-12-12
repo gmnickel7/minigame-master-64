@@ -37,6 +37,7 @@ PROVIDE(func_800354B4 = 0x800354B4);
 PROVIDE(func_800355D4 = 0x800355D4);
 PROVIDE(s2_menu_rng_seed = 0x80035700);
 PROVIDE(s2_menu_rng_next = 0x8003570C);
+PROVIDE(s2_text_get = 0x8004C874);           /* (bank, entry) -> text of a message file entry */
 PROVIDE(s2_sprite_bank_load = 0x8004C8C0);
 PROVIDE(s2_sprite_get = 0x8004C990);
 PROVIDE(s2_sprite_draw = 0x8004D19C);

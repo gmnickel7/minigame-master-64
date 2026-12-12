@@ -38,6 +38,18 @@ s2_payload_table:
      nop
     .word   0x53324D47               /* +0x38  "S2MG": payload is present   */
     .word   payload_end - s2_payload_table
+    j       s2_champ_count_hook      /* +0x40  hook s2_champ_count          */
+     nop
+    j       s2_champ_record_hook     /* +0x48  hook s2_champ_record         */
+     nop
+    j       s2_champ_step_hook       /* +0x50  hook s2_champ_roulette_step  */
+     nop
+    j       s2_champ_is_played       /* +0x58  hook s2_champ_roulette_test  */
+     nop
+    j       s2_champ_random_hook     /* +0x60  hook s2_champ_random         */
+     nop
+    j       s2_quiz_text_hook        /* +0x68  hooks s2_quiz_title_1..3     */
+     nop
 
     .text
 

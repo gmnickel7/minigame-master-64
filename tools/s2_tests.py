@@ -6,6 +6,8 @@
     python3 tools/s2_tests.py host STADIUM2_ROM OUTDIR --mode free|champion --foreign 12..20
                               [--call fake --winners 0100 --status 3 | --call native --native-game 8]
     python3 tools/s2_tests.py wtb STADIUM2_ROM OUTDIR [--no-switcher]
+    python3 tools/s2_tests.py level STADIUM2_ROM OUTDIR --level 0..3 [--mode free|champion]
+    python3 tools/s2_tests.py champ21 STADIUM2_ROM OUTDIR [--s1 STADIUM1_ROM] [--rounds 10]
 
 Each test builds a scratch ROM with tools/s2_testrom.py (never inside the
 repository), runs it in the harness (emu dir: $M64P_EMU_DIR or ./emu) and
@@ -76,11 +78,15 @@ def read_ctx(emu) -> dict:
 class Masher:
     """Random but repeatable controller input for the human ports."""
 
-    def __init__(self, emu, ports, seed):
+    def __init__(self, emu, ports, seed, calm=False):
         import harness as H
         self.emu, self.ports, self.rnd, self.H = emu, ports, random.Random(seed), H
         self.buttons = [H.A, H.B, H.A | H.B, 0, H.A, H.Z, H.D_UP, H.D_DOWN, H.D_LEFT,
                         H.D_RIGHT, H.A | H.D_UP, H.C_LEFT, H.C_RIGHT, H.R, H.A, H.B]
+        if calm:
+            # Mostly nothing pressed: some games (Clear Cut Challenge) never
+            # finish a round while A is held down half of the time.
+            self.buttons = [0] * 12 + [H.A, H.B, H.D_LEFT, H.D_RIGHT]
 
     def run(self, frames):
         """Mash for `frames` frames; returns early with the stop reason."""
@@ -103,7 +109,8 @@ class Masher:
 
 
 def run_guest(rom_src: str, outdir: str, game: int, ports: str, mode: int = 1,
-              diff: int = 1, max_frames: int = 20000, shots: bool = True) -> dict:
+              diff: int = 1, max_frames: int = 20000, shots: bool = True,
+              calm: bool = False) -> dict:
     import harness as H
     out = Path(outdir)
     out.mkdir(parents=True, exist_ok=True)
@@ -114,7 +121,7 @@ def run_guest(rom_src: str, outdir: str, game: int, ports: str, mode: int = 1,
     sym = info["symbols"]
     humans = [i for i, c in enumerate(ports.upper()) if c == "H"]
     res = {"test": "guest", "game": game, "name": GAMES[game], "ports": ports, "mode": mode,
-           "diff": diff}
+           "diff": diff, "calm": calm}
     with H.Emulator(str(rom_path), emu_dir=emu_dir()) as emu:
         caps = []
 
@@ -126,13 +133,16 @@ def run_guest(rom_src: str, outdir: str, game: int, ports: str, mode: int = 1,
 
         emu.add_exec_breakpoint(sym["s2_capture_result"], on_capture)
         emu.add_exec_breakpoint(GUEST_RETURN, lambda e, pc: True)
+        # boot time: power-on to the player set-up of the requested game
+        emu.add_exec_breakpoint(sym["s2_guest_setup"], lambda e, pc: res.setdefault(
+            "frame_setup", e.frame) and None)
         r = emu.cont(330)
         res["ctx_at_instructions"] = read_ctx(emu)
         res["role"] = emu.read8(sym["s2_role"])
         if shots:
             emu.screenshot(str(out / (tag + "_a_instr.png")))
         emu.press(H.START, port=humans[0] if humans else 0, hold=4, after=30)
-        mash = Masher(emu, humans, game * 16 + len(humans))
+        mash = Masher(emu, humans, game * 16 + len(humans), calm)
         n = 0
         shot_cap = False
         while r == "frames" and emu.frame < max_frames:
@@ -178,7 +188,8 @@ def navigate(emu, seq):
 
 def run_host(rom_src: str, outdir: str, mode: str, foreign: int, call: str = "fake",
              winners: str = "0100", status: int = 3, native_game: int = 8,
-             max_frames: int = 16000, shots: bool = True, set_ctx_game: bool = True) -> dict:
+             max_frames: int = 16000, shots: bool = True, set_ctx_game: bool = True,
+             s1: str | None = None) -> dict:
     import harness as H
     out = Path(outdir)
     out.mkdir(parents=True, exist_ok=True)
@@ -186,7 +197,7 @@ def run_host(rom_src: str, outdir: str, mode: str, foreign: int, call: str = "fa
                                 status)
     rom_path = out / (tag + ".z64")
     info = s2_testrom.build(rom_src, str(rom_path), s2_testrom.standin_config(
-        call=call, status=status, winners=winners, native_game=native_game))
+        call=call, status=status, winners=winners, native_game=native_game), s1=s1)
     sym, ssym = info["symbols"], info["standin_symbols"]
     champion = mode == "champion"
     res = {"test": "host", "mode": mode, "foreign": foreign, "call": call, "status": status,
@@ -196,6 +207,8 @@ def run_host(rom_src: str, outdir: str, mode: str, foreign: int, call: str = "fa
         def at_dispatch(e, pc):
             sp = e.reg("sp")
             nxt = struct.unpack(">i", e.read(sp + 92, 4))[0]
+            if 0 <= nxt < 12 and "forced" in res:
+                res.setdefault("later_picks", []).append([e.frame, nxt])
             if 0 <= nxt < 12 and "forced" not in res:
                 e.write32(sp + 92, foreign)
                 if set_ctx_game:
@@ -207,7 +220,13 @@ def run_host(rom_src: str, outdir: str, mode: str, foreign: int, call: str = "fa
                               "sched": [e.read32(a) for a in range(0x800CDA34, 0x800CDA48, 4)],
                               "sp_status": e.core.DebugMemRead32(0xA4040010),
                               "dpc_status": e.core.DebugMemRead32(0xA410000C),
-                              "vi_h_start": e.core.DebugMemRead32(0xA4400024)}
+                              "vi_h_start": e.core.DebugMemRead32(0xA4400024),
+                              "ai_status": e.core.DebugMemRead32(0xA450000C),
+                              "pi_status": e.core.DebugMemRead32(0xA4600010),
+                              "si_status": e.core.DebugMemRead32(0xA4800018),
+                              "mi_intr": e.core.DebugMemRead32(0xA4300008),
+                              "mi_mask": e.core.DebugMemRead32(0xA430000C),
+                              "cp0_status": e.cop0(12), "frame": e.frame}
             if shots:
                 e.screenshot(str(out / (tag + "_at_call.png")))
 
@@ -248,7 +267,6 @@ def run_host(rom_src: str, outdir: str, mode: str, foreign: int, call: str = "fa
                     emu.screenshot(str(out / (tag + "_b%02d.png" % (n // 20))))
         elif r == "frames":
             r = emu.cont(600)
-        res["returned"] = "after" in res
         res["native_winners"] = ev[0] if ev else None
         # Follow the menu for a while: coins, the next die roll, input still works.
         track = []
@@ -261,6 +279,9 @@ def run_host(rom_src: str, outdir: str, mode: str, foreign: int, call: str = "fa
                 emu.screenshot(str(out / (tag + "_d%02d.png" % i)))
             emu.press(H.A if champion else H.stick(70, 0), hold=4 if champion else 12, after=10)
         res["track"] = track
+        # (a tie-break quiz runs inside the post-game call, so the launcher
+        # gets back to its loop only after it)
+        res["returned"] = "after" in res
         log = emu.read(ssym["standin_log"], 20)
         res["standin"] = {"calls": struct.unpack_from(">I", log, 4)[0],
                           "native_ret": struct.unpack_from(">i", log, 12)[0],
@@ -298,7 +319,9 @@ def _judge_host(res, champion, call, winners, status) -> bool:
     coins_at_stake = before["dice"][1]
     if sum(won) == 1:
         expect = [coins_at_stake if w else 0 for w in won]
-        rolled_again = any(t["dice"] != before["dice"] for t in res["track"])
+        # the next round started: a new die value, or the next game was picked
+        rolled_again = (any(t["dice"] != before["dice"] for t in res["track"])
+                        or bool(res.get("later_picks")))
         if call == "native":
             ok = ok and res.get("flags_at_award") == [0x80 if w else 0 for w in won]
         return ok and last["coins"] == expect and last["flow"] == 2 and rolled_again
@@ -392,6 +415,182 @@ def run_wtb(rom_src: str, outdir: str, no_switcher: bool = False, shots: bool = 
     return res
 
 
+# --- COM level: all four offered from first boot, value reaches the guest -----
+LEVEL_NAMES = ["Easy", "Normal", "Hard", "Very Hard"]
+
+
+def run_level(rom_src: str, outdir: str, level: int, mode: str = "free",
+              foreign: int = 14, shots: bool = True) -> dict:
+    """Power-on (blank save), one human, pick COM level `level` on the COM
+    level screen (buttons top to bottom: Very Hard, Hard, Normal, Easy; the
+    cursor starts on Normal), then the game the menu returns is replaced by a
+    Stadium 1 id.  Passes when ctx+0x2181 == level and the guest request
+    carries difficulty == level."""
+    import harness as H
+    out = Path(outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    tag = "lv_%s_%d" % (mode, level)
+    rom_path = out / (tag + ".z64")
+    s2_testrom.build(rom_src, str(rom_path), s2_testrom.standin_config(call="fake", status=3,
+                                                                        winners="1000"))
+    res = {"test": "level", "mode": mode, "level": level, "name": LEVEL_NAMES[level]}
+    champion = mode == "champion"
+    with H.Emulator(str(rom_path), emu_dir=emu_dir()) as emu:
+        def at_dispatch(e, pc):
+            sp = e.reg("sp")
+            nxt = struct.unpack(">i", e.read(sp + 92, 4))[0]
+            if 0 <= nxt < 12 and "forced" not in res:
+                e.write32(sp + 92, foreign)
+                e.write8(CTX + 0x2183, foreign)
+                res["forced"] = {"menu_returned": nxt, "to": foreign}
+
+        def at_call(e, pc):
+            res.setdefault("request", read_cb(e))
+            res.setdefault("ctx_at_call", read_ctx(e))
+
+        emu.add_exec_breakpoint(DISPATCH, at_dispatch)
+        emu.add_exec_breakpoint(GUEST_CALL, at_call)
+        emu.run_frames(320)
+        # Up to the COM level screen (the last "A" of each path picks the level).
+        seq = (NAV_FREE if not champion else NAV_CHAMPION).split(",")
+        if champion:
+            pre, post = "SD:30,A:110,SD:30,A:90", seq[4:]
+        else:
+            pre, post = "A:110,SD:30,A:90", seq[3:]
+        navigate(emu, pre)
+        emu.run_frames(60)
+        if shots:
+            emu.screenshot(str(out / (tag + "_screen.png")))
+        index = 3 - level                       # 0 = Very Hard (top)
+        moves = index - 2                       # cursor starts on Normal
+        for _ in range(abs(moves)):
+            navigate(emu, ("SD" if moves > 0 else "SU") + ":30")
+        if shots:
+            emu.screenshot(str(out / (tag + "_cursor.png")))
+        navigate(emu, ",".join(post))
+        res["ctx_after_menu"] = read_ctx(emu)
+        r = emu.press(H.A, hold=4, after=10)
+        if r == "frames":
+            emu.cont(600)
+    req = res.get("request")
+    res["pass"] = bool(req and res["ctx_at_call"]["level"] == level and req["difficulty"] == level)
+    rom_path.unlink(missing_ok=True)
+    return res
+
+
+# --- Mini-Game Champion picking from 21 games -----------------------------------
+STANDIN_WINNERS = 0x807F00C0 + 12
+
+
+def run_champ21(rom_src: str, outdir: str, s1: str | None = None, rounds: int = 10,
+                max_frames: int = 60000, shots: bool = True, games: int = 21,
+                original_picker: bool = False) -> dict:
+    """Champion, one human, payload configured for 21 games.  Every game the
+    roulette picks is run as a Stadium 1 game through the stand-in (a native
+    pick is turned into a foreign call at the dispatch, keeping ctx+0x2183,
+    so the round is short); the winner rotates over the four players so the
+    match lasts.  Records every pick with the played mask after it.
+
+    games=12 runs the same with the payload's default configuration: the
+    picker hooks must then behave exactly as the original (ids 0..11 only).
+    games=21 needs a select screen that can draw ids 12..20: the unmodified
+    screen stops updating as soon as the roulette reaches id 12."""
+    import harness as H
+    out = Path(outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    tag = "champ%d%s" % (games, "_orig" if original_picker else "")
+    rom_path = out / (tag + ".z64")
+    only = None
+    if original_picker:            # reference run: the game's own picker code
+        import builder.hooks as hk
+        table = hk.load_table(REPO / "tables" / "s2_hooks.json")
+        only = {h.name for h in table.hooks if not h.name.startswith("s2_champ_")}
+    info = s2_testrom.build(rom_src, str(rom_path), s2_testrom.standin_config(
+        call="fake", status=3, winners="1000"), only=only, s1=s1, champion_games=games)
+    sym = info["symbols"]
+    res = {"test": "champ21", "games": games, "picks": [], "random": []}
+    with H.Emulator(str(rom_path), emu_dir=emu_dir()) as emu:
+        state = {"n": 0}
+
+        def at_dispatch(e, pc):
+            sp = e.reg("sp")
+            nxt = struct.unpack(">i", e.read(sp + 92, 4))[0]
+            if 0 <= nxt < 21:
+                c = read_ctx(e)
+                res["picks"].append({"frame": e.frame, "next": nxt, "ctx_game": c["game"],
+                                     "mask": e.read16(CTX + 0x21F4),
+                                     "hi": e.read8(sym["s2_played_hi"]) if "s2_played_hi" in sym else None,
+                                     "coins": c["coins"]})
+                if nxt < 12:
+                    e.write32(sp + 92, 12)        # run it through the stand-in
+                state["n"] += 1
+                w = [0, 0, 0, 0]
+                w[state["n"] % 4] = 1
+                e.write(STANDIN_WINNERS, bytes(w))
+                if shots:
+                    e.screenshot(str(out / ("%s_pick%02d_%d.png" % (tag, state["n"], nxt))))
+
+        def at_roulette_test(e, pc):
+            # cursor on a Stadium 1 game during the roulette: one picture each
+            gid = e.reg("a1")
+            if shots and gid >= 12 and gid not in state.setdefault("shot", set()):
+                state["shot"].add(gid)
+                e.screenshot(str(out / ("%s_roulette_%d.png" % (tag, gid))))
+
+        def at_random(e, pc):
+            # the result of the random pick lands in obj+12 when the next step runs
+            state["random_obj"] = e.reg("a0")
+
+        def at_step(e, pc):
+            o = state.pop("random_obj", None)
+            if o is not None:
+                res["random"].append(struct.unpack(">i", e.read(o + 12, 4))[0])
+
+        emu.add_exec_breakpoint(DISPATCH, at_dispatch)
+        emu.add_exec_breakpoint(sym["s2_champ_is_played"], at_roulette_test)
+        emu.add_exec_breakpoint(sym["s2_champ_random_hook"], at_random)
+        emu.add_exec_breakpoint(sym["s2_champ_step_hook"], at_step)
+        emu.run_frames(320)
+        navigate(emu, NAV_CHAMPION)
+        while emu.frame < max_frames and len(res["picks"]) < rounds:
+            r = emu.press(H.A, hold=4, after=60)
+            if r != "frames":
+                res["stopped"] = r
+                break
+        res["frames"] = emu.frame
+        res["end_ctx"] = read_ctx(emu)
+        if shots:
+            emu.screenshot(str(out / (tag + "_end.png")))
+    ids = [p["ctx_game"] for p in res["picks"]]
+    res["foreign_picked"] = sorted({i for i in ids if i >= 12})
+    # every pick is a game id 0..20; each pick's bit is in the mask at the next pick
+    ok = bool(ids) and all(0 <= i < games for i in ids)
+    if games > 12:
+        ok = ok and res["foreign_picked"] != []
+    for a, b in zip(res["picks"], res["picks"][1:]):
+        g = a["ctx_game"]
+        if games == 12 or g < 15:
+            ok = ok and (b["mask"] >> g & 1) == 1
+        else:
+            ok = ok and (b["mask"] & 0x8000) != 0 and (b["hi"] >> (g - 15) & 1) == 1
+    res["pass"] = ok
+    rom_path.unlink(missing_ok=True)
+    return res
+
+
+def cmd_champ21(args) -> int:
+    res = run_champ21(args.rom, args.outdir, args.s1, args.rounds, games=args.games,
+                      original_picker=args.original_picker)
+    print(json.dumps(res))
+    return 0 if res["pass"] else 1
+
+
+def cmd_level(args) -> int:
+    res = run_level(args.rom, args.outdir, args.level, args.mode)
+    print(json.dumps(res))
+    return 0 if res["pass"] else 1
+
+
 def cmd_wtb(args) -> int:
     res = run_wtb(args.rom, args.outdir, args.no_switcher)
     print(json.dumps(res))
@@ -401,14 +600,14 @@ def cmd_wtb(args) -> int:
 def cmd_host(args) -> int:
     res = run_host(args.rom, args.outdir, args.mode, args.foreign, args.call, args.winners,
                    args.status, args.native_game, args.max_frames,
-                   set_ctx_game=not args.keep_ctx_game)
+                   set_ctx_game=not args.keep_ctx_game, s1=args.s1)
     print(json.dumps(res))
     return 0 if res["pass"] else 1
 
 
 def cmd_guest(args) -> int:
     res = run_guest(args.rom, args.outdir, args.game, args.ports, args.mode, args.diff,
-                    args.max_frames)
+                    args.max_frames, calm=args.calm)
     print(json.dumps(res))
     return 0 if res["pass"] else 1
 
@@ -452,6 +651,7 @@ def main() -> int:
     g.add_argument("--mode", type=int, default=1)
     g.add_argument("--diff", type=int, default=1)
     g.add_argument("--max-frames", type=int, default=20000)
+    g.add_argument("--calm", action="store_true", help="mostly idle input for the humans")
     g.set_defaults(fn=cmd_guest)
     m = sub.add_parser("guest-matrix")
     m.add_argument("rom")
@@ -475,12 +675,28 @@ def main() -> int:
     h.add_argument("--max-frames", type=int, default=16000)
     h.add_argument("--keep-ctx-game", action="store_true",
                    help="leave ctx+0x2183 at the native id the unmodified menu chose")
+    h.add_argument("--s1", help="Stadium 1 ROM: its game names for the quiz header")
     h.set_defaults(fn=cmd_host)
     w = sub.add_parser("wtb")
     w.add_argument("rom")
     w.add_argument("outdir")
     w.add_argument("--no-switcher", action="store_true")
     w.set_defaults(fn=cmd_wtb)
+    lv = sub.add_parser("level")
+    lv.add_argument("rom")
+    lv.add_argument("outdir")
+    lv.add_argument("--level", type=int, required=True, choices=range(4))
+    lv.add_argument("--mode", choices=("free", "champion"), default="free")
+    lv.set_defaults(fn=cmd_level)
+    c21 = sub.add_parser("champ21")
+    c21.add_argument("rom")
+    c21.add_argument("outdir")
+    c21.add_argument("--s1")
+    c21.add_argument("--rounds", type=int, default=10)
+    c21.add_argument("--games", type=int, choices=(12, 21), default=21)
+    c21.add_argument("--original-picker", action="store_true",
+                     help="reference run without the s2_champ_* hooks")
+    c21.set_defaults(fn=cmd_champ21)
     args = ap.parse_args()
     if REPO in Path(args.outdir).resolve().parents:
         raise SystemExit("OUTDIR must be outside the repository")
