@@ -195,6 +195,14 @@ static void s1_debug_trigger(void) {
 s32 s1_state_hook(s32 state) {
     volatile ControlBlock *cb = gControlBlock;
 
+    /* The switcher tells libultra the console has 4 MB while this engine
+     * initialises.  That is read once, in osInitialize; put the real size
+     * back so a RESET (which keeps low memory) finds the Expansion Pak. */
+    if (cb->magic == CB_MAGIC && cb->real_mem_size &&
+        *(volatile u32 *)0x80000318 != cb->real_mem_size) {
+        *(volatile u32 *)0x80000318 = cb->real_mem_size;
+    }
+
     if (s1_is_guest()) {
         if (cb->status == CB_STATUS_REQUESTED) {
             cb->status = CB_STATUS_RUNNING;

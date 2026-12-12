@@ -802,6 +802,7 @@ def test_wtb_match(args) -> int:
     sel_slot, sel_seen, pending = -1, False, False
     frames, started, shots, s1_start, sel_shots, flip = 0, set(), 0, [], 0, None
     champion = quit_sent = False
+    champ_emu_frame = 0
     end_frame = None
     while frames < args.max_frames:
         if picks and pi < len(picks) and emu.read32(DEBUG_CMD) == 0:
@@ -911,6 +912,7 @@ def test_wtb_match(args) -> int:
                 if max(stars) >= (args.target or 3) and not champion:
                     champion = True
                     end_frame = frames
+                    champ_emu_frame = emu.frame
         if champion and ov == 3 and "m_champion" not in " ".join(s.shots):
             s.shot("m_champion")
         if w.last("panic") or (champion and frames > end_frame + 1500):
@@ -923,7 +925,10 @@ def test_wtb_match(args) -> int:
     if orig:
         s.check(champion, "a player reached the win target %d: stars %s" % (args.target or 3, stars))
         return s.finish(args.name or "wtb_match")
-    s2_calls = [ev for ev in w.events if ev["kind"] == "guest_call" and ev["cb"]["target"] == 2]
+    # The loop runs on for a while after the win and keeps mashing, which can
+    # start a new session (Play again); only the match that was won counts.
+    s2_calls = [ev for ev in w.events if ev["kind"] == "guest_call" and ev["cb"]["target"] == 2
+                and (not champion or ev.get("frame", 0) <= champ_emu_frame)]
     s2_played = [g for g in played if g < 12]
     s.check(emu.read32(V_ART_OK) == 1, "Stadium 2 select art read and its magic checked")
     s.check(not w.last("panic"), "no switcher panic")

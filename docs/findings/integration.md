@@ -117,11 +117,9 @@ menu; it now looks for the menu's gold box in two bands. Not a ROM fault.
 
 ## What is not proven / known gaps
 
-- **Who's the best? art gap** (switcher.md): Stadium 1's roulette and CPU cursor
-  land on one of its own nine tiles when the draw is a Stadium 2 game; no stars
-  screen after a Stadium 2 game; a session decided by a Stadium 2 game does not
-  show Stadium 1's champion ceremony **(N)**. A full Who's the best? match to the
-  win target was not run **(N)**; Quit after a game in it **(S)**.
+- **Who's the best?**: superseded by docs/findings/whos_the_best.md (21 games in
+  three pages of Stadium 1's grid, Stadium 1's own results and champion ceremony
+  after Stadium 2 games, full matches and Quit **(E)**).
 - **Champion**: superseded, see "Verification (champ-verify)" below: full
   matches to 7 and 5 tokens, hand pick from page 2, CPU walk to a Stadium 1
   game and the tie-break quiz after a Stadium 1 game are now **(E)**.
@@ -220,6 +218,13 @@ resume), so RESET on the menu is fine. Proposed fix (switcher / Stadium 1
 payload owners): once Stadium 1 has sized its pools (`Util_InitMainPools`),
 put `cb->real_mem_size` back into 0x80000318, or have the installer trust a
 valid control block on a warm boot. Not changed here (not my files).
+
+**Fixed (lead, after the merge):** `s1_state_hook` and `s2_payload_init` now
+write `cb->real_mem_size` back to 0x80000318 once the engine is running (both
+run after libultra's `osInitialize` has read it). On the release build
+`reset --phase s1game`, `--phase wtb`, `--phase after_s1` and `--phase s2game`
+all **(E)** PASS without `--fix-memsize`, and free play, boot, nopak and a
+`wtb_match` were re-run as regression checks, PASS.
 
 Mid-switch: the PRE-NMI arrives while the switcher has interrupts off, so the
 switch completes; Stadium 1 boots, sees the pending PRE-NMI and waits
