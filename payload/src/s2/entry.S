@@ -54,6 +54,8 @@ s2_payload_table:
      nop
     j       s2_return_menu_hook      /* +0x78  hook s2_return_menu          */
      nop
+    j       s2_boot_logo_hook        /* +0x80  hook s2_boot_logo            */
+     nop
 
     .text
 

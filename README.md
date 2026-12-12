@@ -21,8 +21,9 @@ been one game.
   Easy / Normal / Hard / Hyper. The level carries over by position when a game
   from the other title runs (Very Hard maps to Hyper). Very Hard and Hyper are
   available from the first boot.
-- **Power-on:** the ROM boots straight to the mini-game menu, with no logos and
-  no title screen.
+- **Power-on:** the ROM boots to the mini-game menu right after the N64 logo,
+  with no intro and no title screen. Switching between the two games never
+  shows a logo or intro.
 
 > **This repository contains no Nintendo code, graphics, sound or text.** It
 > holds original source code, address tables and build recipes. Everything
