@@ -448,12 +448,10 @@ def glyph_tee(char: str, bar: Glyph, stem: Glyph, width: int, source: str) -> Gl
     letter."""
     bx0, by0 = bar.left, bar.top
     sx0, sy0 = stem.left, stem.top
-    rows = []
-    for r in range(bar.height):
-        rows.append([0.0] * width)
+    rows = [[0.0] * width for _ in range(bar.height)]
     for r in range(3):
         src = bar.fill[by0 + r]
-        arm = src[bx0 + 2:bx0 + bar.width]          # right of the stem
+        arm = src[bx0 + 2 : bx0 + bar.width]  # right of the stem
         inner = sum(arm[:-1]) / max(1, len(arm) - 1)
         end = arm[-1]
         rows[r] = [end] + [inner] * (width - 2) + [end]
@@ -633,8 +631,9 @@ def build_glyphs(s2: bytes, recipe: dict):
         glyphs[b["char"]] = g
     for a in recipe.get("assembled", []):
         if a.get("kind") == "tee":
-            glyphs[a["char"]] = glyph_tee(a["char"], glyphs[a["bar"]], glyphs[a["stem"]],
-                                          a["width"], "assembled")
+            glyphs[a["char"]] = glyph_tee(
+                a["char"], glyphs[a["bar"]], glyphs[a["stem"]], a["width"], "assembled"
+            )
         else:
             glyphs[a["char"]] = glyph_from_parts(a["char"], a["parts"], glyphs, "assembled")
         glyphs[a["char"]].drop = a.get("drop", 0)
