@@ -375,6 +375,21 @@
    "enabled": true
   },
   {
+   "name": "s2_champ_com_walk",
+   "what": "Mini-Game Champion pick (0x87E + 0x7740, ROM 0x30B0B0): the hand pick's call of the CPU picker's walk (jal 0x87E074BC) goes through payload slot 14, which first turns the target id 0..20 picked at the reset into a slot of the select page that shows it (select-page blob), then calls the walk. The word has an R_MIPS_26 entry; the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen); landing on 12..20 not yet seen",
+   "rom_offset": "0x30B0B0",
+   "expect": [
+    "0x0DF81D2F",
+    "0x02002025"
+   ],
+   "replace": [
+    "jal 0x807F5070",
+    "keep"
+   ],
+   "enabled": true
+  },
+  {
    "name": "s2_champ_random",
    "what": "Mini-Game Champion pick (0x87E + 0x7A2C, ROM 0x30B39C): the random game (target of the CPU picker's cursor) jumps to payload slot 12: rand % 145 steps over the games not yet played, as the original, over s2_cfg_champion_games ids (s2_cfg_hand_pick_games when the pick is by hand). No relocation entry",
    "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen); landing on 12..20 not yet seen",

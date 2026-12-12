@@ -15,6 +15,7 @@
  *   0x87E073CC  roulette: next id               -> s2_champ_step_hook
  *   0x87E073FC  roulette: may it stop here?     -> s2_champ_is_played
  *   0x87E07A2C  random game (CPU picker target) -> s2_champ_random_hook
+ *   0x87E07740  CPU picker's walk (call)        -> s2_champ_com_walk
  *
  * How many games take part is s2_cfg_champion_games: 12 (the original
  * behaviour, bit for bit) unless the build includes a select screen that can
@@ -48,6 +49,7 @@ S2_DATA u8 s2_cfg_hand_pick_games = S2_NATIVE_GAMES;
 S2_DATA char s2_s1_game_names[FOREIGN_COUNT][S1_NAME_SIZE] = { { 0 } };
 
 u8 s2_played_hi;              /* exported for the tests */
+static u8 s2_walk_pending;    /* a CPU target was picked, not yet paged */
 
 extern u32  s2_menu_rng_next(void);
 extern void *s2_text_get(s32 bank, s32 entry);
@@ -190,9 +192,32 @@ s32 s2_champ_random_hook(u8 *obj) {
             id = id + 1 < range ? id + 1 : 0;
         } while (skip_played && s2_champ_is_played(ctx, id));
     }
-    /* The CPU picker walks the cursor to the returned slot on the page that
-     * shows the game. */
-    return goto_id(obj, id, 0);
+    /* The caller stores the id as the CPU picker's target (obj+12); the
+     * walk hook below turns it into a slot of the right page. */
+    s2_walk_pending = 1;
+    return id;
+}
+
+/* Hook "s2_champ_com_walk": the hand pick's call of the CPU picker's walk
+ * (0x87E074BC, which compares the cursor obj+8 with the target obj+12 and
+ * returns the buttons it "presses").  With pages, the target picked at the
+ * last reset is a game id: show its page and make the target its slot,
+ * once, then walk as the original. */
+#define FRAG_TABLE          0x800CC630
+#define MENU_MODULE         0x6E
+#define F_COM_WALK          0x74BC
+#define OBJ_TARGET          12
+
+u32 s2_champ_com_walk(u8 *obj) {
+    u32 base = *(volatile u32 *)(FRAG_TABLE + MENU_MODULE * 8);
+
+    if (s2_walk_pending) {
+        s2_walk_pending = 0;
+        if (have_pages()) {
+            *(s32 *)(obj + OBJ_TARGET) = goto_id(obj, *(s32 *)(obj + OBJ_TARGET), 0);
+        }
+    }
+    return ((u32 (*)(u8 *))(base + F_COM_WALK))(obj);
 }
 
 /* Tie-break quiz header: text bank 57, entry 617 + game id (three call

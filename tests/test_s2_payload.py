@@ -30,6 +30,7 @@ HOOK_TARGET = {
     "s2_champ_record": "s2_champ_record_hook",
     "s2_champ_roulette_step": "s2_champ_step_hook",
     "s2_champ_roulette_test": "s2_champ_roulette_played",
+    "s2_champ_com_walk": "s2_champ_com_walk",
     "s2_champ_random": "s2_champ_random_hook",
     "s2_quiz_title_1": "s2_quiz_text_hook",
     "s2_quiz_title_2": "s2_quiz_text_hook",
