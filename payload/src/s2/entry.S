@@ -44,7 +44,7 @@ s2_payload_table:
      nop
     j       s2_champ_step_hook       /* +0x50  hook s2_champ_roulette_step  */
      nop
-    j       s2_champ_is_played       /* +0x58  hook s2_champ_roulette_test  */
+    j       s2_champ_roulette_played /* +0x58  hook s2_champ_roulette_test  */
      nop
     j       s2_champ_random_hook     /* +0x60  hook s2_champ_random         */
      nop

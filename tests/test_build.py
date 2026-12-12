@@ -121,6 +121,61 @@ class HookTables(unittest.TestCase):
             build._merge_tables([same, hooks.parse_table(doc2, "three")], "s2")
 
 
+
+def _unhooked(image: bytes, manifest: dict, s1, s2):
+    """Copies of the output with every hooked word, repointed archive entry
+    and header field put back to the source bytes: (Stadium 2 view, Stadium 1
+    view).  The Stadium 1 view undoes the Stadium 1 hooks at their output
+    offsets (dev: 0x4000000 + offset; release: through the mapping)."""
+    from builder import fit, sprites
+    tables = build._hook_tables({"s1_v10", "s2"})
+    s2v = bytearray(image)
+    table = build._merge_tables(tables, "s2")
+    for hook in table.hooks:
+        span = slice(hook.rom_offset, hook.rom_offset + 4 * len(hook.expect))
+        s2v[span] = s2.data[span]
+    s2v[0x10:0x18] = s2.data[0x10:0x18]
+    s2v[0x20:0x34] = s2.data[0x20:0x34]
+    # repointed directory entries: every entry that differs must point at a
+    # placed art blob
+    for archive in (sprites.SPRITE_ARCHIVE_ROM, 0x1D70000):
+        count = struct.unpack_from(">I", s2.data, archive + 12)[0]
+        for i in range(count):
+            f = sprites.archive_entry_field(archive, i)
+            if s2v[f:f + 8] != s2.data[f:f + 8]:
+                off, size = struct.unpack_from(">2I", s2v, f)
+                dst = (archive + off) & 0xFFFFFFFF
+                assert {"rom": "0x%X" % dst, "size": size} in \
+                    [{"rom": a["rom"], "size": a["size"]} for a in manifest["art"]], (archive, i)
+                s2v[f:f + 8] = s2.data[f:f + 8]
+    s1v = bytearray(image)
+    table = build._merge_tables(tables, "s1_v10")
+    if manifest["layout"] == "dev-96mb":
+        loc = lambda o: 0x4000000 + o
+    else:
+        triples = [tuple(int(x, 16) for x in t) for t in manifest["fit"]["mapping"]]
+        def loc(o):
+            for s, e, d in triples:
+                if s <= o < e:
+                    return d + o - s
+            raise AssertionError("hook site 0x%X not mapped" % o)
+    for hook in table.hooks:
+        at = loc(hook.rom_offset)
+        s1v[at:at + 4 * len(hook.expect)] = s1.data[hook.rom_offset:hook.rom_offset + 4 * len(hook.expect)]
+    return s2v, s1v
+
+
+def _assert_s2_regions(test, s2v: bytes, manifest: dict, s2_data: bytes):
+    n = 0
+    for r in manifest["regions"]:
+        if r["name"] != "s2":
+            continue
+        a, b = int(r["start"], 16), int(r["end"], 16)
+        test.assertEqual(s2v[a:b], s2_data[a:b], r)
+        n += b - a
+    return n
+
+
 class DevBuild(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -142,19 +197,11 @@ class DevBuild(unittest.TestCase):
         cbm = control_block
         res = int(self.manifest["resident"]["rom"], 16)
         self.assertEqual(res, build.SWITCHER_ROM)
-        # Everything outside the hooked words and the padding the resident
-        # image lives in is the two games, byte for byte.
-        s2 = bytearray(self.image[:res])
-        s1 = bytearray(self.image[0x4000000:])
-        tables = build._hook_tables({"s1_v10", "s2"})
-        for key, image, source in (("s2", s2, self.s2.data), ("s1_v10", s1, self.s1.data)):
-            table = build._merge_tables(tables, key)
-            for hook in (table.hooks if table else ()):
-                span = slice(hook.rom_offset, hook.rom_offset + 4 * len(hook.expect))
-                self.assertEqual(source[span], struct.pack(">%dI" % len(hook.expect), *hook.expect))
-                image[span] = source[span]
-        self.assertEqual(bytes(s2[0x40:]), self.s2.data[0x40:res])
-        self.assertEqual(bytes(s1), self.s1.data)
+        # Everything outside the hooked words, the art and the padding the
+        # resident image lives in is the two games, byte for byte.
+        s2_image, s1_image = _unhooked(self.image, self.manifest, self.s1, self.s2)
+        _assert_s2_regions(self, s2_image, self.manifest, self.s2.data)
+        self.assertEqual(bytes(s1_image[0x4000000:]), self.s1.data)
         # Resident image: switcher with template and configuration, Stadium 1 payload.
         switcher, s1_payload = payload.load("switcher"), payload.load("s1")
         image = self.image[res:res + cbm.RESIDENT_SIZE]
@@ -170,6 +217,8 @@ class DevBuild(unittest.TestCase):
                          (0x1000, 0x80077174))
         at = cbm.RESIDENT_S1_BASE - cbm.RESIDENT_BASE
         self.assertEqual(image[at:at + len(s1_payload.data)], s1_payload.data)
+        at = cbm.RESIDENT_S2_BASE - cbm.RESIDENT_BASE
+        self.assertEqual(image[at + 0x38:at + 0x3C], b"S2MG")
         # No-Pak screen: where the 4 MB branch of the installer reads it.
         nopak = payload.load("nopak")
         self.assertEqual(image[resident.NOPAK_OFFSET:resident.NOPAK_OFFSET + len(nopak.data)], nopak.data)
@@ -191,6 +240,82 @@ class DevBuild(unittest.TestCase):
     def test_deterministic(self):
         again, manifest = build.build_dev(self.s1, self.s2, log=lambda *_: None)
         self.assertEqual(rom.sha1(again), rom.sha1(self.image))
+        self.assertEqual(manifest, self.manifest)
+
+    def test_no_overlapping_regions(self):
+        spans = sorted((int(r["start"], 16), int(r["end"], 16)) for r in self.manifest["regions"])
+        for (_, end), (start, _) in zip(spans, spans[1:]):
+            self.assertLessEqual(end, start)
+
+
+class ReleaseBuild(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.s1 = get_rom("s1_v10")
+        cls.s2 = get_rom("s2")
+        if not have_payload():
+            raise unittest.SkipTest("payload not built and no MIPS compiler available")
+        cls.image, cls.manifest = build.build_release(cls.s1, cls.s2, log=lambda *_: None)
+
+    def test_size_and_header(self):
+        self.assertEqual(len(self.image), 64 * 1024 * 1024)
+        h = rom.parse_header(self.image)
+        self.assertEqual(h.name, "MINIGAME MASTER 64")
+        self.assertEqual(h.game_code, "NP3E")
+        self.assertEqual(crc.cic6103_checksum(self.image), (h.crc1, h.crc2))
+        self.assertEqual(self.image[0x40:0x1000], self.s2.data[0x40:0x1000])
+
+    def test_stadium2_kept_and_stadium1_fitted(self):
+        from builder import fit
+        s2v, s1v = _unhooked(self.image, self.manifest, self.s1, self.s2)
+        kept = _assert_s2_regions(self, s2v, self.manifest, self.s2.data)
+        self.assertGreater(kept, 50 * 1024 * 1024)
+        plan = fit.plan_from_tables(build.TABLES, extras=[(a["name"], a["size"], 16)
+                                                          for a in self.manifest["art"]])
+        self.assertEqual([["0x%X" % x for x in t] for t in plan.triples()],
+                         self.manifest["fit"]["mapping"])
+        for s, e, d in plan.triples():
+            self.assertEqual(bytes(s1v[d:d + e - s]), self.s1.data[s:e], hex(s))
+        # extent table where the switcher reads it, count in the template
+        ext = int(self.manifest["resident"]["extent_rom"], 16)
+        self.assertEqual(self.image[ext:ext + 4 + 12 * len(plan.triples())], plan.mapping_table())
+        cbm = control_block
+        res = int(self.manifest["resident"]["rom"], 16)
+        cb = self.image[res + cbm.TEMPLATE_OFFSET:res + cbm.TEMPLATE_OFFSET + cbm.SIZE]
+        self.assertEqual(cb, cbm.template(plan.boot_rom_s1, 0x1000, extent_table_rom=ext,
+                                          extent_count=len(plan.triples())))
+        self.assertEqual(struct.unpack_from(">I", self.image, res + cbm.CONFIG_OFFSET + 0x20)[0],
+                         plan.boot_rom_s1)
+        self.assertEqual(self.manifest["build_flags"], 0)
+
+    def test_payloads_and_art_in_place(self):
+        from builder import art_assets, s2_payload
+        cbm = control_block
+        res = int(self.manifest["resident"]["rom"], 16)
+        at = res + cbm.RESIDENT_S2_BASE - cbm.RESIDENT_BASE
+        blob = self.image[at:at + self.manifest["payloads"]["s2"]["size"]]
+        self.assertEqual(blob[0x38:0x3C], s2_payload.S2_PAYLOAD_MARKER)
+        sym = {k: int(v, 16) for k, v in self.manifest["s2_symbols"].items()}
+        off = lambda name: sym[name] - s2_payload.S2_PAYLOAD_BASE
+        self.assertEqual(blob[off("s2_cfg_champion_games")], 21)
+        self.assertEqual(blob[off("s2_cfg_hand_pick_games")], 21)
+        code = art_assets.select_page_code()
+        self.assertEqual(self.image[art_assets.SELECT_CODE_ROM:art_assets.SELECT_CODE_ROM + len(code)], code)
+        assets = art_assets.menu_assets(self.s2.data) + art_assets.select_page_assets(self.s1.data, self.s2.data)
+        self.assertEqual(len(assets), len(self.manifest["art"]))
+        for a, m in zip(assets, self.manifest["art"]):
+            dst = int(m["rom"], 16)
+            self.assertEqual(self.image[dst:dst + len(a.data)], a.data, a.name)
+
+    def test_debug_variant(self):
+        image, manifest = build.build_release(self.s1, self.s2, log=lambda *_: None, debug=True)
+        self.assertEqual(manifest["build_flags"], control_block.BUILD_DEBUG)
+        self.assertNotIn("debug_trigger_s2_launcher_loop", manifest["hooks"]["s2"])
+        self.assertNotEqual(rom.sha1(image), self.manifest["sha1"])
+
+    def test_deterministic(self):
+        again, manifest = build.build_release(self.s1, self.s2, log=lambda *_: None)
+        self.assertEqual(rom.sha1(again), self.manifest["sha1"])
         self.assertEqual(manifest, self.manifest)
 
     def test_no_overlapping_regions(self):
@@ -242,13 +367,19 @@ class Cli(unittest.TestCase):
             expected, _ = build.build_dev(s1, s2, log=lambda *_: None)
             self.assertEqual(rom.sha1(out.read_bytes()), rom.sha1(expected))
 
-    def test_final_layout_not_implemented(self):
+    def test_default_is_the_release_build(self):
         s1, s2 = get_rom("s1_v10"), get_rom("s2")
+        if not have_payload():
+            raise unittest.SkipTest("payload not built")
         with tempfile.TemporaryDirectory() as tmp:
-            code, _, err = self.run_cli("--stadium1", s1.path, "--stadium2", s2.path,
-                                        "--out", str(Path(tmp) / "o.z64"))
-            self.assertEqual(code, 1)
-            self.assertIn("not implemented yet", err)
+            out = Path(tmp) / "o.z64"
+            code, text, err = self.run_cli("--stadium1", s1.path, "--stadium2", s2.path,
+                                           "--out", str(out))
+            self.assertEqual(code, 0, err)
+            self.assertEqual(out.stat().st_size, 64 * 1024 * 1024)
+            self.assertIn("SHA-1", text)
+            expected, _ = build.build_release(s1, s2, log=lambda *_: None)
+            self.assertEqual(rom.sha1(out.read_bytes()), rom.sha1(expected))
 
 
 if __name__ == "__main__":

@@ -56,6 +56,41 @@ static u8 *obj_ctx(const u8 *obj) {
     return *(u8 * const *)(obj + OBJ_CTX);
 }
 
+/* The select-page blob (payload/src/s2menu, loaded at 0x807FF000 whenever
+ * the select screen is set up) shows ids 12..20 on its second page; the
+ * cursor (obj+8) is then a slot of the current page, not an id.  Its fixed
+ * entries +0x30 sel_cursor_id() and +0x38 sel_goto(id, move) translate. */
+#define SEL_BLOB            0x807FF000
+#define SEL_CURSOR_ID       (SEL_BLOB + 0x30)
+#define SEL_GOTO            (SEL_BLOB + 0x38)
+
+static int games(void);
+
+static int have_pages(void) {
+    /* both entries are `j` instructions when the blob is loaded */
+    return games() > S2_NATIVE_GAMES
+        && (*(volatile u32 *)SEL_CURSOR_ID >> 26) == 2
+        && (*(volatile u32 *)SEL_GOTO >> 26) == 2;
+}
+
+static s32 cursor_id(const u8 *obj) {
+    if (have_pages()) {
+        return ((s32 (*)(void))SEL_CURSOR_ID)();
+    }
+    return *(const s32 *)(obj + OBJ_GAME);
+}
+
+/* Show `id`; move the cursor there (move != 0) or only return its slot. */
+static s32 goto_id(u8 *obj, s32 id, s32 move) {
+    if (have_pages()) {
+        return ((s32 (*)(s32, s32))SEL_GOTO)(id, move);
+    }
+    if (move) {
+        *(s32 *)(obj + OBJ_GAME) = id;
+    }
+    return id;
+}
+
 static int games(void) {
     int n = s2_cfg_champion_games;
 
@@ -99,7 +134,7 @@ s32 s2_champ_count_hook(u8 *obj) {
 /* Both callers pass 1 << (id under the cursor) as a u16; use the id itself. */
 void s2_champ_record_hook(u8 *obj) {
     u8 *ctx = obj_ctx(obj);
-    s32 id = *(s32 *)(obj + OBJ_GAME);
+    s32 id = cursor_id(obj);
     int n = games();
 
     if (id < 0 || id >= n) {
@@ -121,9 +156,15 @@ void s2_champ_record_hook(u8 *obj) {
 
 /* Roulette: move to the next id (the original wraps at 12). */
 void s2_champ_step_hook(u8 *obj) {
-    s32 id = *(s32 *)(obj + OBJ_GAME) + 1;
+    s32 id = cursor_id(obj) + 1;
 
-    *(s32 *)(obj + OBJ_GAME) = id < games() ? id : 0;
+    goto_id(obj, id < games() ? id : 0, 1);
+}
+
+/* Roulette: may it stop here?  (a0 = ctx, a1 = the cursor word, which is a
+ * slot when the select screen has pages.) */
+int s2_champ_roulette_played(u8 *ctx, s32 slot) {
+    return s2_champ_is_played(ctx, have_pages() ? ((s32 (*)(void))SEL_CURSOR_ID)() : slot);
 }
 
 /* Random game: `rand % 145` steps through the games not yet played, from
@@ -149,7 +190,9 @@ s32 s2_champ_random_hook(u8 *obj) {
             id = id + 1 < range ? id + 1 : 0;
         } while (skip_played && s2_champ_is_played(ctx, id));
     }
-    return id;
+    /* The CPU picker walks the cursor to the returned slot on the page that
+     * shows the game. */
+    return goto_id(obj, id, 0);
 }
 
 /* Tie-break quiz header: text bank 57, entry 617 + game id (three call
