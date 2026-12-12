@@ -159,6 +159,11 @@ play within their frame limit, identically with and without the fill
 
 ## Integration (build.py)
 
+Done: `build.py`'s default release layout does this (hooked Stadium 1 image,
+extent table at ROM 0x3FFC000, 12 art assets as fit extras); see integration.md
+for the release ROM's end-to-end results, which supersede the scratch `dev4`
+fitted-ROM proof above. The recipe as it was handed over:
+
 ```python
 from builder import fit
 plan = fit.plan_from_tables(TABLES, extras=[("menu_art", art_size, 16), ...])

@@ -28,7 +28,7 @@ Tags as in `stadium2.md`: **R** read from the ROM, **E** run in the emulator
 | Sprite bank / label / message file formats decoded, re-encoded | E (repointed bank 424 and message file 50 are displayed by the game) |
 | MINIGAME MASTER and WHO'S THE BEST? labels built from the user's ROM | E (shown on the buttons); letters S T B W ? ' are approximations, see below |
 | Two-button top page, two-button Minigame Master page, quiz buttons gone | E |
-| WHO'S THE BEST? returns a distinct value (`next` = 191) | E (breakpoint), with a test-only stand-in for the host stub |
+| WHO'S THE BEST? returns a distinct value (`next` = 191) | E (breakpoint); here with a test-only stand-in host stub, on the release ROM with the real one (Stadium 1 starts Who's the best?, integration.md `wtb`) |
 | MINI-GAME CHAMPION and PLAY A MINI-GAME flows unchanged, CPU level screen unchanged | E |
 | Help text for all four buttons | E |
 | A committed game id of 12..20 reaches the host stub address 0x800729B0 | E, from real presses on the second page (ids 12, 14, 20 seen) |
@@ -185,7 +185,8 @@ dispatch reaches 0x800729B0 with t7 = 191, s2 = ctx, s3 = &next.
 to 0x80073010 and repeats until `next` == 255), which shows as a black screen. The
 host stub at 0x800729B0 must therefore handle 191: either start Stadium 1 as the
 host of its "Who's the Best?" mode, or store −1 to `*next_ptr` so the menu is shown
-again. In the tests a RAM stand-in at 0x80400000 did the latter.
+again. In the tests a RAM stand-in at 0x80400000 did the latter; the release
+build's stub (`s2_host_whos_the_best`, payload/src/s2) does the former.
 
 ### Evidence (scratch ROM `m2.z64` = user ROM + boot-to-menu patches + this table + label bank + help text)
 
@@ -339,19 +340,23 @@ the original links over empty slots: Right from the left column does nothing, Ri
 from the last bottom slot wraps to the first. Only the Stadium 1 US v1.0 ROM is
 supported by the art builders (offsets and checks are v1.0 facts).
 
-Not done / static only: preview models or other content for 12..20; the COM-pick
-movement hook (same table as the hand pick, not exercised); MINI-GAME CHAMPION with
-the new code (the page cannot change there, by code, not tested); Stadium 1 names in
-message file 57 (other code that looks names up by id, e.g. a quiz header, will read
-wrong strings for ids ≥ 12).
+Not done: preview models or other content for 12..20.
+Superseded by integration (integration.md): pages are allowed in MINI-GAME
+CHAMPION too (ctx mode 0 or 1); there a human hand pick turns to page 2 with R
+and takes a Stadium 1 game, and the CPU picker walks the cursor to a Stadium 1
+game on page 2 (E, release ROM, e2e `champ_full`). The tie-break quiz header for
+ids 12..20 comes from the Stadium 2 payload (Stadium 1's own names), not from
+message file 57.
 
 ## Integration notes
 
 - `builder.art_assets.menu_assets(s2_rom)` returns the two assets (label bank 424,
   about 47 KB packed; message file 50, 0x4700 bytes).
   `art_assets.install(image, asset, rom_offset)` writes one and repoints its archive
-  entry. The offset must be 16-byte aligned and not before the asset's archive start
-  (0x1898000 for sprites, 0x1D70000 for text). `build.py` does not call this yet.
+  entry. The offset must be 16-byte aligned. `build.py` (release) installs all
+  twelve assets in reclaimed spans *before* the archive starts, with the entry
+  stored modulo 2^32 (`sprites.repoint_entry(..., wrap=True)`, integration.md);
+  the "not before the archive start" rule of the first version is gone.
 - `build.py` applies every `tables/*hooks*.json` whose `rom` is `s2`, so
   `tables/s2_menu_hooks.json` is picked up as soon as this branch is merged. Without
   the two assets the new buttons would show the old quiz labels and help text, and
@@ -363,6 +368,7 @@ wrong strings for ids ≥ 12).
   (ten assets, about 140 KB packed: bank 370 with 22 icons about 110 KB, nine name
   banks about 3 KB each) with `art_assets.install` at free, 16-byte aligned offsets, and (2) write `art_assets.select_page_code()` (4 KiB)
   at ROM 0x3FEE000 of the output image (`select_page.code_rom` in the hook table).
-  Moving it means regenerating the hook table. The host stub at 0x800729B0 must accept
-  ids 12..20 (Stadium 1 games in the order above) as well as 191.
-- Only tested on mupen64plus with angrylion, on the USA ROM the tables were made for.
+  Moving it means regenerating the hook table. The host stub at 0x800729B0 accepts
+  ids 12..20 (Stadium 1 games in the order above) and 191 (`s2_host_dispatch`).
+- Tested on mupen64plus with angrylion, on the USA ROM the tables were made for; the
+  release ROM's menus were also driven on ares (no pictures there, RAM checks only).
