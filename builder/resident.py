@@ -81,10 +81,12 @@ def build_payloads() -> tuple[payload.Payload, payload.Payload]:
             pass
         _make()
         shutil.rmtree(payload.BUILD_DIR / "s1", ignore_errors=True)
-        for ext in (".elf", ".bin", ".sym", ".map"):
+        for ext in (".elf", ".bin", ".sym", ".map", ".ovl"):
             (payload.BUILD_DIR / ("s1" + ext)).unlink(missing_ok=True)
+        # the select screen's code runs where it lands with the art blob
+        from . import art_s1
         _make("engine", "NAME=s1", "BASE=0x%08X" % control_block.RESIDENT_S1_BASE,
-              "SYMS=" + S1_SYMS)
+              "SYMS=" + S1_SYMS, "OVERLAY_BASE=0x%08X" % art_s1.S1_OVL_RAM)
         shutil.rmtree(payload.BUILD_DIR / "nopak", ignore_errors=True)
         _make("engine", "NAME=nopak", "BASE=0x%08X" % NOPAK_BASE, "SYMS=ld/nosyms.ld")
         return payload.load("switcher"), payload.load("s1")

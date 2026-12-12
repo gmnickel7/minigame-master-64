@@ -13,8 +13,9 @@ been one game.
     tie-break quiz. The roulette, the CPU picker and human pickers use the same
     one-screen grid of all 21 games.
   - **Who's the best?:** Stadium 1's mode with its stars, its own results
-    screens and its champion ceremony. Its 3x3 grid gets two more pages (R and
-    L) holding Stadium 2's twelve games, and the roulette draws from all 21.
+    screens and its champion ceremony. Its select screen shows all 21 games
+    at once as a 7x3 grid in Stadium 1's style (no pages), and the roulette
+    draws from all 21.
 - **CPU difficulty:** each mode keeps its own game's difficulty screen. Stadium
   2's is Easy / Normal / Hard / Very Hard, and Stadium 1's Who's the best? is
   Easy / Normal / Hard / Hyper. The level carries over by position when a game
