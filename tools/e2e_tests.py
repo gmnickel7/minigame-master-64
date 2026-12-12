@@ -939,17 +939,20 @@ def test_champ_full(args) -> int:
         emu.press(H.START, after=60)
         n = 0
         while n < 15000:
-            s.mash(60, ports=humans)
-            n += 60
+            # stop mashing as soon as the menu module is back: B on the
+            # board opens Champion's quit question, which A would confirm
+            s.mash(20, ports=humans)
+            n += 20
             if any(ev["kind"] == "dispatch" for ev in w.events[w.events.index(got) + 1:]):
                 break
-            m = menu_state(emu)
-            if m and m["screen"] in (5, 6, 0):
+            if s.cb()["status"] not in (1, 2) and menu_state(emu):
                 break                     # back on the board / quiz / top menu
             if w.last("panic"):
                 break
             if n % 1500 == 600:
                 s.shot("cf_r%d_play%02d" % (len(rounds), n // 1500))
+        if menu_state(emu) is None and n >= 15000:
+            s.check(False, "round %d: game over within 15000 frames" % len(rounds))
         frames += n
         x = s.ctx()
         info.update({"frames": n, "coins": x["coins"], "played": x["played"]})
