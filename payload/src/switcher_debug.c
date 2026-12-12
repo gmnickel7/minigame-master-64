@@ -25,7 +25,7 @@ void switcher_debug_s2(s32 *next) {
         return;
     }
     cmd = st->debug_cmd;
-    if (cmd == 0 || *next < 0 || *next > 11) {
+    if (cmd == 0 || (cmd & DEBUG_CMD_FORCE_PICK) || *next < 0 || *next > 11) {
         return;
     }
     st->debug_cmd = 0;
@@ -44,6 +44,12 @@ void switcher_debug_s2(s32 *next) {
     if (cmd & (DEBUG_CMD_COLD_BOOT | DEBUG_CMD_MODE_ENTRY)) {
         cb->role = (cmd & DEBUG_CMD_MODE_ENTRY) ? CB_ROLE_MODE_ENTRY : CB_ROLE_HOST_BOOT;
         cb->host_engine = ENGINE_S2;
+        cb->mode = (u8)st->debug_diff;        /* mode entry: which mode */
+        for (i = 0; i < 4; i++) {
+            cb->port[i] = st->debug_ports[i];
+        }
+        cb->return_menu = CB_RETURN_TITLE;
+        cb->checksum = cb_checksum(cb);
         switcher_cold_boot(cmd & 3);
     }
 

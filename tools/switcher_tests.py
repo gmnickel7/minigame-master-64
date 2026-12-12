@@ -49,6 +49,10 @@ S1_STATE = 0x80075668                    # Stadium 1 gCurrentGameState
 S1_GAMES = {1: "Magikarp's Splash", 2: "Clefairy Says", 3: "Run, Rattata, Run",
             5: "Snore War", 6: "Thundering Dynamo", 9: "Sushi-Go-Round",
             13: "Ekans' Hoop Hurl", 15: "Rock Harden", 16: "Dig! Dig! Dig!"}
+G_FRAGMENTS = 0x800A58F0                 # Stadium 1 gFragments[]: {vaddr, size}
+F39 = 0x15                               # game-select module slot
+F2 = 0x68                                # Kids Club module 0x878 slot
+S1_VARS = 0x807FE600                     # payload/src/s1/s1.h S1Vars
 STATUS = {0: "IDLE", 1: "REQUESTED", 2: "RUNNING", 3: "DONE", 4: "ABORTED", 0x80: "ERROR"}
 
 
@@ -375,13 +379,32 @@ def test_install(args) -> int:
 
 
 def test_install4mb(args) -> int:
+    """No Expansion Pak: the installer shows the "Expansion Pak required"
+    screen (payload/src/nopak) and Stadium 2 never starts."""
     s = Session(args, rdram_mb=4)
     emu = s.emu
-    emu.run_frames(900)
-    s.shot("install4mb_title")
-    s.check(emu.read32(S2_STATE) in (1, 17), "Stadium 2 runs without the Expansion Pak (state %d)"
-            % emu.read32(S2_STATE))
+    emu.run_frames(300)
+    s.shot("install4mb_screen")
     s.check(emu.read32(0x80000318) == 0x400000, "console reports 4 MB")
+    s.check(emu.read(0x80200000, 4) == b"NOPK", "no-Pak screen copied to 0x80200000")
+    s.check(emu.read32(S2_STATE) == 0, "Stadium 2 never started (state word %d)" % emu.read32(S2_STATE))
+    frame = emu.frame_rgba()
+    ok = False
+    if frame:
+        w, h, px = frame
+        cols = {}
+        for i in range(0, len(px), 4 * 7):
+            cols[px[i:i + 3]] = cols.get(px[i:i + 3], 0) + 1
+        top = sorted(cols.items(), key=lambda kv: -kv[1])[:4]
+        s.log("  main colours:", [(c.hex(), n) for c, n in top])
+        bg = top[0][0]
+        yellow = any(c[0] > 200 and c[1] > 200 and c[2] < 80 for c in cols)
+        white = any(min(c) > 200 for c in cols)
+        ok = bg[2] > 60 and bg[0] < 40 and bg[1] < 40 and yellow and white
+    s.check(ok, "screen shows the dark blue background with yellow and white text")
+    pc0 = emu.frame
+    emu.run_frames(120)
+    s.check(emu.read32(S2_STATE) == 0 and emu.frame - pc0 == 120, "no hang of the emulator; the screen stays")
     return s.finish("install4mb")
 
 
@@ -575,7 +598,7 @@ def test_mode(args) -> int:
     s = Session(args)
     emu = s.emu
     s.to_menu()
-    s.command(C.ENGINE_S1 | 0x200)
+    s.command(C.ENGINE_S1 | 0x200, diff=C.CB_S1_MODE_PICK_A_GAME)
     s.pick_game()
     emu.run_frames(400)
     s.shot("mode_0_kids_club")
@@ -595,8 +618,159 @@ def test_mode(args) -> int:
     return s.finish("mode")
 
 
+def _wtb_state(s) -> dict:
+    """Who's the best? variables: Kids Club module and game-select module."""
+    emu = s.emu
+    f2 = emu.read32(G_FRAGMENTS + 8 * F2)
+    f39 = emu.read32(G_FRAGMENTS + 8 * F39)
+    d: dict = {"f2": f2, "f39": f39}
+    if 0x80000000 <= f2 < 0x80400000:
+        k = emu.read(f2 + 0xFA20, 0x40)
+        h = lambda o: struct.unpack_from(">h", k, o - 0xFA20)[0]
+        d.update(mode=h(0xFA2A), humans=h(0xFA2C), com=[h(0xFA30 + 2 * i) for i in range(4)],
+                 diff=h(0xFA38), target=h(0xFA3A), stars=[h(0xFA40 + 2 * i) for i in range(4)],
+                 picker=h(0xFA48))
+    v = emu.read(S1_VARS, 0x20)
+    d["vars"] = dict(zip(("phase", "mode_boot", "unmapped", "wtb_boot", "played21", "s2_games",
+                          "last_s2", "back_patched"), struct.unpack(">8i", v)))
+    return d
+
+
+def _f39_state(s) -> int:
+    f39 = s.emu.read32(G_FRAGMENTS + 8 * F39)
+    if not 0x80000000 <= f39 < 0x80400000:
+        return -99
+    return struct.unpack(">h", s.emu.read(f39 + 0xA26C, 2))[0]
+
+
+def _wtb_enter(s, ports: str = "HCCC"):
+    """Stadium 2 menu -> mode entry "Who's the best?" (what the s2 host stub
+    does for next = 191) -> Stadium 1 at that mode's player screen."""
+    emu = s.emu
+    s.to_menu()
+    s.command(C.ENGINE_S1 | 0x200, ports, C.CB_S1_MODE_WHOS_THE_BEST)
+    s.pick_game()
+    for _ in range(60):
+        emu.run_frames(20)
+        if _f39_state(s) == 2:
+            break
+    emu.run_frames(60)
+
+
+def test_wtb(args) -> int:
+    """Mode entry "Who's the best?": Stadium 1 opens that mode's own player
+    screen (not the Kids Club's first menu); its native difficulty screen
+    follows OK; B backs out of the set-up, and B on the player screen leaves
+    the mode: Stadium 2 is cold-booted with return_menu = Minigame Master."""
+    s = Session(args)
+    emu = s.emu
+    _wtb_enter(s)
+    s.shot("wtb_0_player_screen")
+    c, w = s.cb(), _wtb_state(s)
+    s.log("  control block:", c)
+    s.log("  kids club:", w)
+    s.check(c["role"] == C.CB_ROLE_MODE_ENTRY and c["target"] == C.ENGINE_S1
+            and emu.read32(S1_STATE) == 0x23, "Stadium 1 runs its Kids Club in mode-entry role")
+    s.check(_f39_state(s) == 2 and w.get("mode") == 1,
+            "game-select module is at the player screen (state %d) in Who's the best? (mode %s)"
+            % (_f39_state(s), w.get("mode")))
+    s.check(w.get("com") == [0, 1, 1, 1] and w["vars"]["back_patched"] == 1,
+            "player 1 joined, others computer; player-screen B patched")
+    # OK -> the native difficulty screen.
+    emu.press(H.A, after=90)
+    s.shot("wtb_1_difficulty")
+    st4 = _f39_state(s)
+    s.check(st4 == 4, "A on OK opens the difficulty screen (state %d)" % st4)
+    emu.press(H.D_DOWN, after=40)
+    s.shot("wtb_2_difficulty_moved")
+    emu.press(H.B, after=90)                  # back to the player screen (native)
+    s.shot("wtb_3_back_to_players")
+    s.check(_f39_state(s) == 2, "B on the difficulty screen goes back to the player screen (state %d)"
+            % _f39_state(s))
+    before = s.cb()["switches"]
+    emu.press(H.B, after=60)                  # leave the mode
+    s.shot("wtb_4_leaving")
+    for _ in range(40):
+        if s.cb()["switches"] > before:
+            break
+        emu.run_frames(20)
+    emu.run_frames(600)
+    s.shot("wtb_5_s2")
+    c = s.cb()
+    d = emu.read(CB, C.SIZE)
+    s.log("  control block:", c, "return_menu", d[C.CB_RETURN_MENU], "reason", d[C.CB_RETURN_REASON])
+    s.check(c["switches"] == before + 1 and c["role"] == C.CB_ROLE_HOST_BOOT and c["target"] == C.ENGINE_S2
+            and emu.read32(S2_STATE) in (1, 17), "B on the player screen cold-booted Stadium 2 (%s)" % c)
+    s.check(d[C.CB_RETURN_MENU] == C.CB_RETURN_MINIGAME_MASTER and d[C.CB_RETURN_REASON] == C.CB_EXIT_BACK,
+            "control block asks Stadium 2 for the Minigame Master submenu, reason 'backed out'")
+    return s.finish("wtb")
+
+
+def test_wtb_s2(args) -> int:
+    """Who's the best? with a Stadium 2 game: the first pick (roulette) is
+    forced to Stadium 2 game --case (debug command); Stadium 1 parks at its
+    select screen, Stadium 2 boots as the guest (no Stadium 2 payload in this
+    build: the test drives it to a game pick and fakes "port 1 won"),
+    Stadium 1 resumes, port 1 gets a star, the player with the fewest stars
+    becomes the picker, and the select screen comes back for the next game."""
+    s = Session(args)
+    emu = s.emu
+    game = 0 if args.case is None else args.case
+    _wtb_enter(s)
+    s.command(0x800 | (game + 1))             # DEBUG_CMD_FORCE_PICK
+    marks: dict = {}
+
+    def on_parked(e, pc):
+        marks.setdefault("park", e.read(0x80000000, 0x400000))
+        return False
+
+    def on_resume(e, pc):
+        marks.setdefault("resume", e.read(0x80000000, 0x400000))
+        return False
+    emu.add_exec_breakpoint(s.sym["switcher_mark_parked"], on_parked)
+    emu.add_exec_breakpoint(s.sym["switcher_resume_done"], on_resume)
+    emu.press(H.A, after=90)                  # OK
+    emu.press(H.A, after=90)                  # difficulty (Normal)
+    emu.press(H.A, after=90)                  # win target 3
+    s.shot("wtb_s2_0_roulette")
+    for _ in range(60):
+        if "park" in marks:
+            break
+        emu.run_frames(20)
+    s.check("park" in marks, "Stadium 1 parked after the pick")
+    c, st = s.cb(), s.st()
+    s.log("  control block:", c)
+    s.check(c["role"] == C.CB_ROLE_GUEST_CALL and c["host"] == C.ENGINE_S1 and c["target"] == C.ENGINE_S2
+            and c["native"] == game and c["diff"] == 1 and c["ports"] == [1, 2, 2, 2],
+            "guest call for Stadium 2 game %d, ports human/COM from the Kids Club, difficulty index 1" % game)
+    s.boot_to_menu()
+    s.shot("wtb_s2_1_s2_guest")
+    s.command(0x400)                          # fake: port 1 won
+    s.pick_game()
+    emu.run_frames(200)
+    emu.clear_breakpoints()
+    s.shot("wtb_s2_2_resumed")
+    for i in range(6):
+        emu.run_frames(100)
+        s.shot("wtb_s2_3_next_%d" % i)
+    c, w = s.cb(), _wtb_state(s)
+    s.log("  control block:", c)
+    s.log("  kids club:", w)
+    s.check("park" in marks and "resume" in marks and marks["park"] == marks["resume"],
+            "low 4 MB identical at park and at resume")
+    s.check(c["role"] == C.CB_ROLE_MODE_ENTRY and c["target"] == C.ENGINE_S1,
+            "mode-entry request restored after the guest call")
+    s.check(w.get("stars") == [1, 0, 0, 0], "port 1 got a star (%s)" % w.get("stars"))
+    s.check(w.get("picker") in (1, 2, 3), "fewest-stars player picks next (port %s)" % w.get("picker"))
+    s.check(w["vars"]["s2_games"] == 1 and w["vars"]["last_s2"] == 3 and (w["vars"]["played21"] >> game) & 1,
+            "payload counted the Stadium 2 game (%s)" % w["vars"])
+    s.check(_f39_state(s) in (0, 5, 6), "game-select screen is running again (state %d)" % _f39_state(s))
+    return s.finish("wtb_s2")
+
+
 TESTS = {"reverse": test_reverse, "mode": test_mode, "install": test_install, "install4mb": test_install4mb, "coldboot": test_coldboot,
-         "guest": test_guest, "games": test_games, "roundtrips": test_roundtrips, "trap": test_trap}
+         "guest": test_guest, "games": test_games, "roundtrips": test_roundtrips, "trap": test_trap,
+         "wtb": test_wtb, "wtb_s2": test_wtb_s2}
 
 
 def main() -> int:

@@ -81,6 +81,9 @@
 #define DEBUG_CMD_FAKE_RETURN 0x400 /* Stadium 2 running as a guest without
                                        its payload: report "port 1 won" and
                                        return to the parked host              */
+#define DEBUG_CMD_FORCE_PICK  0x800 /* | Stadium 2 game id + 1: Stadium 1's
+                                       Who's the best? (mode entry) plays this
+                                       Stadium 2 game as its next random pick */
 
 /* ---- SwitcherConfig (SWITCHER_CONFIG, inside the blob) ---- */
 #define CFG_ENGINE_SIZE   0x20

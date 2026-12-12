@@ -1,6 +1,11 @@
 """Build the resident image: the code that lives in Expansion Pak memory.
 
     +0x0000  switcher            -> 0x807F0000   (payload/src/switcher*)
+    +0x2800  no-Pak screen       (payload/src/nopak; at most 0x800 bytes).
+                                  Only used on a 4 MB console: the installer
+                                  then copies these 0x800 bytes to 0x80200000
+                                  (where the blob is linked) and enters it at
+                                  +0x18.  On 8 MB it is copied along unused.
     +0x3000  Stadium 1 payload   -> 0x807F3000   (payload/src/s1)
     +0x5000  Stadium 2 payload   -> 0x807F5000   (placed by its own module)
     0xC000 bytes in all, stored at one ROM offset and copied to RAM in one
@@ -24,6 +29,10 @@ REPO = Path(__file__).resolve().parent.parent
 CONFIG_TABLE = REPO / "tables" / "switcher_config.json"
 S1_SYMS = "../tables/s1_v10_symbols.ld"
 S1_MARKER = b"S1MG"              # at +0x18 of the Stadium 1 payload
+NOPAK_MARKER = b"NOPK"           # at +0x00 of the no-Pak screen
+NOPAK_OFFSET = 0x2800            # in the resident image (end of the switcher span)
+NOPAK_LIMIT = 0x3000
+NOPAK_BASE = 0x80200000          # where the installer puts it on a 4 MB console
 
 
 @dataclass(frozen=True)
@@ -61,7 +70,8 @@ def _make(*args: str) -> None:
 
 def build_payloads() -> tuple[payload.Payload, payload.Payload]:
     """Compile the switcher and the Stadium 1 payload (always from clean objects,
-    so header changes are never missed)."""
+    so header changes are never missed).  The no-Pak screen is built too; get it
+    with payload.load("nopak") (compose() does)."""
     payload.BUILD_DIR.mkdir(parents=True, exist_ok=True)
     with open(payload.BUILD_DIR / ".lock", "w") as lock:
         try:
@@ -75,6 +85,8 @@ def build_payloads() -> tuple[payload.Payload, payload.Payload]:
             (payload.BUILD_DIR / ("s1" + ext)).unlink(missing_ok=True)
         _make("engine", "NAME=s1", "BASE=0x%08X" % control_block.RESIDENT_S1_BASE,
               "SYMS=" + S1_SYMS)
+        shutil.rmtree(payload.BUILD_DIR / "nopak", ignore_errors=True)
+        _make("engine", "NAME=nopak", "BASE=0x%08X" % NOPAK_BASE, "SYMS=ld/nosyms.ld")
         return payload.load("switcher"), payload.load("s1")
 
 
@@ -106,7 +118,8 @@ def compose(switcher: payload.Payload, s1: payload.Payload, cb_template: bytes,
 
     sw = bytearray(switcher.data)
     sw_end = switcher.symbols.get("switcher_end", cbm.SWITCHER_BASE + len(sw))
-    if cbm.SWITCHER_BASE + len(sw) > cbm.RESIDENT_S1_BASE or sw_end > cbm.RESIDENT_S1_BASE:
+    if cbm.SWITCHER_BASE + len(sw) > cbm.SWITCHER_BASE + NOPAK_OFFSET \
+            or sw_end > cbm.SWITCHER_BASE + NOPAK_OFFSET:
         raise payload.PayloadError("switcher is larger than its resident span")
     if switcher.symbols.get("switcher_template_cb") != cbm.SWITCHER_BASE + cbm.TEMPLATE_OFFSET \
             or switcher.symbols.get("switcher_config") != cbm.SWITCHER_BASE + cbm.CONFIG_OFFSET:
@@ -118,6 +131,15 @@ def compose(switcher: payload.Payload, s1: payload.Payload, cb_template: bytes,
             raise payload.PayloadError("switcher blob has no empty " + what)
         sw[off:off + len(data)] = data
     image[:len(sw)] = sw
+
+    nopak = payload.load("nopak")
+    nopak_end = nopak.symbols.get("payload_end", NOPAK_BASE + len(nopak.data))
+    if nopak.symbols.get("nopak_header") != NOPAK_BASE or nopak.data[:4] != NOPAK_MARKER \
+            or nopak.symbols.get("nopak_entry") != NOPAK_BASE + 0x18:
+        raise payload.PayloadError("no-Pak screen is not linked at its address")
+    if nopak_end > NOPAK_BASE + NOPAK_LIMIT - NOPAK_OFFSET:
+        raise payload.PayloadError("no-Pak screen is larger than its span")
+    image[NOPAK_OFFSET:NOPAK_OFFSET + len(nopak.data)] = nopak.data
 
     at = cbm.RESIDENT_S1_BASE - cbm.RESIDENT_BASE
     s1_end = s1.symbols.get("payload_end", cbm.RESIDENT_S1_BASE + len(s1.data))
