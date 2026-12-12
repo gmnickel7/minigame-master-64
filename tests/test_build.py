@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 import build
-from builder import control_block, crc, hooks, payload, resident, rom
+from builder import art_s1, control_block, crc, hooks, payload, resident, rom
 from tests.support import get_rom
 
 
@@ -216,7 +216,12 @@ class DevBuild(unittest.TestCase):
         self.assertEqual(struct.unpack_from(">8I", image, cbm.CONFIG_OFFSET + 0x40)[:2],
                          (0x1000, 0x80077174))
         at = cbm.RESIDENT_S1_BASE - cbm.RESIDENT_BASE
+        s1_art = next(a for a in self.manifest["art"] if a["name"] == art_s1.ASSET_NAME)
+        s1_payload = art_s1.configure(s1_payload, int(s1_art["rom"], 16), s1_art["size"])
         self.assertEqual(image[at:at + len(s1_payload.data)], s1_payload.data)
+        art = int(s1_art["rom"], 16)
+        self.assertEqual(self.image[art:art + s1_art["size"]],
+                         art_s1.build_select_art(self.s1.data, self.s2.data))
         at = cbm.RESIDENT_S2_BASE - cbm.RESIDENT_BASE
         self.assertEqual(image[at + 0x38:at + 0x3C], b"S2MG")
         # No-Pak screen: where the 4 MB branch of the installer reads it.
