@@ -107,9 +107,9 @@ Per-game detail (Stadium 1 games, `free`; winner flags per port, frames of play)
 Stadium 2 games in free play: Pichu's Power Plant (Easy), game 6 (Normal),
 game 7 (Hard), game 3 (Very Hard): result captured by the shared library, end
 menu seen, "Play a different game" brings the select screen back; no engine
-switch. Switch timing as switcher.md: parked 19 frames after the call, guest
-picture about 80..100 frames later, resume about 17 frames after the guest's
-return.
+switch. Switch timing seen here (Champion, Sushi-Go-Round): Stadium 2 parked
+19 frames after `switcher_guest_call` was entered, and resumed 17 frames after
+Stadium 1 called `switcher_guest_return`.
 
 Note on the test tool: the first Stadium 2 runs "failed" because the tool
 pressed A on the end menu (Play again) and later took "COM WINS" for the end

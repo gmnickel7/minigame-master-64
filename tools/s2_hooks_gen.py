@@ -155,7 +155,7 @@ CONF={
  "s2_capture_result":"E: the won flags captured here equal the control block's winner flags in every guest run (%s)"%_G,
  "s2_very_hard_unlocked":"E: with a blank save the COM level screen shows Very Hard, Hard, Normal, Easy; each gives ctx+0x2181 = 3, 2, 1, 0 and the same cb->difficulty (s2_tests.py level)",
 }
-_P="E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen); landing on 12..20 not yet seen"
+_P="E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen). Integrated ROM (select page, s2_champ_com_walk): tools/e2e_tests.py champion, roulette landed on 12, 17, 19, 20 and the Stadium 1 games ran as guests (docs/findings/integration.md)"
 for n in ("s2_champ_count","s2_champ_record","s2_champ_roulette_step","s2_champ_roulette_test","s2_champ_random","s2_champ_com_walk"): CONF[n]=_P
 for i in (1,2,3): CONF["s2_quiz_title_%d"%i]="E: after a tie on id 13 the quiz shows 'COM wins CLEFAIRY SAYS!!' with names from the user's Stadium 1 ROM (s2_tests.py host --mode champion --winners 1100 --s1); the three sites are the same call pattern (R)"
 for h in hooks+[]:

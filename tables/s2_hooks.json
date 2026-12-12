@@ -315,7 +315,7 @@
   {
    "name": "s2_champ_count",
    "what": "Mini-Game Champion pick (menu module 0x87E + 0x7278, ROM 0x30ABE8): the count of games already played jumps to payload slot 8, which counts over s2_cfg_champion_games ids and returns played - (games - 12), because the only caller (the roulette) divides by 13 - count. No relocation entry on either word",
-   "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen); landing on 12..20 not yet seen",
+   "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen). Integrated ROM (select page, s2_champ_com_walk): tools/e2e_tests.py champion, roulette landed on 12, 17, 19, 20 and the Stadium 1 games ran as guests (docs/findings/integration.md)",
    "rom_offset": "0x30ABE8",
    "expect": [
     "0x8C8E0170",
@@ -330,7 +330,7 @@
   {
    "name": "s2_champ_record",
    "what": "Mini-Game Champion pick (0x87E + 0x72FC, ROM 0x30AC6C): 'mark the picked game as played' jumps to payload slot 9, which marks the id under the cursor (obj+8; both callers pass 1 << that id as a u16) in the widened played mask and clears it once every game has been played. No relocation entry",
-   "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen); landing on 12..20 not yet seen",
+   "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen). Integrated ROM (select page, s2_champ_com_walk): tools/e2e_tests.py champion, roulette landed on 12, 17, 19, 20 and the Stadium 1 games ran as guests (docs/findings/integration.md)",
    "rom_offset": "0x30AC6C",
    "expect": [
     "0xAFA50004",
@@ -345,7 +345,7 @@
   {
    "name": "s2_champ_roulette_step",
    "what": "Mini-Game Champion roulette (0x87E + 0x73CC, ROM 0x30AD3C): the step to the next id (original wraps at 12) calls payload slot 10, which wraps at s2_cfg_champion_games. No relocation entries",
-   "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen); landing on 12..20 not yet seen",
+   "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen). Integrated ROM (select page, s2_champ_com_walk): tools/e2e_tests.py champion, roulette landed on 12, 17, 19, 20 and the Stadium 1 games ran as guests (docs/findings/integration.md)",
    "rom_offset": "0x30AD3C",
    "expect": [
     "0x8E0F0008",
@@ -368,7 +368,7 @@
   {
    "name": "s2_champ_roulette_test",
    "what": "Mini-Game Champion roulette (0x87E + 0x73FC, ROM 0x30AD6C): the 'already played?' test on ctx+0x21F4 calls payload slot 11 (a0 = ctx, a1 = id) and leaves the answer in t8 for the original branch. The bit the original kept in a1/sp+42 is only passed to the record function, which no longer uses it. No relocation entries",
-   "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen); landing on 12..20 not yet seen",
+   "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen). Integrated ROM (select page, s2_champ_com_walk): tools/e2e_tests.py champion, roulette landed on 12, 17, 19, 20 and the Stadium 1 games ran as guests (docs/findings/integration.md)",
    "rom_offset": "0x30AD6C",
    "expect": [
     "0x8E0E0170",
@@ -393,7 +393,7 @@
   {
    "name": "s2_champ_com_walk",
    "what": "Mini-Game Champion pick (0x87E + 0x7740, ROM 0x30B0B0): the hand pick's call of the CPU picker's walk (jal 0x87E074BC) goes through payload slot 14, which first turns the target id 0..20 picked at the reset into a slot of the select page that shows it (select-page blob), then calls the walk. The word has an R_MIPS_26 entry; the loader leaves targets below 0x81000000 unchanged",
-   "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen); landing on 12..20 not yet seen",
+   "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen). Integrated ROM (select page, s2_champ_com_walk): tools/e2e_tests.py champion, roulette landed on 12, 17, 19, 20 and the Stadium 1 games ran as guests (docs/findings/integration.md)",
    "rom_offset": "0x30B0B0",
    "expect": [
     "0x0DF81D2F",
@@ -408,7 +408,7 @@
   {
    "name": "s2_champ_random",
    "what": "Mini-Game Champion pick (0x87E + 0x7A2C, ROM 0x30B39C): the random game (target of the CPU picker's cursor) jumps to payload slot 12: rand % 145 steps over the games not yet played, as the original, over s2_cfg_champion_games ids (s2_cfg_hand_pick_games when the pick is by hand). No relocation entry",
-   "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen); landing on 12..20 not yet seen",
+   "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen). Integrated ROM (select page, s2_champ_com_walk): tools/e2e_tests.py champion, roulette landed on 12, 17, 19, 20 and the Stadium 1 games ran as guests (docs/findings/integration.md)",
    "rom_offset": "0x30B39C",
    "expect": [
     "0x27BDFFE0",
