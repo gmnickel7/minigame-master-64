@@ -1,0 +1,432 @@
+{
+ "note": "Stadium 2 (USA) hooks: boot patches and the entry points of the Stadium 2 engine payload (payload/src/s2, linked at RESIDENT_S2_BASE 0x807F5000). All of these belong together. Hook targets are slots of the payload's fixed jump table (slot i = 0x807F5000 + 8*i), so this table needs no payload symbols. The bootstrap expects the resident image (control_block.h: switcher at +0, Stadium 2 payload at +0x5000, 0xC000 bytes) at ROM 0x3FF0000 of the Stadium 2 image. Addresses and the few expected original words only.",
+ "rom": "s2",
+ "payload": {
+  "name": "s2",
+  "base": "0x807F5000",
+  "limit": "0x807FC000",
+  "resident_rom": "0x3FF0000",
+  "resident_size": "0xC000"
+ },
+ "segments": {
+  "boot": {
+   "vaddr": "0x80000400",
+   "rom": "0x1000",
+   "size": "0x100000"
+  }
+ },
+ "hooks": [
+  {
+   "name": "s2_force_4mb",
+   "what": "osGetMemSize call in Util_InitMainPools becomes lui v0,0x40: Stadium 2 never uses RAM above 4 MB, with or without an Expansion Pak",
+   "confirmed": "E: osGetMemSize cache reads 0x400000 in every guest run (memsize_cache); no load target at or above 0x80400000 in the boot + menu + 12-game traces",
+   "vaddr": "0x80003340",
+   "segment": "boot",
+   "expect": [
+    "0x0C01E858"
+   ],
+   "replace": [
+    "0x3C020040"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_bootstrap",
+   "what": "30 instructions in the body of osGetMemSize (no caller left after s2_force_4mb), run once per boot of the engine on the game thread: the engine's game-thread init; then, unless the control block magic is present and this is not an NMI reset, read the resident image (switcher + engine payloads, ROM 0x3FF0000..0x3FFC000) to 0x807F0000 with the engine's ROM reader, invalidate the I-cache and call SWITCHER_INIT; then jump to Stadium 2 payload slot 0",
+   "confirmed": "E: resident image in place and SWITCHER_INIT called on the game thread before the payload's init (frames 3 and 13 after power-on); every s2_tests.py run depends on it",
+   "vaddr": "0x8007A160",
+   "segment": "boot",
+   "expect": [
+    "0x27BDFFF0",
+    "0x3C0E0040",
+    "0xAFAE0008",
+    "0x8FAF0008",
+    "0x3C01A000",
+    "0x3C19A000",
+    "0x01E1C021",
+    "0xAFB8000C",
+    "0x032FC821",
+    "0x8F390000",
+    "0x3C08A010",
+    "0x010F4021",
+    "0xAFB90004",
+    "0x8D08FFFC",
+    "0x3C09A000",
+    "0x012F4821",
+    "0xAFA80000",
+    "0x8D290000",
+    "0x2401FFFF",
+    "0x3C0C0010",
+    "0x01215026",
+    "0x3C01A000",
+    "0x002F0821",
+    "0xAC2A0000",
+    "0x8FAB000C",
+    "0x2401FFFF",
+    "0x018B6021",
+    "0x8D8CFFFC",
+    "0x01816826",
+    "0x3C010010"
+   ],
+   "replace": [
+    "0x27BDFFE8",
+    "0xAFBF0014",
+    "0x0C0193B4",
+    "0x00000000",
+    "0x3C08807F",
+    "0x3508E000",
+    "0x8D090000",
+    "0x3C0A534D",
+    "0x354A4631",
+    "0x152A0004",
+    "0x3C0B8000",
+    "0x8D6B030C",
+    "0x1160000C",
+    "0x00000000",
+    "0x3C04807F",
+    "0x3C0503FF",
+    "0x3C0603FF",
+    "0x34C6C000",
+    "0x0C000FDD",
+    "0x00003825",
+    "0x3C04807F",
+    "0x0C01F078",
+    "0x3405C000",
+    "0x0C1FC006",
+    "0x00000000",
+    "0x8FBF0014",
+    "0x3C19807F",
+    "0x37395000",
+    "0x03200008",
+    "0x27BD0018"
+   ],
+   "enabled": true,
+   "asm": [
+    "addiu sp,sp,-24",
+    "sw ra,20(sp)",
+    "jal 0x80064ED0",
+    "nop",
+    "lui t0,0x807F",
+    "ori t0,t0,0xE000",
+    "lw t1,0(t0)",
+    "lui t2,0x534D",
+    "ori t2,t2,0x4631",
+    "bne t1,t2,install",
+    "lui t3,0x8000",
+    "lw t3,0x30C(t3)",
+    "beqz t3,ready",
+    "nop",
+    "install: lui a0,0x807F",
+    "lui a1,0x03FF",
+    "lui a2,0x03FF",
+    "ori a2,a2,0xC000",
+    "jal 0x80003F74",
+    "or a3,zero,zero",
+    "lui a0,0x807F",
+    "jal 0x8007C1E0",
+    "ori a1,zero,0xC000",
+    "jal 0x807F0018",
+    "nop",
+    "ready: lw ra,20(sp)",
+    "lui t9,0x807F",
+    "ori t9,t9,0x5000",
+    "jr t9",
+    "addiu sp,sp,24"
+   ]
+  },
+  {
+   "name": "s2_bootstrap_call",
+   "what": "Game_Thread calls the bootstrap instead of its init (the bootstrap calls the init first)",
+   "confirmed": "E: breakpoint at 0x8007A160 from Game_Thread on every boot; every s2_tests.py run depends on it",
+   "vaddr": "0x80064FB8",
+   "segment": "boot",
+   "expect": [
+    "0x0C0193B4"
+   ],
+   "replace": [
+    "jal 0x8007A160"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_skip_intro",
+   "what": "skip the intro movie fragment in the boot state",
+   "confirmed": "E: no intro movie; the top menu takes input about 200 frames after power-on (every host test navigates from frame 320)",
+   "vaddr": "0x80065B88",
+   "segment": "boot",
+   "expect": [
+    "0x0C01933A"
+   ],
+   "replace": [
+    "nop"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_boot_to_minigames",
+   "what": "boot state hands over to state 10 (mini-game mode) instead of state 1 (title)",
+   "confirmed": "E: power-on lands on the mini-game top menu (every host test)",
+   "vaddr": "0x80065B94",
+   "segment": "boot",
+   "expect": [
+    "0x24040001"
+   ],
+   "replace": [
+    "0x2404000A"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_launcher",
+   "what": "state 10: the mini-game launcher call goes through payload slot 1 (host: launcher(0); guest: launcher(1), then report results and return to the switcher)",
+   "confirmed": "E: guest role runs the launcher on the demo path and leaves through switcher_guest_return; host role shows the menus (s2_tests.py guest (all 12 games x HCCC/HHHH/CCCC, modes 0 and 1, levels 0..3); s2_tests.py host)",
+   "vaddr": "0x8006511C",
+   "segment": "boot",
+   "expect": [
+    "0x0C01C9F5"
+   ],
+   "replace": [
+    "jal 0x807F5008"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_loop_minigames",
+   "what": "leaving the mini-game mode re-enters state 10 instead of state 3 (main game)",
+   "confirmed": "E: B at the top menu reloads the same menu instead of leaving to the main game",
+   "vaddr": "0x80065128",
+   "segment": "boot",
+   "expect": [
+    "0x24040003"
+   ],
+   "replace": [
+    "0x2404000A"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_guest_setup",
+   "what": "launcher demo path: player set-up call goes through payload slot 2, which in the guest role puts mode, COM level, human mask and game id from the control block in place first",
+   "confirmed": "E: mode, COM level and human mask from the control block are in ctx at the instruction screen (s2_tests.py guest (all 12 games x HCCC/HHHH/CCCC, modes 0 and 1, levels 0..3))",
+   "vaddr": "0x80072950",
+   "segment": "boot",
+   "expect": [
+    "0x0C01C80C"
+   ],
+   "replace": [
+    "jal 0x807F5010"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_post_game",
+   "what": "entry of func_800723FC jumps to payload slot 3 (host: displaced instructions, then the original; guest: keep the return value and set next = 255)",
+   "confirmed": "E: guest keeps the module's return value (cb native_result 0 or 2) and leaves with next = 255; host flows unchanged (s2_tests.py host)",
+   "vaddr": "0x800723FC",
+   "segment": "boot",
+   "expect": [
+    "0x3C078013",
+    "0x24E791E0"
+   ],
+   "replace": [
+    "j 0x807F5018",
+    "nop"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_award_guard",
+   "what": "inside func_800723FC (Champion, after the winner is known): the call that credits the winner's Pokemon for game ctx+0x2183 goes through payload slot 6, which skips it for ids outside 0..11 (the original indexes a 12-entry per-player pointer table and would dereference a null pointer)",
+   "confirmed": "E: without it Champion's post-game hangs on a null pointer for ids 12..20; with it coins are credited and the next die is rolled (s2_tests.py host --mode champion)",
+   "vaddr": "0x80072600",
+   "segment": "boot",
+   "expect": [
+    "0x0C01C8F1"
+   ],
+   "replace": [
+    "jal 0x807F5030"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_host_dispatch",
+   "what": "launcher dispatch for ids outside -1..11 jumps to payload slot 4 (254: original results case; 12..20: Stadium 1 game through the switcher; other: nothing)",
+   "confirmed": "E: s2_tests.py host (free play and Champion; configured result, native stand-in game, abort) and s2_tests.py wtb (191 -> mode entry; fallback to the menu)",
+   "vaddr": "0x800729B0",
+   "segment": "boot",
+   "expect": [
+    "0x240100FE",
+    "0x11E1000B",
+    "0x02402025",
+    "0x10000194"
+   ],
+   "replace": [
+    "j 0x807F5020",
+    "nop",
+    "keep",
+    "keep"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_capture_result",
+   "what": "entry of the shared mini-game library's result function (module 0x87F + 0xA098, ROM 0x32CD08) jumps to payload slot 5, which records the per-player won flags and continues in the module. Neither word has a relocation entry, and absolute jumps outside 0x81000000..0x8FFFFFFF are not rewritten by the loader",
+   "confirmed": "E: the won flags captured here equal the control block's winner flags in every guest run (s2_tests.py guest (all 12 games x HCCC/HHHH/CCCC, modes 0 and 1, levels 0..3))",
+   "rom_offset": "0x32CD08",
+   "expect": [
+    "0x27BDFF80",
+    "0xAFBF001C"
+   ],
+   "replace": [
+    "j 0x807F5028",
+    "nop"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_very_hard_unlocked",
+   "what": "COM level screen (menu module 0x87E + 0x43F0, ROM 0x307D60): the function that tells whether Very Hard is offered returns 1 instead of bit 2 of the save file's unlock word, so all four COM levels are available from first boot (delay-slot word sltu v0,zero,v0 becomes addiu v0,zero,1; no relocation entry on it)",
+   "confirmed": "E: with a blank save the COM level screen shows Very Hard, Hard, Normal, Easy; each gives ctx+0x2181 = 3, 2, 1, 0 and the same cb->difficulty (s2_tests.py level)",
+   "rom_offset": "0x307D6C",
+   "expect": [
+    "0x0002102B"
+   ],
+   "replace": [
+    "0x24020001"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_champ_count",
+   "what": "Mini-Game Champion pick (menu module 0x87E + 0x7278, ROM 0x30ABE8): the count of games already played jumps to payload slot 8, which counts over s2_cfg_champion_games ids and returns played - (games - 12), because the only caller (the roulette) divides by 13 - count. No relocation entry on either word",
+   "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen); landing on 12..20 not yet seen",
+   "rom_offset": "0x30ABE8",
+   "expect": [
+    "0x8C8E0170",
+    "0x00001825"
+   ],
+   "replace": [
+    "j 0x807F5040",
+    "nop"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_champ_record",
+   "what": "Mini-Game Champion pick (0x87E + 0x72FC, ROM 0x30AC6C): 'mark the picked game as played' jumps to payload slot 9, which marks the id under the cursor (obj+8; both callers pass 1 << that id as a u16) in the widened played mask and clears it once every game has been played. No relocation entry",
+   "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen); landing on 12..20 not yet seen",
+   "rom_offset": "0x30AC6C",
+   "expect": [
+    "0xAFA50004",
+    "0x8C820170"
+   ],
+   "replace": [
+    "j 0x807F5048",
+    "nop"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_champ_roulette_step",
+   "what": "Mini-Game Champion roulette (0x87E + 0x73CC, ROM 0x30AD3C): the step to the next id (original wraps at 12) calls payload slot 10, which wraps at s2_cfg_champion_games. No relocation entries",
+   "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen); landing on 12..20 not yet seen",
+   "rom_offset": "0x30AD3C",
+   "expect": [
+    "0x8E0F0008",
+    "0x25F80001",
+    "0x2B01000C",
+    "0x14200002",
+    "0xAE180008",
+    "0xAE000008"
+   ],
+   "replace": [
+    "0x0C1FD414",
+    "0x02002025",
+    "0x00000000",
+    "0x00000000",
+    "0x00000000",
+    "0x00000000"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_champ_roulette_test",
+   "what": "Mini-Game Champion roulette (0x87E + 0x73FC, ROM 0x30AD6C): the 'already played?' test on ctx+0x21F4 calls payload slot 11 (a0 = ctx, a1 = id) and leaves the answer in t8 for the original branch. The bit the original kept in a1/sp+42 is only passed to the record function, which no longer uses it. No relocation entries",
+   "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen); landing on 12..20 not yet seen",
+   "rom_offset": "0x30AD6C",
+   "expect": [
+    "0x8E0E0170",
+    "0x8E0C0008",
+    "0x240D0001",
+    "0x95CF21F4",
+    "0x018D2804",
+    "0x30A5FFFF",
+    "0x01E5C024"
+   ],
+   "replace": [
+    "0x8E040170",
+    "0x8E050008",
+    "0x0C1FD416",
+    "0x00000000",
+    "0x0040C025",
+    "0x00000000",
+    "0x00000000"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_champ_random",
+   "what": "Mini-Game Champion pick (0x87E + 0x7A2C, ROM 0x30B39C): the random game (target of the CPU picker's cursor) jumps to payload slot 12: rand % 145 steps over the games not yet played, as the original, over s2_cfg_champion_games ids (s2_cfg_hand_pick_games when the pick is by hand). No relocation entry",
+   "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen); landing on 12..20 not yet seen",
+   "rom_offset": "0x30B39C",
+   "expect": [
+    "0x27BDFFE0",
+    "0xAFBF0014"
+   ],
+   "replace": [
+    "j 0x807F5060",
+    "nop"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_quiz_title_1",
+   "what": "tie-break quiz (results module 0x8AB + 0xE390, ROM 0x233510): the header text call get_text(57, 617 + game id) goes through payload slot 13, which returns Stadium 1's own name for ids 12..20 (entries 629..637 are other texts). The word has an R_MIPS_26 entry; the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: after a tie on id 13 the quiz shows 'COM wins CLEFAIRY SAYS!!' with names from the user's Stadium 1 ROM (s2_tests.py host --mode champion --winners 1100 --s1); the three sites are the same call pattern (R)",
+   "rom_offset": "0x233510",
+   "expect": [
+    "0x0C01321D"
+   ],
+   "replace": [
+    "0x0C1FD41A"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_quiz_title_2",
+   "what": "tie-break quiz (results module 0x8AB + 0xE55C, ROM 0x2336DC): the header text call get_text(57, 617 + game id) goes through payload slot 13, which returns Stadium 1's own name for ids 12..20 (entries 629..637 are other texts). The word has an R_MIPS_26 entry; the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: after a tie on id 13 the quiz shows 'COM wins CLEFAIRY SAYS!!' with names from the user's Stadium 1 ROM (s2_tests.py host --mode champion --winners 1100 --s1); the three sites are the same call pattern (R)",
+   "rom_offset": "0x2336DC",
+   "expect": [
+    "0x0C01321D"
+   ],
+   "replace": [
+    "0x0C1FD41A"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_quiz_title_3",
+   "what": "tie-break quiz (results module 0x8AB + 0xF64C, ROM 0x2347CC): the header text call get_text(57, 617 + game id) goes through payload slot 13, which returns Stadium 1's own name for ids 12..20 (entries 629..637 are other texts). The word has an R_MIPS_26 entry; the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: after a tie on id 13 the quiz shows 'COM wins CLEFAIRY SAYS!!' with names from the user's Stadium 1 ROM (s2_tests.py host --mode champion --winners 1100 --s1); the three sites are the same call pattern (R)",
+   "rom_offset": "0x2347CC",
+   "expect": [
+    "0x0C01321D"
+   ],
+   "replace": [
+    "0x0C1FD41A"
+   ],
+   "enabled": true
+  }
+ ]
+}
