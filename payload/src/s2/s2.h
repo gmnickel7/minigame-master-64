@@ -34,6 +34,7 @@
 #define NEXT_MENU       (-1)
 #define NEXT_RESULTS    254
 #define NEXT_EXIT       255
+#define NEXT_WHOS_THE_BEST 191  /* menu-ui hand-off: WHO'S THE BEST? picked  */
 #define S2_NATIVE_GAMES 12
 #define FOREIGN_FIRST   12      /* 12..20 = Stadium 1 games, see s2_host.c   */
 #define FOREIGN_COUNT   9
@@ -46,6 +47,11 @@
 /* cb->mode values used between the two engine payloads. */
 #define CB_MODE_FREE_PLAY 0     /* a single game picked from a select screen */
 #define CB_MODE_MATCH     1     /* a round of a championship mode            */
+
+/* cb->mode with role CB_ROLE_MODE_ENTRY and target Stadium 1: the value of
+ * Stadium 1's own Kids Club mode variable (D_8780FA2A) to start in. */
+#define CB_S1_MODE_PICK_A_GAME   0
+#define CB_S1_MODE_WHOS_THE_BEST 1
 
 #ifndef _ASM
 
@@ -71,6 +77,8 @@ extern volatile u8  __osContLastCmd;       /* libultra: format of the PIF comman
 extern volatile u16 s2_audio_frequency;    /* rate the audio driver last asked for      */
 
 void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr);
+void s2_host_whos_the_best(u8 *ctx, s32 *next_ptr);
+extern u32 s2_wtb_refused;
 #endif
 
 #endif

@@ -36,10 +36,6 @@ standin_config:
     .fill   0x20, 1, 0
 
     .text
-    .globl standin_cold_boot
-standin_cold_boot:
-1:  b       1b
-     nop
     .globl standin_panic
 standin_panic:
 1:  b       1b

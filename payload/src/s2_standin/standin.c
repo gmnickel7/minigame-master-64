@@ -21,7 +21,7 @@ typedef struct StandinConfig {
     /* 0x08 */ u8 call_mode;         /* 0 = configured result, 1 = native game */
     /* 0x09 */ u8 call_status;       /* configured result: CB_STATUS_*       */
     /* 0x0A */ u8 native_game;       /* 2, 5, 8 or 10                        */
-    /* 0x0B */ u8 pad;
+    /* 0x0B */ u8 cold_boot_returns; /* 1: cold boot returns (no switcher)  */
     /* 0x0C */ u8 call_winner[4];    /* configured result                    */
 } StandinConfig;
 
@@ -32,6 +32,9 @@ typedef struct StandinLog {
     s32 native_ret;                  /* what the native stand-in game returned */
     u8  native_flags[4];             /* champion win flags it left             */
     u8  request[0x80];               /* control block as the host sent it      */
+    u32 cold_boot_count;
+    u32 cold_boot_engine;
+    u8  cold_boot_cb[0x80];          /* control block at the cold boot         */
 } StandinLog;
 
 extern const StandinConfig standin_config;
@@ -138,6 +141,24 @@ s32 standin_guest_call(void) {
     cb->role = CB_ROLE_GUEST_RETURN;
     cb->checksum = cb_checksum(cb);
     return (s32)(signed char)standin_config.call_status;
+}
+
+/* Records a mode entry / host boot request.  The real switcher never
+ * returns from here; with cold_boot_returns set this one does, which is what
+ * the host stub sees when the switcher cannot start the other engine. */
+void standin_cold_boot(u32 engine) {
+    unsigned i;
+
+    for (i = 0; i < 0x80; i++) {
+        standin_log.cold_boot_cb[i] = ((volatile u8 *)gControlBlock)[i];
+    }
+    standin_log.cold_boot_engine = engine;
+    standin_log.cold_boot_count++;
+    if (standin_config.cold_boot_returns) {
+        return;
+    }
+    for (;;) {
+    }
 }
 
 void standin_guest_return(void) {
