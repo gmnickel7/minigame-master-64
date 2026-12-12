@@ -302,7 +302,7 @@
   {
    "name": "s2_invalicache_hit",
    "what": "osInvalICache (0x8007C1E0): the branch to the whole-cache path for lengths of 16 KB or more (Index_Invalidate_I over 0x80000000..0x80004000) becomes nop, so every call invalidates exactly the lines of the range it was given (Hit_Invalidate_I). Same effect on the cache for the range; Project64's recompiler (SMM-Cache, on by default) only drops compiled code for the lines named by a CACHE op, so without this the fragments Stadium 2 decompresses and relocates into the heap kept running the previous fragment's code under advanced block linking (docs/findings/emulators.md)",
-   "confirmed": "NOT YET CONFIRMED",
+   "confirmed": "E: Project64 3.0.1 core with advanced block linking on: without it the select screen stalls on the 2nd cursor move (stale heap fragment 0x803598E0, wrong pointer); with it 56 cursor moves over all 21 slots, S2 and S1 rounds, no stall or recompiler breakpoint; same result on the Windows release of Project64 3.0.1 in a manual playtest; mupen64plus and ares unchanged",
    "vaddr": "0x8007C1F0",
    "segment": "boot",
    "expect": [

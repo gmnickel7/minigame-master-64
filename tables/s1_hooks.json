@@ -77,7 +77,7 @@
     {
       "name": "s1_invalicache_hit",
       "what": "osInvalICache (0x8005E3D0, the same code as Stadium 2's): the branch to the whole-cache path for lengths of 16 KB or more (Index_Invalidate_I over 0x80000000..0x80004000) becomes nop, so every call invalidates exactly the lines of the range it was given (Hit_Invalidate_I). Project64's recompiler only drops compiled code for the lines a CACHE op names (docs/findings/emulators.md)",
-      "confirmed": "NOT YET CONFIRMED",
+      "confirmed": "E: Project64 3.0.1 core with advanced block linking on: Stadium 1 guest rounds through the switcher and back pass with this hook; mupen64plus free/grid/quit and ares s1_round unchanged",
       "vaddr": "0x8005E3E0",
       "expect": ["0x1020000F"],
       "replace": ["nop"]

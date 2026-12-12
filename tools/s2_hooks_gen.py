@@ -155,7 +155,7 @@ CONF={
  "s2_award_guard":"E: without it Champion's post-game hangs on a null pointer for ids 12..20; with it coins are credited and the next die is rolled (s2_tests.py host --mode champion)",
  "s2_host_dispatch":"E: s2_tests.py host (free play and Champion; configured result, native stand-in game, abort) and s2_tests.py wtb (191 -> mode entry; fallback to the menu)",
  "s2_capture_result":"E: the won flags captured here equal the control block's winner flags in every guest run (%s)"%_G,
- "s2_invalicache_hit":"NOT YET CONFIRMED",
+ "s2_invalicache_hit":"E: Project64 3.0.1 core with advanced block linking on: without it the select screen stalls on the 2nd cursor move (stale heap fragment 0x803598E0, wrong pointer); with it 56 cursor moves over all 21 slots, S2 and S1 rounds, no stall or recompiler breakpoint; same result on the Windows release of Project64 3.0.1 in a manual playtest; mupen64plus and ares unchanged",
  "s2_very_hard_unlocked":"E: with a blank save the COM level screen shows Very Hard, Hard, Normal, Easy; each gives ctx+0x2181 = 3, 2, 1, 0 and the same cb->difficulty (s2_tests.py level)",
 }
 _P="E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen). Integrated ROM (select page, s2_champ_com_walk): tools/e2e_tests.py champion, roulette landed on 12, 17, 19, 20 and the Stadium 1 games ran as guests (docs/findings/integration.md)"
