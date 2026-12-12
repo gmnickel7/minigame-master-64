@@ -74,9 +74,10 @@ interface, on a flash cart or on a real console yet.
   quiz buttons' animated Pokémon.
 - **Stadium 2 select screen:** to fit 21 games on one screen the icons are a
   little smaller (36 instead of 40 units), laid out as a 7 x 3 grid instead of
-  Stadium 2's U, and the preview model is shown smaller above the grid. There is
-  no 3D preview model for Stadium 1 games (the space above the grid stays
-  empty), and their icons do not animate.
+  Stadium 2's U, and the preview model is shown smaller above the grid. Stadium
+  1 games show Stadium 2's own 3D model of their Pokémon there; which animations
+  they play, their size and placement are our choice. Stadium 1 icons do not
+  animate.
 - **Who's the best? with a Stadium 2 game:** the star board is drawn on black
   rather than over a dimmed game scene, and its lighting values are our own
   choice.
