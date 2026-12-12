@@ -35,6 +35,10 @@ SYMS = "../tables/s2_usa_symbols.ld"
 
 def build_engine(name: str, base: int, defines: tuple[str, ...] = ()) -> payload.Payload:
     """Compile payload/src/<name> against the Stadium 2 symbols, linked at `base`."""
+    if payload.PREBUILT:
+        if defines:
+            raise payload.PayloadError("prebuilt payloads cannot take -D defines")
+        return payload.load(name)
     cross = os.environ.get("CROSS", "mips-linux-gnu-")
     if shutil.which(cross + "gcc") is None or shutil.which("make") is None:
         raise payload.PayloadError(
