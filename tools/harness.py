@@ -18,6 +18,7 @@ Typical use:
 Only one Emulator can exist per process (the core is a singleton). Use a new
 process per ROM run.
 """
+
 from __future__ import annotations
 
 import array
@@ -55,8 +56,40 @@ _RUN_PAUSED, _RUN_STEPPING, _RUN_RUNNING = 0, 1, 2
 _BKP_ADD_STRUCT, _BKP_REMOVE_IDX = 2, 5
 BP_ENABLED, BP_READ, BP_WRITE, BP_EXEC = 0x01, 0x02, 0x04, 0x08
 
-REG_NAMES = ("zero at v0 v1 a0 a1 a2 a3 t0 t1 t2 t3 t4 t5 t6 t7 "
-             "s0 s1 s2 s3 s4 s5 s6 s7 t8 t9 k0 k1 gp sp fp ra").split()
+REG_NAMES = [
+    "zero",
+    "at",
+    "v0",
+    "v1",
+    "a0",
+    "a1",
+    "a2",
+    "a3",
+    "t0",
+    "t1",
+    "t2",
+    "t3",
+    "t4",
+    "t5",
+    "t6",
+    "t7",
+    "s0",
+    "s1",
+    "s2",
+    "s3",
+    "s4",
+    "s5",
+    "s6",
+    "s7",
+    "t8",
+    "t9",
+    "k0",
+    "k1",
+    "gp",
+    "sp",
+    "fp",
+    "ra",
+]
 
 
 class _Breakpoint(C.Structure):
@@ -118,10 +151,21 @@ def probe_guard_ok(guard) -> bool | None:
 
 
 class Emulator:
-    def __init__(self, rom_path: str, emu_dir: str | None = None, *, video: bool = True,
-                 rdram_mb: int = 8, emumode: int = 1, save_dir: str | None = None,
-                 verbose: bool = False, log_dma: bool = True, controllers=(1, 1, 1, 1),
-                 pause_at_start: bool = False, audio: str | None = None):
+    def __init__(
+        self,
+        rom_path: str,
+        emu_dir: str | None = None,
+        *,
+        video: bool = True,
+        rdram_mb: int = 8,
+        emumode: int = 1,
+        save_dir: str | None = None,
+        verbose: bool = False,
+        log_dma: bool = True,
+        controllers=(1, 1, 1, 1),
+        pause_at_start: bool = False,
+        audio: str | None = None,
+    ):
         """rom_path: any byte order. emumode: 0 pure interpreter, 1 cached
         interpreter (default; both support breakpoints), 2 dynarec (no breakpoints).
         video=False uses a null renderer (about 3x faster, no screenshots).
@@ -133,15 +177,18 @@ class Emulator:
         mupen64plus-audio-capture.so) into this WAV file, written at close();
         `audio_log` gets one (frame, sample_frames_total, n, rms, peak) row per
         video frame (write_audio_log)."""
-        emu_dir = os.path.abspath(emu_dir or os.environ.get("M64P_EMU_DIR")
-                                  or os.path.join(os.path.dirname(__file__), "..", "emu"))
+        emu_dir = os.path.abspath(
+            emu_dir
+            or os.environ.get("M64P_EMU_DIR")
+            or os.path.join(os.path.dirname(__file__), "..", "emu")
+        )
         self.emu_dir = emu_dir
         self.verbose = verbose
         self.messages: list[tuple[int, str]] = []
         self.frame = 0
         self.dma_log: list[tuple[int, int, int, int, int, int, int]] = []
-        self.dma_hook = None            # callable(emu, cart, ram, length, pc, ra, sp)
-        self.frame_hook = None          # callable(emu) on every VI, on the emulator thread
+        self.dma_hook = None  # callable(emu, cart, ram, length, pc, ra, sp)
+        self.frame_hook = None  # callable(emu) on every VI, on the emulator thread
         self._input_script: dict[int, list[int | None]] = {}
         self._exec_bps: dict[int, tuple[int, object]] = {}
         self._mem_bps: list[tuple[int, int, int, int, object]] = []
@@ -173,19 +220,37 @@ class Emulator:
         self._cb_debug = _DebugCb(self._on_message)
         self._cb_state = _StateCb(self._on_state)
         self._guard = _reserve_probe_guard()
-        self._check(core.CoreStartup(0x020001, cfg_dir.encode(), os.path.join(emu_dir, "data").encode(),
-                                     None, self._cb_debug, None, self._cb_state), "CoreStartup")
+        self._check(
+            core.CoreStartup(
+                0x020001,
+                cfg_dir.encode(),
+                os.path.join(emu_dir, "data").encode(),
+                None,
+                self._cb_debug,
+                None,
+                self._cb_state,
+            ),
+            "CoreStartup",
+        )
 
         def setcfg(section, name, value):
             h = C.c_void_p()
             self._check(core.ConfigOpenSection(section.encode(), C.byref(h)), "ConfigOpenSection")
             if isinstance(value, bool):
-                v = C.c_int(int(value)); t = _TYPE_BOOL; p = C.byref(v)
+                v = C.c_int(int(value))
+                t = _TYPE_BOOL
+                p = C.byref(v)
             elif isinstance(value, int):
-                v = C.c_int(value); t = _TYPE_INT; p = C.byref(v)
+                v = C.c_int(value)
+                t = _TYPE_INT
+                p = C.byref(v)
             else:
-                v = C.create_string_buffer(value.encode()); t = _TYPE_STRING; p = v
-            self._check(core.ConfigSetParameter(h, name.encode(), t, p), "ConfigSetParameter " + name)
+                v = C.create_string_buffer(value.encode())
+                t = _TYPE_STRING
+                p = v
+            self._check(
+                core.ConfigSetParameter(h, name.encode(), t, p), "ConfigSetParameter " + name
+            )
 
         setcfg("Core", "R4300Emulator", emumode)
         setcfg("Core", "EnableDebugger", emumode < 2)
@@ -211,7 +276,9 @@ class Emulator:
             self._check(core.CoreAttachPlugin(_PLUGIN_GFX, self.gfx._handle), "attach gfx")
         else:
             self._null_gfx = self._load_plugin("mupen64plus-video-null.so")
-            self._check(core.CoreAttachPlugin(_PLUGIN_GFX, self._null_gfx._handle), "attach null gfx")
+            self._check(
+                core.CoreAttachPlugin(_PLUGIN_GFX, self._null_gfx._handle), "attach null gfx"
+            )
         self.audio_path = os.path.abspath(audio) if audio else None
         self.audio_log: list[tuple[int, int, int, float, int]] = []
         self._audio = None
@@ -219,15 +286,23 @@ class Emulator:
             self._audio = self._load_plugin("mupen64plus-audio-capture.so")
             self._audio.harness_audio_open.argtypes = [C.c_char_p]
             self._audio.harness_audio_window.restype = C.c_uint64
-            self._audio.harness_audio_window.argtypes = [C.POINTER(C.c_uint32), C.POINTER(C.c_double),
-                                                         C.POINTER(C.c_int32)]
+            self._audio.harness_audio_window.argtypes = [
+                C.POINTER(C.c_uint32),
+                C.POINTER(C.c_double),
+                C.POINTER(C.c_int32),
+            ]
             self._audio.harness_audio_frequency.restype = C.c_uint32
-            self._audio.harness_audio_frequency.argtypes = [C.POINTER(C.c_uint32), C.POINTER(C.c_uint32)]
+            self._audio.harness_audio_frequency.argtypes = [
+                C.POINTER(C.c_uint32),
+                C.POINTER(C.c_uint32),
+            ]
             self._audio_raw = self.audio_path + ".raw"
             if self._audio.harness_audio_open(self._audio_raw.encode()) != 0:
                 raise HarnessError("cannot write " + self._audio_raw)
             self._aw = (C.c_uint32(), C.c_double(), C.c_int32())
-            self._check(core.CoreAttachPlugin(_PLUGIN_AUDIO, self._audio._handle), "attach audio capture")
+            self._check(
+                core.CoreAttachPlugin(_PLUGIN_AUDIO, self._audio._handle), "attach audio capture"
+            )
         else:
             self._check(core.CoreAttachPlugin(_PLUGIN_AUDIO, None), "attach dummy audio")
         self.input = self._load_plugin("mupen64plus-input-harness.so")
@@ -244,7 +319,10 @@ class Emulator:
         self._cb_vi = _DbgViCb(self._on_vi)
         self._debugger = emumode < 2
         if self._debugger:
-            self._check(core.DebugSetCallbacks(self._cb_init, self._cb_update, self._cb_vi), "DebugSetCallbacks")
+            self._check(
+                core.DebugSetCallbacks(self._cb_init, self._cb_update, self._cb_vi),
+                "DebugSetCallbacks",
+            )
         else:
             # no debugger: use the frame callback to keep frame stepping working
             self._cb_frame = C.CFUNCTYPE(None, C.c_uint)(lambda n: self._on_vi())
@@ -261,7 +339,7 @@ class Emulator:
         self._rdram = None
         self._thread = threading.Thread(target=self._run_core, name="m64p-core", daemon=True)
         self._thread.start()
-        self._wait_stop(60)             # parked at the first VI (or before the first instruction)
+        self._wait_stop(60)  # parked at the first VI (or before the first instruction)
         self._rdram = core.DebugMemGetPointer(_DBG_PTR_RDRAM)
         self._vi_regs = core.DebugMemGetPointer(_DBG_PTR_VI)
         self._pi_regs = core.DebugMemGetPointer(_DBG_PTR_PI)
@@ -301,9 +379,14 @@ class Emulator:
             return
         rate = self._audio.harness_audio_frequency(None, None) or 32000
         size = os.path.getsize(raw)
-        hdr = (b"RIFF" + struct.pack("<I", 36 + size) + b"WAVEfmt "
-               + struct.pack("<IHHIIHH", 16, 1, 2, rate, rate * 4, 4, 16)
-               + b"data" + struct.pack("<I", size))
+        hdr = (
+            b"RIFF"
+            + struct.pack("<I", 36 + size)
+            + b"WAVEfmt "
+            + struct.pack("<IHHIIHH", 16, 1, 2, rate, rate * 4, 4, 16)
+            + b"data"
+            + struct.pack("<I", size)
+        )
         with open(self.audio_path, "wb") as f, open(raw, "rb") as r:
             f.write(hdr)
             while True:
@@ -315,14 +398,18 @@ class Emulator:
 
     def _load_plugin(self, name):
         lib = C.CDLL(os.path.join(self.emu_dir, name))
-        self._check(lib.PluginStartup(C.c_void_p(self.core._handle), None, self._cb_debug),
-                    "PluginStartup " + name)
+        self._check(
+            lib.PluginStartup(C.c_void_p(self.core._handle), None, self._cb_debug),
+            "PluginStartup " + name,
+        )
         self._plugins.append(lib)
         return lib
 
     def _check(self, rc, what):
         if rc != 0:
-            raise HarnessError(f"{what} failed with m64p_error {rc}; messages: {self.messages[-5:]}")
+            raise HarnessError(
+                f"{what} failed with m64p_error {rc}; messages: {self.messages[-5:]}"
+            )
 
     def _run_core(self):
         rc = self.core.CoreDoCommand(_CMD_EXECUTE, 0, None)
@@ -400,7 +487,9 @@ class Emulator:
                     if lo <= accessed.value <= hi and (fl & flags.value):
                         hit = True
                         if cb:
-                            stop |= bool(cb(self, pc, accessed.value, "w" if flags.value & BP_WRITE else "r"))
+                            stop |= bool(
+                                cb(self, pc, accessed.value, "w" if flags.value & BP_WRITE else "r")
+                            )
                         else:
                             stop = True
                 if not hit:
@@ -422,8 +511,10 @@ class Emulator:
         if not self._stopped.wait(timeout):
             raise HarnessError(f"emulator did not stop within {timeout}s (frame {self.frame})")
         if self._reason == "exit" and self._stop_request is None:
-            raise HarnessError(f"core exited unexpectedly (rc={getattr(self, '_exec_rc', None)}); "
-                               f"messages: {self.messages[-8:]}")
+            raise HarnessError(
+                f"core exited unexpectedly (rc={getattr(self, '_exec_rc', None)}); "
+                f"messages: {self.messages[-8:]}"
+            )
         return self._reason
 
     def _resume(self, timeout):
@@ -474,13 +565,13 @@ class Emulator:
         lo, hi = off & ~3, (off + size + 3) & ~3
         a = array.array("I", C.string_at(self._rdram + lo, hi - lo))
         a.byteswap()
-        return a.tobytes()[off - lo: off - lo + size]
+        return a.tobytes()[off - lo : off - lo + size]
 
     def write(self, addr: int, data: bytes):
         off = self._off(addr, len(data))
         lo, hi = off & ~3, (off + len(data) + 3) & ~3
         buf = bytearray(self.read(lo, hi - lo))
-        buf[off - lo: off - lo + len(data)] = data
+        buf[off - lo : off - lo + len(data)] = data
         a = array.array("I", bytes(buf))
         a.byteswap()
         C.memmove(self._rdram + lo, a.tobytes(), hi - lo)
@@ -498,12 +589,23 @@ class Emulator:
             self.core.DebugMemWrite32(0x80000000 | a, v)
             page += 0x1000
 
-    def read8(self, addr): return self.read(addr, 1)[0]
-    def read16(self, addr): return struct.unpack(">H", self.read(addr, 2))[0]
-    def read32(self, addr): return struct.unpack(">I", self.read(addr, 4))[0]
-    def write8(self, addr, v): self.write(addr, bytes([v & 0xFF]))
-    def write16(self, addr, v): self.write(addr, struct.pack(">H", v & 0xFFFF))
-    def write32(self, addr, v): self.write(addr, struct.pack(">I", v & 0xFFFFFFFF))
+    def read8(self, addr):
+        return self.read(addr, 1)[0]
+
+    def read16(self, addr):
+        return struct.unpack(">H", self.read(addr, 2))[0]
+
+    def read32(self, addr):
+        return struct.unpack(">I", self.read(addr, 4))[0]
+
+    def write8(self, addr, v):
+        self.write(addr, bytes([v & 0xFF]))
+
+    def write16(self, addr, v):
+        self.write(addr, struct.pack(">H", v & 0xFFFF))
+
+    def write32(self, addr, v):
+        self.write(addr, struct.pack(">I", v & 0xFFFFFFFF))
 
     def dump_rdram(self, path: str):
         with open(path, "wb") as f:
@@ -547,13 +649,14 @@ class Emulator:
         With no callback the emulator always stops."""
         self._exec_bps[addr] = (self._add_bp(addr, addr, BP_EXEC), callback)
 
-    def add_mem_breakpoint(self, addr: int, size: int = 4, read: bool = False, write: bool = True,
-                           callback=None):
+    def add_mem_breakpoint(
+        self, addr: int, size: int = 4, read: bool = False, write: bool = True, callback=None
+    ):
         """callback(emu, pc, accessed_physical_address, 'r'|'w'); return True to stop.
         addr may be KSEG0/KSEG1 or physical (RDRAM or 0xA4xxxxxx I/O registers).
         The check is word-granular: the reported address is the aligned word."""
         fl = (BP_READ if read else 0) | (BP_WRITE if write else 0)
-        phys = addr & 0x1FFFFFFF        # the core matches memory breakpoints on physical addresses
+        phys = addr & 0x1FFFFFFF  # the core matches memory breakpoints on physical addresses
         idx = self._add_bp(phys, phys + size - 1, fl)
         self._mem_bps.append((phys, phys + size - 1, fl, idx, callback))
 
@@ -569,11 +672,11 @@ class Emulator:
         self._state_done.clear()
         p = os.path.abspath(path).encode()
         self._check(self.core.CoreDoCommand(cmd, 1, C.c_char_p(p)), "state command")
-        for _ in range(4):              # the job runs at the next interrupt check
+        for _ in range(4):  # the job runs at the next interrupt check
             self.run_frames(1)
             if self._state_done.wait(0.05):
                 break
-        self._state_done.wait(10)       # saving finishes on a worker thread
+        self._state_done.wait(10)  # saving finishes on a worker thread
         if not self._state_done.is_set() or not self._state_ok:
             raise HarnessError(f"savestate command on {path} failed: {self.messages[-3:]}")
 
@@ -608,23 +711,35 @@ class Emulator:
         if fr is None:
             return False
         w, h, px = fr
-        rep = 2 if self._height_out >= 2 * h else 1    # non-interlaced modes: double the lines
+        rep = 2 if self._height_out >= 2 * h else 1  # non-interlaced modes: double the lines
         rows = bytearray()
         for y in range(h):
-            row = bytearray(px[y * w * 4:(y + 1) * w * 4])
+            row = bytearray(px[y * w * 4 : (y + 1) * w * 4])
             row[3::4] = b"\xff" * w
             rows += (b"\x00" + row) * rep
         h *= rep
+
         def chunk(tag, data):
-            return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
-        png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
-               + chunk(b"IDAT", zlib.compress(bytes(rows), 6)) + chunk(b"IEND", b""))
+            return (
+                struct.pack(">I", len(data))
+                + tag
+                + data
+                + struct.pack(">I", zlib.crc32(tag + data))
+            )
+
+        png = (
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(bytes(rows), 6))
+            + chunk(b"IEND", b"")
+        )
         with open(path, "wb") as f:
             f.write(png)
         return True
 
     def frame_hash(self) -> str | None:
         import hashlib
+
         fr = self.frame_rgba()
         return hashlib.sha1(fr[2]).hexdigest() if fr else None
 
@@ -652,8 +767,15 @@ class Emulator:
                     f.write(f"{fr}\t{total}\t{k}\t{rms:.1f}\t{pk}\n")
 
     # --- call log -------------------------------------------------------------
-    def trace_calls(self, addr: int, name: str, regs=("a0", "a1", "a2", "a3"), expect=None,
-                    log: list | None = None, extra=None):
+    def trace_calls(
+        self,
+        addr: int,
+        name: str,
+        regs=("a0", "a1", "a2", "a3"),
+        expect=None,
+        log: list | None = None,
+        extra=None,
+    ):
         """Log every execution of `addr` (a function entry) as
         (frame, name, {reg: value}, ra) in `self.call_log` (or `log`).
         expect: the instruction word that must be at addr (the RAM is shared by
@@ -673,6 +795,7 @@ class Emulator:
                 rec.update(extra(e))
             dest.append(rec)
             return False
+
         self.add_exec_breakpoint(addr, cb)
 
     # --- DMA log ------------------------------------------------------------
@@ -681,11 +804,14 @@ class Emulator:
         with open(path, "w") as f:
             f.write("frame\tcart\tram\tlen\tpc\tra\tsp\n")
             for fr, cart, ram, ln, pc, ra, sp in self.dma_log[since:]:
-                f.write(f"{fr}\t{cart & 0x0FFFFFFF:#010x}\t{ram:#010x}\t{ln:#x}\t{pc:#010x}\t{ra:#010x}\t{sp:#010x}\n")
+                f.write(
+                    f"{fr}\t{cart & 0x0FFFFFFF:#010x}\t{ram:#010x}\t{ln:#x}\t{pc:#010x}\t{ra:#010x}\t{sp:#010x}\n"
+                )
 
 
 def _main(argv):
     import argparse
+
     ap = argparse.ArgumentParser(description="Boot a ROM headless, run frames, save screenshots.")
     ap.add_argument("rom")
     ap.add_argument("--emu-dir")
@@ -699,15 +825,22 @@ def _main(argv):
     a = ap.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
     t0 = time.time()
-    with Emulator(a.rom, a.emu_dir, video=not a.no_video, rdram_mb=a.rdram_mb,
-                  audio=os.path.join(a.out, "audio.wav") if a.audio else None) as emu:
+    with Emulator(
+        a.rom,
+        a.emu_dir,
+        video=not a.no_video,
+        rdram_mb=a.rdram_mb,
+        audio=os.path.join(a.out, "audio.wav") if a.audio else None,
+    ) as emu:
         step = a.shot_every or a.frames
         while emu.frame < a.frames:
             emu.run_frames(min(step, a.frames - emu.frame))
             if not a.no_video:
                 emu.screenshot(os.path.join(a.out, f"frame{emu.frame:06d}.png"))
         dt = time.time() - t0
-        print(f"{emu.frame} frames in {dt:.1f}s ({emu.frame / dt:.1f} fps), {len(emu.dma_log)} DMAs")
+        print(
+            f"{emu.frame} frames in {dt:.1f}s ({emu.frame / dt:.1f} fps), {len(emu.dma_log)} DMAs"
+        )
         if a.dma_log:
             emu.write_dma_log(os.path.join(a.out, "dma.tsv"))
         if a.audio:

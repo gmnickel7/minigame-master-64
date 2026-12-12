@@ -3,6 +3,7 @@
 Nothing in this file contains game data. The registry below holds only hashes,
 sizes and names so the builder can tell the user which dump it was given.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -15,9 +16,9 @@ V64_MAGIC = bytes.fromhex("37804012")  # byte-swapped (pairs swapped)
 N64_MAGIC = bytes.fromhex("40123780")  # little-endian (words reversed)
 
 HEADER_SIZE = 0x40
-BOOT_START = 0x40        # IPL3 boot code
+BOOT_START = 0x40  # IPL3 boot code
 BOOT_END = 0x1000
-CRC_START = 0x1000       # range covered by the header checksum
+CRC_START = 0x1000  # range covered by the header checksum
 CRC_LENGTH = 0x100000
 
 
@@ -27,13 +28,13 @@ class RomError(Exception):
 
 @dataclass(frozen=True)
 class KnownRom:
-    key: str            # short id used by the builder: "s1_v10", "s1_v12", "s2"
-    title: str          # human readable
+    key: str  # short id used by the builder: "s1_v10", "s1_v12", "s2"
+    title: str  # human readable
     sha1: str
     md5: str
     size: int
-    game_code: str      # 4 chars at 0x3B
-    revision: int       # byte at 0x3F
+    game_code: str  # 4 chars at 0x3B
+    revision: int  # byte at 0x3F
     crc1: int
     crc2: int
 
@@ -41,18 +42,39 @@ class KnownRom:
 KNOWN_ROMS = {
     r.sha1: r
     for r in (
-        KnownRom("s1_v10", "Pokemon Stadium (USA) v1.0",
-                 "ed7bef5a306f88c0a6e96b15e71fee2ef32058f3",
-                 "ed1378bc12115f71209a77844965ba50",
-                 0x2000000, "NPOE", 0, 0x90F5D9B3, 0x9D0EDCF0),
-        KnownRom("s1_v12", "Pokemon Stadium (USA) v1.2 (Rev 2)",
-                 "0d3b1d740c6ee6da6923550bf24ad827262fd8c0",
-                 "6dc6820cef755fc1253d06df45c9bd2a",
-                 0x2000000, "NPOE", 2, 0x9C8FB2FA, 0x9B84A09B),
-        KnownRom("s2", "Pokemon Stadium 2 (USA)",
-                 "d8343e69a7dc63b869cf6361d87cde64444281d3",
-                 "1561c75d11cedf356a8ddb1a4a5f9d5d",
-                 0x4000000, "NP3E", 0, 0x03571182, 0x892FD06D),
+        KnownRom(
+            "s1_v10",
+            "Pokemon Stadium (USA) v1.0",
+            "ed7bef5a306f88c0a6e96b15e71fee2ef32058f3",
+            "ed1378bc12115f71209a77844965ba50",
+            0x2000000,
+            "NPOE",
+            0,
+            0x90F5D9B3,
+            0x9D0EDCF0,
+        ),
+        KnownRom(
+            "s1_v12",
+            "Pokemon Stadium (USA) v1.2 (Rev 2)",
+            "0d3b1d740c6ee6da6923550bf24ad827262fd8c0",
+            "6dc6820cef755fc1253d06df45c9bd2a",
+            0x2000000,
+            "NPOE",
+            2,
+            0x9C8FB2FA,
+            0x9B84A09B,
+        ),
+        KnownRom(
+            "s2",
+            "Pokemon Stadium 2 (USA)",
+            "d8343e69a7dc63b869cf6361d87cde64444281d3",
+            "1561c75d11cedf356a8ddb1a4a5f9d5d",
+            0x4000000,
+            "NP3E",
+            0,
+            0x03571182,
+            0x892FD06D,
+        ),
     )
 }
 
@@ -121,7 +143,7 @@ class Header:
     pi_config: int
     clock_rate: int
     entry_point: int
-    libultra_version: int   # word at 0x0C; low byte is the revision letter
+    libultra_version: int  # word at 0x0C; low byte is the revision letter
     crc1: int
     crc2: int
     name: str
@@ -161,7 +183,7 @@ def md5(data: bytes) -> str:
 class Rom:
     path: str
     source_order: str
-    data: bytes          # always z64 order
+    data: bytes  # always z64 order
     sha1: str
     known: KnownRom | None
 

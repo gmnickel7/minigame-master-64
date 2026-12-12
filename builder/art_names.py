@@ -32,6 +32,7 @@ What this module does, all at build time and from the user's ROMs only:
 
 The recipe numbers (row cuts, offsets) are in tables/art/name_plates.json.
 """
+
 from __future__ import annotations
 
 import json
@@ -53,7 +54,7 @@ class NameArtError(ValueError):
 
 
 def load_recipe(path: Path = RECIPE) -> dict:
-    with open(path, "r", encoding="utf-8") as fh:
+    with open(path, encoding="utf-8") as fh:
         return json.load(fh)
 
 
@@ -62,6 +63,7 @@ def _int(v) -> int:
 
 
 # -- names ----------------------------------------------------------------------
+
 
 def s1_names(s1: bytes, recipe: dict) -> list[str]:
     src = recipe["s1_names"]
@@ -80,14 +82,17 @@ def s2_names(s2: bytes, recipe: dict) -> list[str]:
     src = recipe["s2_names"]
     strings = art_text.load(s2, src["message_file"])
     first = src["first"]
-    names = [s.decode("latin-1").upper() for s in strings[first:first + 12]]
+    names = [s.decode("latin-1").upper() for s in strings[first : first + 12]]
     if any(not n or any(not (c.isalpha() or c in " '-") for c in n) for n in names):
-        raise NameArtError("Stadium 2 message file %d does not hold the game names at %d"
-                           % (src["message_file"], first))
+        raise NameArtError(
+            "Stadium 2 message file %d does not hold the game names at %d"
+            % (src["message_file"], first)
+        )
     return names
 
 
 # -- plates and letters ------------------------------------------------------------
+
 
 def plate_rows(s2: bytes, bank_index: int) -> IA:
     bank = sprites.load_bank(s2, bank_index)
@@ -124,16 +129,16 @@ def _split_touching(rows: IA, runs, want: int):
         if e - s < 8:
             return None
         cut = min(range(s + 3, e - 3), key=lambda x: (col[x], abs(x - (s + e) // 2)))
-        runs[i:i + 1] = [(s, cut), (cut + 1, e)]
+        runs[i : i + 1] = [(s, cut), (cut + 1, e)]
     return runs
 
 
 @dataclass
 class Glyph:
     char: str
-    pixels: IA          # H rows of (i, a), columns of the cut
-    fill_x0: int        # first fill column inside `pixels`
-    fill_x1: int        # one past the last fill column
+    pixels: IA  # H rows of (i, a), columns of the cut
+    fill_x0: int  # first fill column inside `pixels`
+    fill_x1: int  # one past the last fill column
     source: str
 
 
@@ -185,14 +190,17 @@ def harvest(s2: bytes, recipe: dict):
             if c not in best or score > best[c][0]:
                 left = min(margin, max(1, lg - 1)) if lg < 99 else margin
                 right = min(margin, max(1, rg - 1)) if rg < 99 else margin
-                best[c] = (score, _cut(rows, x0, x1, left, right, c,
-                                       "bank %d %s col %d" % (bank, c, x0)))
+                best[c] = (
+                    score,
+                    _cut(rows, x0, x1, left, right, c, "bank %d %s col %d" % (bank, c, x0)),
+                )
     glyphs = {c: g for c, (_s, g) in best.items()}
     prof = [p.most_common(1)[0][0] if p else 0 for p in profile]
     return glyphs, pair_gaps, gaps, spaces, prof
 
 
 # -- the three letters no plate has -----------------------------------------------
+
 
 def _blank(w: int) -> IA:
     return [[(0, 0)] * w for _ in range(H)]
@@ -205,7 +213,7 @@ def _paste(dst: IA, src: IA, dx: int, rows=None, cols=None, dy: int = 0) -> None
         ty = y + dy
         if not 0 <= ty < H:
             continue
-        for x in (range(len(src[0])) if cols is None else cols):
+        for x in range(len(src[0])) if cols is None else cols:
             tx = x + dx
             if not 0 <= tx < len(dst[0]):
                 continue
@@ -228,17 +236,27 @@ def synth(glyphs: dict, recipe: dict, profile) -> dict:
         k = r["K"]
         width = k["width"]
         pix = _blank(width)
-        stem0 = k["stem_at"]                       # fill column of the stem in K
+        stem0 = k["stem_at"]  # fill column of the stem in K
         # stem: whole I, aligned on its first fill column
         _paste(pix, I.pixels, stem0 - I.fill_x0)
         # upper arm: Y's right arm, rows <= arm_rows_end, columns from Y fill + arm_from
         ya = _from(Y, k["arm_from"])
-        _paste(pix, Y.pixels, stem0 + k["arm_to"] - ya,
-               rows=range(0, k["arm_last_row"] + 1), cols=range(ya, len(Y.pixels[0])))
+        _paste(
+            pix,
+            Y.pixels,
+            stem0 + k["arm_to"] - ya,
+            rows=range(0, k["arm_last_row"] + 1),
+            cols=range(ya, len(Y.pixels[0])),
+        )
         # leg: R's leg, rows >= leg_first_row, columns from R fill + leg_from
         rl = _from(R, k["leg_from"])
-        _paste(pix, R.pixels, stem0 + k["leg_to"] - rl,
-               rows=range(k["leg_first_row"], H), cols=range(rl, len(R.pixels[0])))
+        _paste(
+            pix,
+            R.pixels,
+            stem0 + k["leg_to"] - rl,
+            rows=range(k["leg_first_row"], H),
+            cols=range(rl, len(R.pixels[0])),
+        )
         out["K"] = Glyph("K", pix, stem0, stem0 + k["fill_width"], "I + Y arm + R leg")
     if "!" not in glyphs:
         I = glyphs["I"]
@@ -246,7 +264,7 @@ def synth(glyphs: dict, recipe: dict, profile) -> dict:
         w = len(I.pixels[0])
         pix = _blank(w)
         _paste(pix, I.pixels, 0, rows=range(0, e["bar_last_row"] + 1))
-        for dst, src in e["gap_rows"]:              # [[dst_row, src_row], ...]
+        for dst, src in e["gap_rows"]:  # [[dst_row, src_row], ...]
             _paste(pix, I.pixels, 0, rows=[src], dy=dst - src)
         _paste(pix, I.pixels, 0, rows=range(e["dot_first_row"], H))
         out["!"] = Glyph("!", pix, I.fill_x0, I.fill_x1, "I cut into bar and dot")
@@ -273,8 +291,9 @@ def synth(glyphs: dict, recipe: dict, profile) -> dict:
 
 # -- setting a name ----------------------------------------------------------------
 
+
 def compose(text: str, glyphs: dict, pair_gaps: dict, gap: int, space: int) -> IA:
-    placed = []      # (glyph, fill start x)
+    placed = []  # (glyph, fill start x)
     x = 0
     prev = None
     for c in text:
@@ -308,7 +327,7 @@ def encode_ia8(rows: IA) -> bytes:
         b = [((i & 15) << 4) | (a & 15) for i, a in row]
         if y & 1:
             for x in range(0, len(b) - 7, 8):
-                b[x:x + 4], b[x + 4:x + 8] = b[x + 4:x + 8], b[x:x + 4]
+                b[x : x + 4], b[x + 4 : x + 8] = b[x + 4 : x + 8], b[x : x + 4]
         out += bytes(b)
     return bytes(out)
 
@@ -316,8 +335,8 @@ def encode_ia8(rows: IA) -> bytes:
 @dataclass
 class NamePlates:
     names: list
-    rows: list          # IA rows per plate
-    data: list          # IA8 bytes per plate
+    rows: list  # IA rows per plate
+    data: list  # IA8 bytes per plate
     glyph_sources: dict
 
 
@@ -329,8 +348,9 @@ def build(s1: bytes, s2: bytes, recipe: dict | None = None) -> NamePlates:
     space = spaces.most_common(1)[0][0]
     names = s1_names(s1, recipe)
     rows = [compose(n, glyphs, pair_gaps, gap, space) for n in names]
-    return NamePlates(names, rows, [encode_ia8(r) for r in rows],
-                      {c: g.source for c, g in glyphs.items()})
+    return NamePlates(
+        names, rows, [encode_ia8(r) for r in rows], {c: g.source for c, g in glyphs.items()}
+    )
 
 
 def s1_name_plates(s1: bytes, s2: bytes) -> list[bytes]:

@@ -17,7 +17,7 @@
 
 typedef unsigned long long os_u64;
 
-typedef struct OsSleepQueue {        /* libultra OSMesgQueue */
+typedef struct OsSleepQueue { /* libultra OSMesgQueue */
     void *mtqueue;
     void *fullqueue;
     s32 validCount;
@@ -26,7 +26,7 @@ typedef struct OsSleepQueue {        /* libultra OSMesgQueue */
     void **msg;
 } OsSleepQueue;
 
-typedef struct OsSleepTimer {        /* libultra OSTimer */
+typedef struct OsSleepTimer { /* libultra OSTimer */
     struct OsSleepTimer *next;
     struct OsSleepTimer *prev;
     os_u64 interval;
@@ -36,10 +36,11 @@ typedef struct OsSleepTimer {        /* libultra OSTimer */
 } __attribute__((aligned(8))) OsSleepTimer;
 
 extern void osCreateMesgQueue(OsSleepQueue *mq, void **msg, s32 count);
-extern s32 osSetTimer(OsSleepTimer *t, os_u64 countdown, os_u64 interval, OsSleepQueue *mq, void *msg);
+extern s32 osSetTimer(OsSleepTimer *t, os_u64 countdown, os_u64 interval, OsSleepQueue *mq,
+                      void *msg);
 extern s32 osRecvMesg(OsSleepQueue *mq, void **msg, s32 flag);
 
-#define OS_COUNT_PER_FIELD 781250u   /* CPU counter (46.875 MHz) per NTSC field */
+#define OS_COUNT_PER_FIELD 781250u /* CPU counter (46.875 MHz) per NTSC field */
 
 /* Sleep about `fields` video fields (1/60 s each). */
 static inline void os_sleep_fields(u32 fields) {
@@ -50,7 +51,7 @@ static inline void os_sleep_fields(u32 fields) {
 
     osCreateMesgQueue(&mq, slot, 1);
     osSetTimer(&timer, (os_u64)fields * OS_COUNT_PER_FIELD, 0, &mq, 0);
-    osRecvMesg(&mq, &got, 1);            /* OS_MESG_BLOCK */
+    osRecvMesg(&mq, &got, 1); /* OS_MESG_BLOCK */
 }
 
 #endif

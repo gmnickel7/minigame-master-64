@@ -29,12 +29,12 @@ typedef struct StandinLog {
     u32 init_count;
     u32 call_count;
     u32 return_count;
-    s32 native_ret;                  /* what the native stand-in game returned */
-    u8  native_flags[4];             /* champion win flags it left             */
-    u8  request[0x80];               /* control block as the host sent it      */
+    s32 native_ret;     /* what the native stand-in game returned */
+    u8 native_flags[4]; /* champion win flags it left             */
+    u8 request[0x80];   /* control block as the host sent it      */
     u32 cold_boot_count;
     u32 cold_boot_engine;
-    u8  cold_boot_cb[0x80];          /* control block at the cold boot         */
+    u8 cold_boot_cb[0x80]; /* control block at the cold boot         */
 } StandinLog;
 
 extern const StandinConfig standin_config;
@@ -46,16 +46,21 @@ extern u8 gMiniCtx[];
 extern void s2_minigame_set_humans(void *ctx, u32 mask);
 extern s32 s2_fragment_load_and_call(s32 idx, u32 rom_start, u32 rom_end, s32 a, void *b);
 
-#define CTX_MODE        0x2180
-#define CTX_HUMAN_MASK  0x2182
-#define CTX_FLAGS(i)    (0x2190 + 0x18 * (i) + 0x16)
+#define CTX_MODE       0x2180
+#define CTX_HUMAN_MASK 0x2182
+#define CTX_FLAGS(i)   (0x2190 + 0x18 * (i) + 0x16)
 
 /* The four Stadium 2 games whose modules need no extra library. */
-static const struct { u8 id; u8 set_humans; u16 module; u32 rom_start, rom_end; } native[] = {
-    {  2, 1, 0x865, 0x2894B0, 0x299920 },
-    {  5, 1, 0x866, 0x299920, 0x2A24E0 },
-    {  8, 1, 0x867, 0x2A24E0, 0x2B1540 },
-    { 10, 0, 0x868, 0x2B1540, 0x2BB830 },
+static const struct {
+    u8 id;
+    u8 set_humans;
+    u16 module;
+    u32 rom_start, rom_end;
+} native[] = {
+    {2, 1, 0x865, 0x2894B0, 0x299920},
+    {5, 1, 0x866, 0x299920, 0x2A24E0},
+    {8, 1, 0x867, 0x2A24E0, 0x2B1540},
+    {10, 0, 0x868, 0x2B1540, 0x2BB830},
 };
 
 u32 standin_init(void) {
@@ -71,17 +76,17 @@ u32 standin_init(void) {
     }
     standin_log.init_count = 1;
     if (standin_config.guest_enable) {
-        cb->role          = CB_ROLE_GUEST_CALL;
-        cb->host_engine   = ENGINE_S1;
+        cb->role = CB_ROLE_GUEST_CALL;
+        cb->host_engine = ENGINE_S1;
         cb->target_engine = ENGINE_S2;
-        cb->game          = standin_config.guest_game;
-        cb->native_id     = standin_config.guest_game;
+        cb->game = standin_config.guest_game;
+        cb->native_id = standin_config.guest_game;
         for (i = 0; i < 4; i++) {
             cb->port[i] = standin_config.guest_port[i];
         }
-        cb->difficulty    = standin_config.guest_diff;
-        cb->mode          = standin_config.guest_mode;
-        cb->status        = CB_STATUS_REQUESTED;
+        cb->difficulty = standin_config.guest_diff;
+        cb->mode = standin_config.guest_mode;
+        cb->status = CB_STATUS_REQUESTED;
     }
     cb->checksum = cb_checksum(cb);
     return 0;
@@ -98,7 +103,7 @@ s32 standin_guest_call(void) {
 
     if (standin_config.call_mode == 0) {
         for (i = 0; i < 4; i++) {
-            cb->winner[i]  = standin_config.call_winner[i];
+            cb->winner[i] = standin_config.call_winner[i];
             cb->placing[i] = standin_config.call_winner[i] ? 1 : 2;
         }
     } else {
@@ -119,7 +124,7 @@ s32 standin_guest_call(void) {
             u8 flags = ctx[CTX_FLAGS(i)];
 
             standin_log.native_flags[i] = flags;
-            cb->winner[i]  = flags >> 7;
+            cb->winner[i] = flags >> 7;
             cb->placing[i] = flags >> 7 ? 1 : 2;
             /* Leave the opposite of the truth behind, so a host stub that
              * did not translate the control block would award the wrong
