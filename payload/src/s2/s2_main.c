@@ -10,6 +10,7 @@
  * switcher.
  */
 #include "s2.h"
+#include "os_sleep.h"
 
 u8  s2_role;
 u8  s2_guest_game;
@@ -110,7 +111,24 @@ void s2_launcher_hook(void) {
     }
 
     s2_capture_count = 0;
+    /* Sound effects.  The engine plays them through a sequence of its own
+     * (seq 9 on sequence player 2), which the mini-game menu starts when it
+     * opens (module 0x87E's entry: play-sound with the special id 0xFFF).
+     * The guest goes from the boot straight to the game without the menu,
+     * so start it the same way here; without it every effect that goes
+     * through that player is silent (e.g. Rampage Rollout's hits).  The
+     * state-10 handler has already reset the audio heap for the mini-game
+     * mode and started the other players, as on a native launch. */
+    s2_sound_play(S2_SOUND_SFX_START);
     s2_minigame_launcher(1);          /* returns when the game is over */
+    /* The launcher's exit has queued a fade-out (6 frames) for every
+     * sequence player, but queued audio commands only reach the audio
+     * thread when a frame hands them over, and no frame follows here.  Hand
+     * them over, then let the fade happen before the switcher stops the
+     * audio interface, instead of cutting whatever still sounds (the
+     * winner's fanfare, still ringing when A dismissed the banner). */
+    s2_audio_flush();
+    os_sleep_fields(S2_GUEST_EXIT_WAIT);
 
     s2_report_results(s2_last_ret);
     cb->role = CB_ROLE_GUEST_RETURN;
