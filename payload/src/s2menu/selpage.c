@@ -108,14 +108,14 @@ const struct preview s1_preview[S1_PREVIEWS] = {
     /*   species        idle 0..3       picked   faces 0..3     blink  scale rot y   x */
     PV(129 /* Magikarp  */, 0, 4, 0, 4,  2,   -1,  2, -1,  2,   0,  2.2f,     0,   0), /* Magikarp's Splash */
     PV( 35 /* Clefairy  */, 0, 2, 3, 0,  4,   -1,  0,  1, -1,   3,  2.6f,     0,   0), /* Clefairy Says     */
-    PV( 19 /* Rattata   */, 0, 1, 2, 0,  3,   -1, -1, -1, -1,   0,  3.2f,     0,   0), /* Run, Rattata, Run */
+    PV( 19 /* Rattata   */, 0, 1, 2, 0,  3,   -1, -1, -1, -1,   0,  3.5f,     0,   0), /* Run, Rattata, Run */
     PV( 96 /* Drowzee   */, 0, 2, 0, 0,  3,   -1, -1, -1, -1,   0,  1.6f,     0,   0), /* Snore War         */
     PV( 25 /* Pikachu   */, 0, 3, 9, 0,  8,   -1,  0,  8, -1,  10,  3.4f,     0,   0), /* Thundering Dynamo */
     PV(108 /* Lickitung */, 0, 0, 0, 0,  3,   -1, -1, -1, -1,   0, 0.95f,     0,   0), /* Sushi-Go-Round    */
     PV( 23 /* Ekans     */, 0, 0, 0, 0,  2,   -1, -1, -1, -1,   2,  3.0f,     0,   0), /* Ekans' Hoop Hurl  */
-    PV( 14 /* Kakuna    */, 0, 0, 0, 0,  3,   -1, -1, -1, -1,   0,  2.2f, -4096,  40), /* Rock Harden, right */
+    PV( 14 /* Kakuna    */, 0, 0, 0, 0,  3,   -1, -1, -1, -1,   0,  2.2f, -4096,  20), /* Rock Harden, right */
     PV( 27 /* Sandshrew */, 0, 2, 0, 0,  3,   -1,  1, -1, -1,   3,  2.1f,     0,   0), /* Dig! Dig! Dig!    */
-    PV( 11 /* Metapod   */, 0, 2, 0, 0,  3,   -1, -1, -1, -1,   0,  2.2f,  4096, -40), /* Rock Harden, left  */
+    PV( 11 /* Metapod   */, 0, 2, 0, 0,  3,   -1, -1, -1, -1,   0,  2.2f,  4096, -20), /* Rock Harden, left  */
 };
 static u8 *g_widget;
 
