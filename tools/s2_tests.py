@@ -4,7 +4,8 @@
     python3 tools/s2_tests.py guest STADIUM2_ROM OUTDIR --game 5 --ports HCCC [--mode 1] [--diff 1]
     python3 tools/s2_tests.py guest-matrix STADIUM2_ROM OUTDIR [--games 0,1,..] [--jobs 2]
     python3 tools/s2_tests.py host STADIUM2_ROM OUTDIR --mode free|champion --foreign 12..20
-                              [--call fake --winners 0100 --status 3 | --call native --native-game 8]
+                              [--call fake --winners 0100 --status 3
+                               | --call native --native-game 8]
     python3 tools/s2_tests.py wtb STADIUM2_ROM OUTDIR [--no-switcher]
     python3 tools/s2_tests.py level STADIUM2_ROM OUTDIR --level 0..3 [--mode free|champion]
     python3 tools/s2_tests.py champ21 STADIUM2_ROM OUTDIR [--s1 STADIUM1_ROM] [--rounds 10]
@@ -774,7 +775,7 @@ def run_champ21(
     ok = bool(ids) and all(0 <= i < games for i in ids)
     if games > 12:
         ok = ok and res["foreign_picked"] != []
-    for a, b in zip(res["picks"], res["picks"][1:]):
+    for a, b in zip(res["picks"], res["picks"][1:], strict=False):
         g = a["ctx_game"]
         if games == 12 or g < 15:
             ok = ok and (b["mask"] >> g & 1) == 1
@@ -868,7 +869,7 @@ def cmd_guest_matrix(args) -> int:
                 ]
             )
     running, failed = [], 0
-    log = open(Path(args.outdir) / "guest_matrix.jsonl", "a")
+    log = open(Path(args.outdir) / "guest_matrix.jsonl", "a")  # noqa: SIM115 - kept open for the run
     while jobs or running:
         while jobs and len(running) < args.jobs:
             running.append(

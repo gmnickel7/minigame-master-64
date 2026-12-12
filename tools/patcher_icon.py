@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Draw patcher/icon.ico (original art: star and "64").  Dev only; needs Pillow and DejaVu Sans Bold."""
+"""Draw patcher/icon.ico (original art: star and "64").
+
+Dev only; needs Pillow and DejaVu Sans Bold.
+"""
 
 import math
 

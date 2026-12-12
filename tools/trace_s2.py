@@ -41,7 +41,13 @@ from harness import (  # noqa: E402  # noqa: E402
     Z,
     stick,
 )
-from trace_common import extents_from_log, fill_hits, load_fill, patched_rom, save_trace  # noqa: E402
+from trace_common import (  # noqa: E402
+    extents_from_log,
+    fill_hits,
+    load_fill,
+    patched_rom,
+    save_trace,
+)
 
 CTX = 0x801291E0
 STATE = 0x8009DE94
@@ -136,7 +142,8 @@ def run_game(args):
     )
     notes = []
     with Emulator(rom, emu_dir=args.emu_dir, video=not args.no_video) as emu:
-        results = []  # launcher saw the game return (Champion: after each game; free play: only on quit)
+        # launcher saw the game return (Champion: after each game; free play: only on quit)
+        results = []
         finishes = []  # shared-library "report winners" call: one per completed play
 
         def done(e, pc):

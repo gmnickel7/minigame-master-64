@@ -2,6 +2,7 @@ extends: default
 rules:
   line-length:
     max: 120
+    level: warning  # long shell commands in workflow steps are allowed
   document-start: disable
   truthy:
     check-keys: false  # GitHub Actions uses the key "on"
