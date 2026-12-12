@@ -67,10 +67,11 @@ interface, on a flash cart or on a real console yet.
 ### Known gaps and approximations
 
 - **New button labels:** MINIGAME MASTER and WHO'S THE BEST? are composed
-  from letters cut out of Stadium 2's own button labels. S, T, B, W, the
-  apostrophe and the question mark do not occur on any Stadium 2 button, so
-  they come from other Stadium 2 lettering, scaled and outlined to match.
-  They are close but not pixel-identical. The two new buttons still show the
+  from letters cut out of Stadium 2's own button labels. T and B are built
+  from the labels' own E, I and R strokes. S, W, the apostrophe and the
+  question mark do not occur on any Stadium 2 button, so they come from other
+  Stadium 2 lettering, scaled and outlined to match; they are close but not
+  pixel-identical. The two new buttons still show the
   quiz buttons' animated Pokémon.
 - **Stadium 2 select screen:** to fit 21 games on one screen the icons are a
   little smaller (36 instead of 40 units), laid out as a 7 x 3 grid instead of

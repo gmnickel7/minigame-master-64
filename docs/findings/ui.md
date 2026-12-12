@@ -85,17 +85,25 @@ Bank 424 (ROM 0x1CF13B0), 9 sprites, RGBA16:
    recipe: M I N - G A E from "MINI-GAME" (blue), C H P from "CHAMPION" (pink),
    Q U Z F O R L from "QUIZ FOR ALL" (orange), 1 from "1P QUIZ" (green). The builder
    checks that each box edge really holds lettering and refuses otherwise.
-3. **Letters the labels do not contain (approximations).** S, T, B, W, ? and the
+3. **Letters the labels do not contain (approximations).** S, W, ? and the
    apostrophe do not occur in any 124x51 label. They are taken from other text
    sprites in the same ROM and scaled to the label cap height:
 
    | Char | Source | Scale |
    |---|---|---|
-   | T | bank 314 sprite 0 (copyright line) | 0.935 |
-   | B | bank 314 sprite 0 | 0.948 |
    | S | bank 317 sprite 0 ("PRESS START") | 0.510 |
    | W, ? | bank 416 sprite 5 (quiz caption) | 0.663 |
    | ' | bank 416 sprite 18 (italic caption), top-aligned | 0.725 |
+
+   T and B used to be borrowed too (bank 314, the copyright line, scales 0.935 and
+   0.948). At 8x they came out one row short, sat one pixel low, had a weak top bar
+   (T) and left a visible gap in "MAS TER" / "BES T?". They are now assembled from
+   lifted strokes (`assembled` in the recipe, `art.glyph_tee` / `glyph_from_parts`):
+   T = the E's three top-bar rows (antialiased top, full row, soft lower edge) spread
+   to 8 columns, with the I's stem centred under it; B = the R of QUIZ FOR, rows 0..4
+   (the closed upper bowl) then rows 3..0 mirrored, nine full rows like R and P. Both
+   get the regenerated outline. The pair S-T is set 0 px apart (`gaps` in the recipe;
+   the pair occurs in no source label), chosen by eye at 8x.
 
    The scaled coverage is resampled at 16 sub-pixel phases and the crispest result
    is kept, then given contrast gain 1.6. The outline of these letters is generated
@@ -114,7 +122,7 @@ How close is it (measured by scratch `measure.py`, not a test):
 - Is the borrowed face the same face? Letters that exist both in a label and in a
   borrowed source, scaled the same way, overlap 0.62–0.85 (bank 317: E 0.80, P 0.62,
   R 0.71, A 0.74; bank 314: G 0.72, M 0.72, E 0.85, A 0.72). So: a similar bold
-  sans face, **not pixel-identical**. S, T, B, W, ? and ' are approximations and
+  sans face, **not pixel-identical**. S, W, ? and ' are approximations and
   look slightly softer than their neighbours at 8x zoom.
 - Recomposing QUIZ FOR ALL from its own lifted letters: 3440 px compared, largest
   channel difference 13/31, 85 px differ by more than 2 levels. So matting plus

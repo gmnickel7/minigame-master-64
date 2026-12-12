@@ -9,6 +9,7 @@
   "cap_reference": "MNE",
   "default_gap": 1,
   "space": 4,
+  "gaps": {"ST": 0},
   "label_sources": [
     {"sprite": 5, "plate": "cloud", "what": "PLAY A / MINI-GAME (blue)", "lines": [
       {"text": "MINI-GAME", "rows": [27, 39],
@@ -30,10 +31,6 @@
     ]}
   ],
   "borrowed": [
-    {"char": "T", "bank": 314, "sprite": 0, "what": "T of 'Technology' on the copyright screen, same size as the labels",
-     "box": [156, 18, 165, 30], "cap_ref": [156, 18, 165, 30]},
-    {"char": "B", "bank": 314, "sprite": 0, "what": "B of 'By' on the copyright screen, same size as the labels",
-     "box": [306, 18, 315, 30], "cap_ref": [306, 18, 315, 30]},
     {"char": "S", "bank": 317, "sprite": 0, "what": "first S of PRESS START, scaled down",
      "box": [63, 4, 79, 26], "cap_ref": [46, 4, 61, 26]},
     {"char": "W", "bank": 416, "sprite": 5, "what": "W of 'Who is correct ?', scaled down",
@@ -42,6 +39,12 @@
      "box": [139, 2, 149, 18], "cap_ref": [17, 2, 32, 18]},
     {"char": "'", "bank": 416, "sprite": 18, "what": "apostrophe of \"Let's count ...\", scaled down",
      "box": [51, 2, 57, 10], "cap_ref": [10, 2, 21, 22], "align": "top", "drop": 1}
+  ],
+  "assembled": [
+    {"char": "T", "kind": "tee", "bar": "E", "stem": "I", "width": 8, "drop": 1,
+     "what": "top bar from the E of MINI-GAME (blue label), stem from its I: same rows as the lifted capitals"},
+    {"char": "B", "parts": [["R", 0, 4, false], ["R", 3, 0, false]], "drop": 1,
+     "what": "the R of QUIZ FOR: its closed upper bowl, then the same bowl mirrored top to bottom; nine full rows under the lifted capitals' antialiased top row, like R and P"}
   ],
   "labels": [
     {"name": "minigame_master", "replaces_sprite": 0, "lines": ["MINIGAME", "MASTER"],
