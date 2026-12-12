@@ -229,7 +229,6 @@ switcher_save_cpu:
     SAVE_CP0($18, ST_CP0_WATCHLO)
     SAVE_CP0($19, ST_CP0_WATCHHI)
     SAVE_CP0($30, ST_CP0_ERROREPC)
-    SAVE_CP0($17, ST_CP0_LLADDR)
     SAVE_CP0($16, ST_CP0_CONFIG)
 
     move    $t1, $zero
@@ -323,7 +322,6 @@ switcher_resume:
     LOAD_CP0($18, ST_CP0_WATCHLO)
     LOAD_CP0($19, ST_CP0_WATCHHI)
     LOAD_CP0($30, ST_CP0_ERROREPC)
-    LOAD_CP0($17, ST_CP0_LLADDR)
     /* Time stands still for the host while it is parked: the counter goes
      * back to where it was.  Writing Compare also drops a timer interrupt
      * left pending by the guest. */
