@@ -12,9 +12,9 @@ Kids Club variables), none looks at pictures.
 
 TEST:
     boot      power-on -> Stadium 2 mini-game menu, switcher installed, 8 MB
-    s1_round  PLAY A MINI-GAME, Normal, page 2 (R), a Stadium 1 game: Stadium 2
-              parks, Stadium 1 cold-boots into it (Kids Club difficulty =
-              level), DONE, Stadium 2 resumes on the select screen (page 2)
+    s1_round  PLAY A MINI-GAME, Normal, a Stadium 1 game on the one select
+              screen: Stadium 2 parks, Stadium 1 cold-boots into it (Kids Club
+              difficulty = level), DONE, Stadium 2 resumes on the select screen
     reset     the console's RESET during menu / guest game: back to the menu
 """
 from __future__ import annotations
@@ -196,7 +196,7 @@ def test_boot(args) -> int:
     return t.finish("ares boot")
 
 
-def to_select_page2(t: T, level: int):
+def to_select(t: T, level: int):
     t.keys("A", wait=110)                 # PLAY A MINI-GAME
     t.keys("D", wait=40)
     t.keys("A", wait=100)                 # Ready -> COM level (cursor on Normal)
@@ -204,13 +204,12 @@ def to_select_page2(t: T, level: int):
     t.keys(("D" if moves > 0 else "U") * abs(moves), wait=40)
     t.keys("A", wait=150)
     t.emu.run_frames(90)
-    t.keys("r", wait=100)                 # page 2
 
 
 def s1_round(t: T, slot: int, level: int) -> bool:
     m = menu(t)
     t.check(m is not None and m["screen"] == 4, "on the select screen (%s)" % m)
-    t.keys(E._page2_move(m["cursor"], slot), wait=40)
+    t.keys(E.grid_move(m["cursor"], 12 + slot), wait=40)
     t.emu.run_frames(30)
     calls0, sw0 = t.calls(), t.cb()["switches"]
     t.emu.press(H.A, after=10)
@@ -270,10 +269,10 @@ def s1_round(t: T, slot: int, level: int) -> bool:
 def test_s1_round(args) -> int:
     t = T(args)
     boot(t)
-    to_select_page2(t, args.level)
+    to_select(t, args.level)
     slots = [int(x) for x in args.s1.split(",")]
     for slot in slots:
-        t.log("Stadium 1 game %s (page 2 slot %d), level %d" % (E.S1_NAMES[slot], slot, args.level))
+        t.log("Stadium 1 game %s (id %d), level %d" % (E.S1_NAMES[slot], 12 + slot, args.level))
         if not s1_round(t, slot, args.level):
             break
     return t.finish("ares s1_round")
@@ -287,9 +286,9 @@ def test_reset(args) -> int:
     t.emu.run_frames(600)
     t.check(t.emu.read32(E.S2_STATE) == 10 and t.cb()["magic"] == C.MAGIC,
             "RESET on the menu: back in the mini-game menu (state %d)" % t.emu.read32(E.S2_STATE))
-    to_select_page2(t, 1)
+    to_select(t, 1)
     m = menu(t)
-    t.keys(E._page2_move(m["cursor"], 0), wait=40)
+    t.keys(E.grid_move(m["cursor"], 12), wait=40)
     t.emu.press(H.A, after=10)
     for _ in range(300):
         if t.cb()["status"] == 2:

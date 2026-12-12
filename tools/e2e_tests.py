@@ -11,8 +11,8 @@ TEST is one of
                 second page (WHO'S THE BEST? / MINI-GAME CHAMPION); B goes back
     free        PLAY A MINI-GAME, 1 human + 3 COM, COM level --level (0 Easy ..
                 3 Very Hard); a Stadium 2 game (--s2 N moves of the cursor) or,
-                with --s1 SLOTS (comma list, 0..8), Stadium 1 games picked on the
-                select screen's second page, one after the other in one session.
+                with --s1 N,.. (0..8 = ids 12..20), Stadium 1 games picked on the
+                one select screen, one after the other in one session.
                 Each game is played with mashed input to its end, and the select
                 screen must come back.
     champion    MINIGAME MASTER -> MINI-GAME CHAMPION, 1 human + 3 COM, --rounds N
@@ -24,6 +24,8 @@ TEST is one of
                 --picks s2:N,s1:N on a --debug-trigger build; --quit-after N
                 chooses Quit in the end menu after game N instead
     nopak       4 MB console: the Expansion Pak screen
+    grid        the one select screen: every slot reached, every direction from
+                every slot (D-pad, stick), then 12 Stadium 2 slots + one Stadium 1 slot (--ids) launched
 
 Everything written (screenshots, logs, savestates) goes to --out, outside the
 repository.  One emulator per process; run one TEST per invocation.  Each
@@ -63,10 +65,28 @@ S1_NAMES = ["Magikarp's Splash", "Clefairy Says", "Run, Rattata, Run", "Snore Wa
 S1_CASES = [1, 2, 3, 5, 6, 9, 13, 15, 16]
 LEVELS = ["Easy", "Normal", "Hard", "Very Hard"]
 STATUS = {0: "IDLE", 1: "REQUESTED", 2: "RUNNING", 3: "DONE", 4: "ABORTED", 0x80: "ERROR"}
-# Select screen, page 2 (select-page): slots 0..2 left column top to bottom,
-# 3..8 bottom row left to right.  From slot 0: moves to reach each slot.
-PAGE2_PATH = {0: "", 1: "D", 2: "DD", 3: "DDD", 4: "DDDR", 5: "DDDRR", 6: "DDDRRR",
-              7: "DDDRRRR", 8: "DDDRRRRR"}
+# Select screen (s2-onescreen): one screen, slot k = launcher id k (0..11
+# Stadium 2, 12..20 Stadium 1) in a 7 x 3 grid, row by row.  Up/down wrap
+# within the column; left/right step through the ids (the end of a row goes on
+# to the next row, 20 -> 0).
+GRID_COLS, GRID_ROWS, GRID_GAMES = 7, 3, 21
+
+
+def grid_neighbours(k: int) -> dict:
+    row = k // GRID_COLS
+    return {"U": k - GRID_COLS if row > 0 else k + GRID_COLS * (GRID_ROWS - 1),
+            "D": k + GRID_COLS if row < GRID_ROWS - 1 else k - GRID_COLS * (GRID_ROWS - 1),
+            "L": k - 1 if k > 0 else GRID_GAMES - 1,
+            "R": k + 1 if k < GRID_GAMES - 1 else 0}
+
+
+def grid_move(cur: int, target: int) -> str:
+    """D-pad presses from slot `cur` to slot `target` (both = game ids)."""
+    dr = target // GRID_COLS - cur // GRID_COLS
+    path = ("D" * dr) if dr >= 0 else ("U" * -dr)
+    dc = target % GRID_COLS - cur % GRID_COLS
+    path += ("R" * dc) if dc >= 0 else ("L" * -dc)
+    return path
 KEYS = {"A": H.A, "B": H.B, "S": H.START, "U": H.D_UP, "D": H.D_DOWN, "L": H.D_LEFT,
         "R": H.D_RIGHT, "Z": H.Z, "l": H.L, "r": H.R}
 
@@ -453,8 +473,6 @@ def test_free(args) -> int:
     else:
         slots = [int(x) for x in args.s1.split(",")]
         emu.run_frames(30)
-        s.keys("r", wait=100)              # R: page 2 (Stadium 1 games)
-        s.shot("free_select_page2")
         for n, slot in enumerate(slots):
             cur = select_cursor(s)
             s.log("  select cursor at slot %d" % cur)
@@ -470,28 +488,13 @@ def select_cursor(s: Session) -> int:
     return s.emu.read32(obj + 1844 + 8)
 
 
-def _page2_move(cur: int, slot: int) -> str:
-    """Moves from slot `cur` to `slot` on page 2 (slots 0..2 left column, 3..8
-    bottom row)."""
-    def pos(k):
-        return ("col", k) if k < 3 else ("row", k - 3)
-    if cur == slot:
-        return ""
-    # go to slot 3 (corner) first, then to the target
-    path = ""
-    kind, i = pos(cur)
-    path += "D" * (3 - cur) if kind == "col" else "L" * i
-    kind, i = pos(slot)
-    path += "U" * (3 - slot) if kind == "col" else "R" * i
-    return path
-
-
 def _s1_round(s: Session, w: Watch, slot: int, cur: int, level: int, n: int):
     emu = s.emu
     name = S1_NAMES[slot]
     tag = "s1_%d_%s" % (n, name.split()[0].strip("'!,").lower())
-    s.log("Stadium 1 game: %s (page 2 slot %d), level %s" % (name, slot, LEVELS[level]))
-    s.keys(_page2_move(cur, slot), wait=40)
+    s.log("Stadium 1 game: %s (id %d), level %s" % (name, 12 + slot, LEVELS[level]))
+    s.keys(grid_move(cur, 12 + slot), wait=40)
+    s.check(select_cursor(s) == 12 + slot, "cursor on slot %d (%d)" % (12 + slot, select_cursor(s)))
     emu.run_frames(30)
     s.shot(tag + "_cursor")
     since = len(w.events)
@@ -1060,19 +1063,6 @@ def test_champion(args) -> int:
 MENU_FRAG = 0x800CC630 + 0x6E * 8
 
 
-def _sel_page_addr() -> int:
-    """The select blob's `page` variable, from the payload build's map."""
-    try:
-        for line in (REPO / "payload/build/s2menu.map").read_text().splitlines():
-            parts = line.split()
-            if parts[:1] == [".bss.page"]:
-                return int(parts[1], 16)
-    except OSError:
-        pass
-    return 0x807FF950                    # value for the build of 2026-12-12
-
-
-SEL_PAGE = _sel_page_addr()        # loaded {base, size} of menu module 0x87E
 SCREENS = {0: "top", 1: "players", 3: "level/target", 4: "select", 5: "board", 6: "quiz"}
 
 
@@ -1101,8 +1091,8 @@ def test_champ_full(args) -> int:
     Coin target --target (5..9; the screen's own default 7 when omitted),
     humans on --humans ports (default 1 = port 0 only).  Between games the
     tool presses A (board, die, roulette) except when a human picks by hand:
-    then, with --hand-s1, it flips to page 2 (R) and picks the Stadium 1 game
-    in slot --hand-slot (the next unplayed one when that one was played).
+    then, with --hand-s1, it moves the cursor to Stadium 1 game --hand-slot
+    (0..8 = id 12..20; the next unplayed one when that one was played).
     Logged per round: die values, who picked, how (roulette / hand / COM
     walk), the game, the winners and the coins.  The match ends when the
     menu's top screen comes back (or --max-frames)."""
@@ -1229,13 +1219,6 @@ def test_champ_full(args) -> int:
                     s.shot("cf_r%d_hand_start" % len(rounds))
                     if args.hand_s1 and hand_tries < 3:
                         hand_tries += 1
-                        for _ in range(6):    # R until the select blob's page is 1
-                            if emu.read32(SEL_PAGE) == 1:
-                                break
-                            s.keys("r", wait=40)
-                        s.check(emu.read32(SEL_PAGE) == 1, "round %d: R turned the hand pick to page 2"
-                                % len(rounds))
-                        s.shot("cf_r%d_hand_page2" % len(rounds))
                         played = s.ctx()["played"]
                         hi = emu.read8(sym["s2_played_hi"])
                         def is_played(gid):
@@ -1249,9 +1232,11 @@ def test_champ_full(args) -> int:
                                 slot = cand
                                 break
                         cur = menu_state(emu)["cursor"]
-                        s.log("    human hand pick: page 2, cursor slot %d -> slot %d (%s), played %04X hi %02X"
-                              % (cur, slot, S1_NAMES[slot], played, hi))
-                        s.keys(_page2_move(cur, slot), wait=40)
+                        s.log("    human hand pick: cursor %d -> %d (%s), played %04X hi %02X"
+                              % (cur, 12 + slot, S1_NAMES[slot], played, hi))
+                        s.keys(grid_move(cur, 12 + slot), wait=40)
+                        s.check(menu_state(emu)["cursor"] == 12 + slot, "round %d: hand pick cursor on %d"
+                                % (len(rounds), 12 + slot))
                         s.shot("cf_r%d_hand_cursor" % len(rounds))
                         info["hand_slot"] = slot
                     s.keys("A", wait=20)
@@ -1359,8 +1344,124 @@ def test_champ_full(args) -> int:
             % (len(s1), len(rounds)))
     if args.hand_s1:
         s.check(any(r.get("how") == "human hand" and r["game"] >= 12 for r in rounds),
-                "a human hand pick took a Stadium 1 game from page 2")
+                "a human hand pick took a Stadium 1 game")
     return s.finish(args.name or "champ_full")
+
+
+
+def test_grid(args) -> int:
+    """The one select screen (PLAY A MINI-GAME): every slot reached, every
+    direction from every slot checked against the grid's neighbours (D-pad,
+    then the stick on a few slots), the name plate looked at per slot, and
+    then the twelve Stadium 2 slots and one Stadium 1 slot (or --ids) launched
+    from a savestate of the screen: the launcher dispatches the slot's id,
+    Stadium 2 games start natively, a Stadium 1 game through the switcher with
+    the right Kids Club case."""
+    s = Session(args)
+    emu = s.emu
+    s.to_top_menu()
+    w = Watch(s, hash_ram=False)
+    _enter_free_play(s, args.level)
+    emu.run_frames(60)
+    s.shot("grid_start")
+    m = menu_state(emu)
+    s.check(m is not None and m["screen"] == 4 and m["pick_mode"] == 1,
+            "select screen up, picked by hand (%s)" % m)
+    wait = 20
+    cur = select_cursor(s)
+    bad: list[str] = []
+    moves = 0
+    sheet: list[str] = []
+    for k in range(GRID_GAMES):
+        s.keys(grid_move(cur, k), wait=wait)
+        cur = select_cursor(s)
+        if cur != k:
+            bad.append("could not reach %d (at %d)" % (k, cur))
+            continue
+        emu.run_frames(15)                 # name plate fade (25 a frame)
+        sheet.append(s.shot("grid_slot%02d" % k))
+        for d, back in (("U", "D"), ("D", "U"), ("L", "R"), ("R", "L")):
+            want = grid_neighbours(k)[d]
+            s.keys(d, wait=wait)
+            got = select_cursor(s)
+            s.keys(back, wait=wait)
+            again = select_cursor(s)
+            moves += 2
+            if got != want or again != k:
+                bad.append("%d %s -> %d (want %d), %s -> %d" % (k, d, got, want, back, again))
+    s.log("  %d slots visited, %d single moves checked" % (GRID_GAMES, moves))
+    s.check(not bad, "every slot reached and every D-pad direction gives the grid neighbour (%s)"
+            % ("; ".join(bad[:6]) or "all %d" % moves))
+    # the stick moves the cursor too (the menu's own stick-to-D-pad)
+    stick_bad = []
+    for k in (0, 10, 20):
+        s.keys(grid_move(select_cursor(s), k), wait=wait)
+        for d, (x, y) in (("U", (0, 80)), ("D", (0, -80)), ("L", (-80, 0)), ("R", (80, 0))):
+            emu.set_keys(0, H.stick(x, y))
+            emu.run_frames(4)
+            emu.set_keys(0, 0)
+            emu.run_frames(wait)
+            got = select_cursor(s)
+            if got != grid_neighbours(k)[d]:
+                stick_bad.append("%d %s -> %d" % (k, d, got))
+            s.keys(grid_move(got, k), wait=wait)
+    s.check(not stick_bad, "the stick moves the cursor in all four directions (%s)"
+            % ("; ".join(stick_bad) or "slots 0, 10, 20"))
+    m = menu_state(emu)
+    s.check(m is not None and m["screen"] == 4 and emu.read32(S2_STATE) == 10,
+            "still on the select screen after %d moves, no freeze (frame %d)" % (moves, emu.frame))
+    s.sheet("grid_slots_sheet", sheet, cols=7)
+    # launch every slot from a savestate of the select screen
+    st = str(s.out / "grid_select.st")
+    emu.save_state(st)
+    # Loading a savestate after Stadium 1 ran crashes this core's cached
+    # interpreter ("error in ERET"), so at most one Stadium 1 id, launched
+    # last; `free --s1 0,..,8` plays all nine from this screen in one session.
+    ids = [int(x) for x in args.ids.split(",")] if args.ids else list(range(12)) + [12]
+    s1_ids = [g for g in ids if g >= 12]
+    ids = [g for g in ids if g < 12] + s1_ids[:1]
+    if len(s1_ids) > 1:
+        s.log("  only the first Stadium 1 id (%d) is launched in this process" % s1_ids[0])
+    launched = []
+    for g in ids:
+        emu.load_state(st)
+        emu.run_frames(5)
+        since = len(w.events)
+        s.keys(grid_move(select_cursor(s), g), wait=wait)
+        emu.run_frames(20)
+        s.shot("grid_launch%02d_cursor" % g)
+        emu.press(H.A, after=10)
+        d = None
+        for _ in range(60):
+            d = next((ev for ev in w.events[since:] if ev["kind"] == "dispatch" and ev["next"] != -1), None)
+            if d:
+                break
+            emu.run_frames(10)
+        ok = s.check(d is not None and d["next"] == g, "slot %d: launcher dispatched %s" % (g, d and d["next"]))
+        if g < 12:
+            emu.run_frames(300)
+            s.shot("grid_launch%02d_s2" % g)
+            ok &= s.check(not any(ev["kind"] == "guest_call" for ev in w.events[since:])
+                          and emu.read32(S2_STATE) == 10, "slot %d: Stadium 2 game, no engine switch" % g)
+        else:
+            call = None
+            for _ in range(60):
+                call = next((ev for ev in w.events[since:] if ev["kind"] == "guest_call"), None)
+                if call:
+                    break
+                emu.run_frames(10)
+            ok &= s.check(call is not None and call["cb"]["target"] == 1
+                          and call["cb"]["native"] == S1_CASES[g - 12],
+                          "slot %d: switcher starts Stadium 1 case %s (%s)"
+                          % (g, call and call["cb"]["native"], S1_NAMES[g - 12]))
+            emu.run_frames(300)
+            s.shot("grid_launch%02d_s1" % g)
+            ok &= s.check(s.cb()["status"] == 2 and not w.last("panic"),
+                          "slot %d: Stadium 1 game running (status %s)" % (g, STATUS.get(s.cb()["status"])))
+        launched.append({"id": g, "ok": bool(ok)})
+    s.result["launched"] = launched
+    s.result["events"] = w.events
+    return s.finish(args.name or "grid")
 
 
 # ---------------------------------------------------------------------------
@@ -1409,7 +1510,7 @@ def _landing(s: Session, w: Watch, since: int, frames: int = 1500) -> dict:
     m = menu_state(emu)
     x = s.ctx()
     return {"screen": m and SCREENS.get(m["screen"], m["screen"]), "menu": m, "ctx": x,
-            "page": emu.read32(SEL_PAGE), "cb": s.cb(),
+            "cursor": m and m["cursor"], "cb": s.cb(),
             "dispatches": [ev["next"] for ev in w.events[since:] if ev["kind"] == "dispatch"]}
 
 
@@ -1426,8 +1527,7 @@ def test_quit(args) -> int:
         _enter_free_play(s, 1)
         emu.run_frames(60)
         if args.engine == "s1":
-            s.keys("r", wait=100)
-            s.keys(_page2_move(select_cursor(s), args.hand_slot % 9), wait=40)
+            s.keys(grid_move(select_cursor(s), 12 + args.hand_slot % 9), wait=40)
         emu.press(H.A, after=10)
     else:
         s.keys("D", wait=110)
@@ -1486,8 +1586,8 @@ def test_quit(args) -> int:
     emu.run_frames(200)
     s.shot(tag + "_landed2")
     s.result.update({"game": target["next"], "ctx_before": x0, "landing": land, "events": w.events})
-    s.log("  landed: screen %s page %s ctx %s cb status %s native_result %s dispatches %s"
-          % (land["screen"], land["page"], land["ctx"], STATUS.get(land["cb"]["status"]),
+    s.log("  landed: screen %s cursor %s ctx %s cb status %s native_result %s dispatches %s"
+          % (land["screen"], land["cursor"], land["ctx"], STATUS.get(land["cb"]["status"]),
              land["cb"]["native_result"], land["dispatches"]))
     if args.engine == "s1":
         ret = next((ev for ev in w.events[since:] if ev["kind"] == "guest_return"), None)
@@ -1508,7 +1608,7 @@ def test_reset(args) -> int:
     (Stadium 1 guest game), switch (inside switcher_guest_call, --delay
     frames after its entry), wtb (Stadium 1 host in Who's the best?).
     Then: the ROM must come back to the two-button menu, and (--after-s1) a
-    Stadium 1 game from page 2 must still make the round trip."""
+    Stadium 1 game must still make the round trip."""
     s = Session(args)
     emu = s.emu
     s.to_top_menu()
@@ -1528,8 +1628,7 @@ def test_reset(args) -> int:
             emu.press(H.A, after=330)
             emu.press(H.START, after=300)
         elif ph in ("s1game", "switch"):
-            s.keys("r", wait=100)
-            s.keys(_page2_move(select_cursor(s), 0), wait=40)
+            s.keys(grid_move(select_cursor(s), 12), wait=40)
             if ph == "switch":
                 hit = []
                 emu.add_exec_breakpoint(s.sym["switcher_guest_call_entry"],
@@ -1550,8 +1649,7 @@ def test_reset(args) -> int:
                 emu.press(H.START, after=200)
         elif ph == "after_s1":
             # a whole Stadium 1 round trip, then RESET on the select screen
-            s.keys("r", wait=100)
-            s.keys(_page2_move(select_cursor(s), 0), wait=40)
+            s.keys(grid_move(select_cursor(s), 12), wait=40)
             emu.press(H.A, after=10)
             for _ in range(100):
                 if s.cb()["status"] == 2:
@@ -1600,7 +1698,6 @@ def test_reset(args) -> int:
     if args.after_s1:
         _enter_free_play(s, 1)
         emu.run_frames(90)
-        s.keys("r", wait=100)
         s.result["games"] = []
         _s1_round(s, w, 1, select_cursor(s), 1, 0)
     s.result["events"] = w.events
@@ -1631,7 +1728,7 @@ def test_nopak(args) -> int:
 TESTS = {"boot": test_boot, "free": test_free, "champion": test_champion, "wtb": test_wtb,
          "wtb_play": test_wtb_play, "wtb_match": test_wtb_match,
          "champ_full": test_champ_full, "reset": test_reset, "quit": test_quit,
-         "nopak": test_nopak}
+         "nopak": test_nopak, "grid": test_grid}
 
 
 def main() -> int:
@@ -1642,8 +1739,9 @@ def main() -> int:
     ap.add_argument("--emu-dir", default=None)
     ap.add_argument("--level", type=int, default=1, choices=range(4))
     ap.add_argument("--s2", type=int, default=0, help="free: cursor moves right before A")
-    ap.add_argument("--s1", help="free: Stadium 1 slots on page 2, comma separated")
+    ap.add_argument("--s1", help="free: Stadium 1 games 0..8 (ids 12..20), comma separated")
     ap.add_argument("--rounds", type=int, default=3)
+    ap.add_argument("--ids", help="grid: launcher ids to launch, comma separated (default all 21)")
     ap.add_argument("--max-frames", type=int, default=60000)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--name", help="name of the log/json/sheet files")
@@ -1658,8 +1756,8 @@ def main() -> int:
     ap.add_argument("--target", type=int, help="champ_full: coin target 5..9; wtb_match: win target (default 3)")
     ap.add_argument("--humans", help="champ_full: human ports, comma separated (default 0)")
     ap.add_argument("--hand-s1", action="store_true", help="champ_full: a human hand pick "
-                    "flips to page 2 and takes a Stadium 1 game")
-    ap.add_argument("--hand-slot", type=int, default=4, help="champ_full: page-2 slot to pick")
+                    "takes a Stadium 1 game")
+    ap.add_argument("--hand-slot", type=int, default=4, help="champ_full/quit: Stadium 1 game 0..8 to pick")
     ap.add_argument("--phase", default="menu", choices=["menu", "s2game", "s1game", "switch", "wtb", "after_s1"],
                     help="reset: when RESET is pressed")
     ap.add_argument("--delay", type=int, default=5, help="reset --phase switch: frames after entry")
