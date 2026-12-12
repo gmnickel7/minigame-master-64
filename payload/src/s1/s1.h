@@ -68,8 +68,8 @@
 #define S1_FRAGMENT39_INDEX  0x15
 #define F39_STATE      0xA26C   /* s16: screen state; 7 = fade out and return   */
 #define F39_SLOT       0xA28E   /* s16: picked slot 0..8, -1 = none (returns 0) */
-#define F39_BACK_CALL  0x3504   /* "B" on the player screen: jal 0x82502FAC
-                                   (back to the first menu)                    */
+/* "B" on the player screen: jal 0x82502FAC (back to the first menu) */
+#define F39_BACK_CALL  0x3504
 #define F39_BACK_FUNC  0x2FAC
 #define F39_STATE_LEAVE 7
 
@@ -128,8 +128,8 @@
 #define F39_COM_TIMER    0xA294   /* s16: frames to the computer's next step      */
 #define F39_ROUL_TIMER   0xA296   /* s16: roulette frames left (0x78 at start)    */
 #define F39_ROUL_MODE    0xA298   /* s16: roulette shuffle 0..2                   */
-#define F39_BANNER       0xA498   /* name banner: +4/+6 x, +0xC/+0xE width,
-                                     +0x10/+0x12 slot shown / slot coming        */
+/* name banner: +4/+6 x, +0xC/+0xE width, +0x10/+0x12 slot shown / slot coming */
+#define F39_BANNER       0xA498
 #define F39_NAMES        0xA4B0   /* char *[9]: name of each slot                 */
 #define F39_STATE_GRID   5        /* F39_STATE while the grid takes a pick        */
 #define F39_STATE_PICKED 6

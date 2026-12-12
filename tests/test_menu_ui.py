@@ -292,7 +292,7 @@ class SelectPage(unittest.TestCase):
         gen = (PAYLOAD_SRC / "genhooks.py").read_text()
         for name, key in (("SEL_NB", "NB"), ("SEL_PV", "PREVIEW"), ("SEL_REST", "REST"),
                           ("SEL_START", "START")):
-            m = re.search(name + r"=SEL_BASE\+(0x[0-9A-Fa-f]+)", gen)
+            m = re.search(name + r"\s*=\s*SEL_BASE\s*\+\s*(0x[0-9A-Fa-f]+)", gen)
             self.assertEqual(int(m.group(1), 16), off[key], name)
         self.assertEqual(off["PREVIEW"] - off["NB"], 21 * 4 + 4)        # u8[21][4], aligned
         self.assertEqual(off["REST"] - off["PREVIEW"], 21 * 8)

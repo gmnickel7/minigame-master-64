@@ -49,7 +49,7 @@ class ControlBlock(unittest.TestCase):
         for name in ("CB_RETURN_MINIGAME_MASTER", "CB_EXIT_BACK", "CB_EXIT_QUIT",
                      "CB_S1_MODE_WHOS_THE_BEST", "CB_ROLE_MODE_ENTRY"):
             self.assertRegex(text, r"#define %s\s+%d\b" % (name, getattr(control_block, name)))
-        self.assertIn("#define CB_VERSION           %d" % control_block.VERSION, text)
+        self.assertRegex(text, r"#define CB_VERSION\s+%d\b" % control_block.VERSION)
         for name in ("SWITCHER_BASE", "RESIDENT_S1_BASE", "RESIDENT_S2_BASE", "RESIDENT_END",
                      "CONTROL_BLOCK_ADDR", "SWITCHER_STATE_ADDR", "PARK_BASE", "PARK_LIMIT",
                      "RESIDENT_S1_EXTENTS"):
