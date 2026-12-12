@@ -50,6 +50,8 @@ s2_payload_table:
      nop
     j       s2_quiz_text_hook        /* +0x68  hooks s2_quiz_title_1..3     */
      nop
+    j       s2_champ_com_walk        /* +0x70  hook s2_champ_com_walk       */
+     nop
 
     .text
 

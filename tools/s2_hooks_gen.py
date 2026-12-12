@@ -99,6 +99,8 @@ picker=[
       rom_offset=M87E(0x87E073CC),replace=H(roul_step),expect=["0x8E0F0008","0x25F80001","0x2B01000C","0x14200002","0xAE180008","0xAE000008"]),
  hook("s2_champ_roulette_test","Mini-Game Champion roulette (0x87E + 0x73FC, ROM 0x30AD6C): the 'already played?' test on ctx+0x21F4 calls payload slot 11 (a0 = ctx, a1 = id) and leaves the answer in t8 for the original branch. The bit the original kept in a1/sp+42 is only passed to the record function, which no longer uses it. No relocation entries",TBD,
       rom_offset=M87E(0x87E073FC),replace=H(roul_test),expect=["0x8E0E0170","0x8E0C0008","0x240D0001","0x95CF21F4","0x018D2804","0x30A5FFFF","0x01E5C024"]),
+ hook("s2_champ_com_walk","Mini-Game Champion pick (0x87E + 0x7740, ROM 0x30B0B0): the hand pick's call of the CPU picker's walk (jal 0x87E074BC) goes through payload slot 14, which first turns the target id 0..20 picked at the reset into a slot of the select page that shows it (select-page blob), then calls the walk. The word has an R_MIPS_26 entry; the loader leaves targets below 0x81000000 unchanged",TBD,
+      rom_offset=M87E(0x87E07740),replace=["jal "+slot(14),"keep"],expect=["0x0DF81D2F","0x02002025"]),
  hook("s2_champ_random","Mini-Game Champion pick (0x87E + 0x7A2C, ROM 0x30B39C): the random game (target of the CPU picker's cursor) jumps to payload slot 12: rand % 145 steps over the games not yet played, as the original, over s2_cfg_champion_games ids (s2_cfg_hand_pick_games when the pick is by hand). No relocation entry",TBD,
       rom_offset=M87E(0x87E07A2C),replace=["j "+slot(12),"nop"],expect=["0x27BDFFE0","0xAFBF0014"]),
 ]+[
@@ -151,7 +153,7 @@ CONF={
  "s2_very_hard_unlocked":"E: with a blank save the COM level screen shows Very Hard, Hard, Normal, Easy; each gives ctx+0x2181 = 3, 2, 1, 0 and the same cb->difficulty (s2_tests.py level)",
 }
 _P="E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen); landing on 12..20 not yet seen"
-for n in ("s2_champ_count","s2_champ_record","s2_champ_roulette_step","s2_champ_roulette_test","s2_champ_random"): CONF[n]=_P
+for n in ("s2_champ_count","s2_champ_record","s2_champ_roulette_step","s2_champ_roulette_test","s2_champ_random","s2_champ_com_walk"): CONF[n]=_P
 for i in (1,2,3): CONF["s2_quiz_title_%d"%i]="E: after a tie on id 13 the quiz shows 'COM wins CLEFAIRY SAYS!!' with names from the user's Stadium 1 ROM (s2_tests.py host --mode champion --winners 1100 --s1); the three sites are the same call pattern (R)"
 for h in hooks+[]:
     pass

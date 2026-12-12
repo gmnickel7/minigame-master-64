@@ -380,14 +380,23 @@ def _end_menu_up(s: Session) -> bool:
     path = s.out / "_probe.png"
     s.emu.screenshot(str(path))
     im = Image.open(path).convert("RGB")
+    return _gold_box(im)
+
+
+def _gold_box(im) -> bool:
+    """Two bands across the box (upper and lower part) both mostly gold; the
+    "COM WINS" banner has gold letters in the upper band only."""
     w, h = im.size
-    gold = total = 0
-    for y in range(int(h * 0.36), int(h * 0.62), 6):
-        for x in range(int(w * 0.2), int(w * 0.78), 6):
-            r, g, b = im.getpixel((x, y))
-            total += 1
-            gold += r > 150 and 90 < g < 170 and b < 80
-    return gold > total * 0.4
+    for y0, y1 in ((0.37, 0.43), (0.55, 0.62)):
+        gold = total = 0
+        for y in range(int(h * y0), int(h * y1), 4):
+            for x in range(int(w * 0.22), int(w * 0.76), 6):
+                r, g, b = im.getpixel((x, y))
+                total += 1
+                gold += r > 110 and 0.55 * r < g < 0.85 * r and b < 0.3 * r
+        if gold < total * 0.5:
+            return False
+    return True
 
 
 def test_free(args) -> int:
@@ -613,8 +622,17 @@ def test_champion(args) -> int:
                         and 0 <= ev["next"] <= 20), None)
             if got or w.last("panic"):
                 break
-            if i in (3, 10):
+            if i in (3, 10, 30, 60):
                 s.shot("ch_r%d_pre%d" % (len(rounds), i))
+            if args.verbose:
+                try:
+                    base = emu.read32(0x800CC630 + 0x6E * 8)
+                    wd = emu.read32(base + 0x1BA20) + 1844
+                    wv = [emu.read32(wd + o) for o in (0, 8, 12, 372, 380, 384, 388, 392)]
+                except Exception as exc:          # noqa: BLE001
+                    wv = str(exc)
+                s.log("    pre %d frame %d ctx %s blob %08X pc %08X widget %s" % (
+                    i, emu.frame, s.ctx(), emu.read32(0x807FF030), emu.pc & 0xFFFFFFFF, wv))
         if not s.check(got is not None, "round %d: a game was dispatched" % len(rounds)):
             s.shot("ch_r%d_stuck" % len(rounds))
             break
@@ -692,6 +710,7 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--name", help="name of the log/json/sheet files")
     ap.add_argument("--no-state", action="store_true", help="do not use a cached savestate")
+    ap.add_argument("--verbose", action="store_true")
     ap.add_argument("test", choices=sorted(TESTS))
     args = ap.parse_args()
     return TESTS[args.test](args)
