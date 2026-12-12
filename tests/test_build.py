@@ -302,7 +302,8 @@ class ReleaseBuild(unittest.TestCase):
         code = art_assets.select_page_code()
         self.assertEqual(self.image[art_assets.SELECT_CODE_ROM:art_assets.SELECT_CODE_ROM + len(code)], code)
         assets = art_assets.menu_assets(self.s2.data) + art_assets.select_page_assets(self.s1.data, self.s2.data)
-        self.assertEqual(len(assets), len(self.manifest["art"]))
+        # the archive assets, then Stadium 1's select art (builder/art_s1.py)
+        self.assertEqual(len(assets) + 1, len(self.manifest["art"]))
         for a, m in zip(assets, self.manifest["art"]):
             dst = int(m["rom"], 16)
             self.assertEqual(self.image[dst:dst + len(a.data)], a.data, a.name)
