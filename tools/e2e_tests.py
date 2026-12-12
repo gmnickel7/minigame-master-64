@@ -178,7 +178,14 @@ class Session:
 
     # -- navigation --------------------------------------------------------
     def to_top_menu(self):
-        """Power-on to the two-button top menu (savestate cached per ROM)."""
+        """Power-on to the two-button top menu (savestate cached per ROM).
+        With --orig (the unmodified Stadium 2 as --rom): power-on to its
+        title screen's START prompts, pressed here."""
+        if getattr(self.args, "orig", False):
+            self.emu.run_frames(900)
+            self.emu.press(H.START, after=150)
+            self.emu.press(H.START, after=150)
+            return
         path = self.out / ("top_%s.st" % self.manifest["sha1"][:16])
         if path.exists() and not self.args.no_state:
             self.emu.load_state(str(path))
@@ -768,7 +775,22 @@ def test_champion(args) -> int:
 
 
 # ---------------------------------------------------------------------------
-MENU_FRAG = 0x800CC630 + 0x6E * 8        # loaded {base, size} of menu module 0x87E
+MENU_FRAG = 0x800CC630 + 0x6E * 8
+
+
+def _sel_page_addr() -> int:
+    """The select blob's `page` variable, from the payload build's map."""
+    try:
+        for line in (REPO / "payload/build/s2menu.map").read_text().splitlines():
+            parts = line.split()
+            if parts[:1] == [".bss.page"]:
+                return int(parts[1], 16)
+    except OSError:
+        pass
+    return 0x807FF950                    # value for the build of 2026-12-12
+
+
+SEL_PAGE = _sel_page_addr()        # loaded {base, size} of menu module 0x87E
 SCREENS = {0: "top", 1: "players", 3: "level/target", 4: "select", 5: "board", 6: "quiz"}
 
 
@@ -823,15 +845,30 @@ def test_champ_full(args) -> int:
             picks.append({"kind": "walk", "frame": e.frame, "target": e.read32(e.reg("a0") + 12)})
         return False
 
-    emu.add_exec_breakpoint(sym["s2_champ_random_hook"], on_random)
-    emu.add_exec_breakpoint(sym["s2_champ_record_hook"], on_record)
-    emu.add_exec_breakpoint(sym["s2_champ_com_walk"], on_walk)
+    if not args.orig:
+        emu.add_exec_breakpoint(sym["s2_champ_random_hook"], on_random)
+        emu.add_exec_breakpoint(sym["s2_champ_record_hook"], on_record)
+        emu.add_exec_breakpoint(sym["s2_champ_com_walk"], on_walk)
     humans = [int(x) for x in args.humans.split(",")] if args.humans else [0]
 
-    s.keys("D", wait=110)
-    s.keys("A", wait=140)                 # MINIGAME MASTER page
-    s.keys("D", wait=60)
-    s.keys("A", wait=120)                 # MINI-GAME CHAMPION: player entry
+    if args.orig:
+        # the unmodified Stadium 2 ROM (--rom): title, map, Mini-Games, then
+        # the four-button menu (Champion = top right)
+        # Game Pak check, Please Select (its first A is not taken), map,
+        # Mini-Games (found by trial on the harness core)
+        for b, wait in ((H.A, 300), (H.A, 600), (H.D_UP, 200), (H.A, 600), (H.D_UP, 200),
+                        (H.A, 300)):
+            emu.press(b, after=wait)
+        emu.run_frames(200)
+        s.check(emu.read32(S2_STATE) == 10, "original: mini-game menu reached")
+        s.shot("cf_orig_menu")
+        s.keys("R", wait=60)
+        s.keys("A", wait=120)
+    else:
+        s.keys("D", wait=110)
+        s.keys("A", wait=140)             # MINIGAME MASTER page
+        s.keys("D", wait=60)
+        s.keys("A", wait=120)             # MINI-GAME CHAMPION: player entry
     for p in humans:
         if p != 0:
             emu.press(H.A, port=p, after=40)  # port p joins
@@ -867,9 +904,13 @@ def test_champ_full(args) -> int:
         pk0 = len(picks)
         got = None
         info: dict = {"die": None, "picker": None, "how": None}
+        if args.states:
+            emu.save_state(str(s.out / ("%s_r%d.st" % (args.name or "champ_full", len(rounds)))))
         for i in range(400):
             m = menu_state(emu)
             x = s.ctx()
+            if m and m["screen"] == 5 and not m["select"] and i % 6 == 3:
+                s.shot("cf_r%d_board%03d" % (len(rounds), i))
             if m and m["screen"] != last_screen:
                 s.log("    [%d] screen %s ctx %s" % (emu.frame, SCREENS.get(m["screen"], m["screen"]), x))
                 last_screen = m["screen"]
@@ -889,7 +930,12 @@ def test_champ_full(args) -> int:
                     s.shot("cf_r%d_hand_start" % len(rounds))
                     if args.hand_s1 and hand_tries < 3:
                         hand_tries += 1
-                        s.keys("r", wait=60)
+                        for _ in range(6):    # R until the select blob's page is 1
+                            if emu.read32(SEL_PAGE) == 1:
+                                break
+                            s.keys("r", wait=40)
+                        s.check(emu.read32(SEL_PAGE) == 1, "round %d: R turned the hand pick to page 2"
+                                % len(rounds))
                         s.shot("cf_r%d_hand_page2" % len(rounds))
                         played = s.ctx()["played"]
                         hi = emu.read8(sym["s2_played_hi"])
@@ -929,6 +975,8 @@ def test_champ_full(args) -> int:
             s.shot("cf_r%d_stuck" % len(rounds))
             break
         g = got["next"]
+        if info["how"] != "human hand":
+            info["how"] = "com walk" if any(p["kind"] == "walk" for p in picks[pk0:]) else "roulette"
         info.update({"game": g, "name": "S1 " + S1_NAMES[g - 12] if g >= 12 else "S2 %d" % g,
                      "level": got["ctx"]["level"], "picks": picks[pk0:]})
         s.log("round %d: game %d (%s) die %s picker %s how %s picks %s" % (
@@ -1043,6 +1091,9 @@ def main() -> int:
     ap.add_argument("--hand-s1", action="store_true", help="champ_full: a human hand pick "
                     "flips to page 2 and takes a Stadium 1 game")
     ap.add_argument("--hand-slot", type=int, default=4, help="champ_full: page-2 slot to pick")
+    ap.add_argument("--states", action="store_true", help="champ_full: savestate per round")
+    ap.add_argument("--orig", action="store_true", help="champ_full: --rom is the unmodified "
+                    "Stadium 2 (reference run; --manifest still names a built ROM's manifest)")
     ap.add_argument("test", choices=sorted(TESTS))
     args = ap.parse_args()
     return TESTS[args.test](args)
