@@ -40,6 +40,11 @@ void s2_payload_init(void) {
     u8 mask = 0;
 
     s2_role = S2_ROLE_HOST;
+    /* See s1_state_hook: undo the switcher's 4 MB report once libultra has
+     * read it, so a RESET still finds the Expansion Pak. */
+    if (cb->magic == CB_MAGIC && cb->real_mem_size) {
+        *(volatile u32 *)0x80000318 = cb->real_mem_size;
+    }
     if (!cb_request_is_for_us()) {
         return;
     }
