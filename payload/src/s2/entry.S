@@ -1,0 +1,207 @@
+/*
+ * Stadium 2 payload: entry point and the hook trampolines that have to be
+ * written in assembly because they are entered in the middle of engine
+ * functions.  Original code for this project.
+ *
+ * Every trampoline is the target of one entry in tables/s2_hooks.json; the
+ * comment above each says which, and what the register state is there.
+ */
+#include "s2.h"
+
+    .set noreorder
+    .set noat
+
+/* ------------------------------------------------------------------------
+ * Payload entry.  The boot hook (tables/s2_hooks.json, "s2_bootstrap")
+ * jumps to slot 0 on every boot of the Stadium 2 engine (not a call: ra
+ * still points into Game_Thread), right after the engine's own game-thread
+ * init has run and the resident image is known to be in place.
+ * ---------------------------------------------------------------------- */
+    .section .text.entry, "ax"
+/* Fixed jump table: tables/s2_hooks.json refers to these slots by address,
+ * so the hook table does not depend on where the functions land. */
+    .globl s2_payload_table
+s2_payload_table:
+    j       s2_payload_start         /* +0x00  bootstrap -> here            */
+     nop
+    j       s2_launcher_hook         /* +0x08  hook s2_launcher             */
+     nop
+    j       s2_guest_setup           /* +0x10  hook s2_guest_setup          */
+     nop
+    j       s2_post_game_hook        /* +0x18  hook s2_post_game            */
+     nop
+    j       s2_host_dispatch         /* +0x20  hook s2_host_dispatch        */
+     nop
+    j       s2_capture_hook          /* +0x28  hook s2_capture_result       */
+     nop
+    j       s2_award_guard           /* +0x30  hook s2_award_guard          */
+     nop
+    .word   0x53324D47               /* +0x38  "S2MG": payload is present   */
+    .word   payload_end - s2_payload_table
+    j       s2_champ_count_hook      /* +0x40  hook s2_champ_count          */
+     nop
+    j       s2_champ_record_hook     /* +0x48  hook s2_champ_record         */
+     nop
+    j       s2_champ_step_hook       /* +0x50  hook s2_champ_roulette_step  */
+     nop
+    j       s2_champ_is_played       /* +0x58  hook s2_champ_roulette_test  */
+     nop
+    j       s2_champ_random_hook     /* +0x60  hook s2_champ_random         */
+     nop
+    j       s2_quiz_text_hook        /* +0x68  hooks s2_quiz_title_1..3     */
+     nop
+
+    .text
+
+s2_payload_start:
+    la      $t0, payload_load_end
+    la      $t1, payload_end
+1:  beq     $t0, $t1, 2f
+     nop
+    sw      $zero, 0($t0)
+    b       1b
+     addiu  $t0, $t0, 4
+2:  j       s2_payload_init          /* C; returns to Game_Thread */
+     nop
+
+/* ------------------------------------------------------------------------
+ * Hook "s2_guest_setup": replaces `jal func_80072030` on the launcher's demo
+ * path (0x80072950).  a0 = ctx, a1 = human mask, a2 = 0; the launcher's
+ * `next` is at 92(sp) and has just been set to a demo game.
+ *   guest: put the requested mode, COM level, human mask and game in place,
+ *          then run the engine's player set-up with the requested mask.
+ *   host : unchanged behaviour (the demo path is not reachable in this ROM).
+ * ---------------------------------------------------------------------- */
+    .globl s2_guest_setup
+s2_guest_setup:
+    lui     $t0, %hi(s2_role)
+    lbu     $t1, %lo(s2_role)($t0)
+    beqz    $t1, 1f
+     nop
+    lui     $t0, %hi(s2_guest_game)
+    lbu     $t1, %lo(s2_guest_game)($t0)
+    sw      $t1, 92($sp)
+    lui     $t0, %hi(s2_guest_mode)
+    lbu     $t1, %lo(s2_guest_mode)($t0)
+    sb      $t1, CTX_MODE($a0)
+    lui     $t0, %hi(s2_guest_level)
+    lbu     $t1, %lo(s2_guest_level)($t0)
+    sb      $t1, CTX_COM_LEVEL($a0)
+    lui     $t0, %hi(s2_guest_mask)
+    lbu     $a1, %lo(s2_guest_mask)($t0)
+    sb      $a1, CTX_HUMAN_MASK($a0)
+1:  j       s2_minigame_player_setup
+     nop
+
+/* ------------------------------------------------------------------------
+ * Hook "s2_post_game": the first two instructions of func_800723FC
+ * (0x800723FC) become a jump here.  a0 = value the game returned,
+ * a1 = &next.
+ *   guest: remember the return value and leave the launcher (next = 255).
+ *   host : run the two displaced instructions and continue in the original.
+ * ---------------------------------------------------------------------- */
+    .globl s2_post_game_hook
+s2_post_game_hook:
+    lui     $t0, %hi(s2_role)
+    lbu     $t0, %lo(s2_role)($t0)
+    bnez    $t0, 1f
+     nop
+    lui     $a3, %hi(gMiniCtx)                 /* displaced */
+    j       s2_minigame_post_game + 8
+     addiu  $a3, $a3, %lo(gMiniCtx)            /* displaced */
+1:  lui     $t0, %hi(s2_last_ret)
+    sw      $a0, %lo(s2_last_ret)($t0)
+    li      $t1, NEXT_EXIT
+    jr      $ra
+     sw     $t1, 0($a1)
+
+/* ------------------------------------------------------------------------
+ * Hook "s2_award_guard": replaces `jal func_800723C4` inside func_800723FC
+ * (0x80072600).  The original credits the winner's Pokemon for the game in
+ * ctx+0x2183 through a table that only has entries for games 0..11; for any
+ * other id it would follow a pointer that is not there.  A Stadium 1 game
+ * has no Stadium 2 Pokemon to credit, so skip it.
+ * ---------------------------------------------------------------------- */
+    .globl s2_award_guard
+s2_award_guard:
+    lui     $t0, %hi(gMiniCtx + CTX_GAME)
+    lbu     $t0, %lo(gMiniCtx + CTX_GAME)($t0)
+    sltiu   $t0, $t0, S2_NATIVE_GAMES
+    beqz    $t0, 1f
+     lui    $t0, %hi(s2_foreign_active)
+    lbu     $t0, %lo(s2_foreign_active)($t0)
+    bnez    $t0, 1f
+     nop
+    j       func_800723C4
+     nop
+1:  jr      $ra
+     nop
+
+/* ------------------------------------------------------------------------
+ * Hook "s2_host_dispatch": the launcher's dispatch reaches 0x800729B0 when
+ * `next` is not -1..11; that site becomes a jump here.  s2 = ctx,
+ * s3 = &next, t7 = next.  All of the launcher's saved registers must
+ * survive.
+ *   254     : the original results case (0x800729E4 with a0 = ctx).
+ *   12..20  : a Stadium 1 game, run through the switcher (s2_host.c).
+ *   191     : WHO'S THE BEST? on the new menu: start Stadium 1's mode
+ *             (s2_host.c); if that cannot happen, next = -1 (menu again).
+ *   other   : nothing, as in the original (0x8007300C).
+ * ---------------------------------------------------------------------- */
+    .globl s2_host_dispatch
+s2_host_dispatch:
+    li      $at, NEXT_RESULTS
+    bne     $t7, $at, 1f
+     move   $a0, $s2
+    j       0x800729E4
+     nop
+1:  li      $at, NEXT_WHOS_THE_BEST
+    bne     $t7, $at, 2f
+     move   $a0, $s2
+    jal     s2_host_whos_the_best      /* (ctx, &next); returns only on failure */
+     move   $a1, $s3
+    j       0x8007300C
+     nop
+2:  move    $a0, $t7
+    move    $a1, $s2
+    jal     s2_host_run_foreign
+     move   $a2, $s3
+    j       0x8007300C
+     nop
+
+/* ------------------------------------------------------------------------
+ * Hook "s2_capture_result": the first two instructions of the shared
+ * mini-game library's result function (module 0x87F, +0xA098) become a jump
+ * here.  Every mini-game calls it with one won/lost flag per player:
+ * a0 = game object, a1 = ctx, a3 = player 1, 16/20/24(sp) = players 2..4.
+ * Record the flags, then run the displaced instructions and continue in the
+ * module, wherever the engine loaded it.
+ * ---------------------------------------------------------------------- */
+    .globl s2_capture_hook
+s2_capture_hook:
+    lw      $t0, 16($sp)
+    lw      $t1, 20($sp)
+    lw      $t2, 24($sp)
+    addiu   $sp, $sp, -48
+    sw      $ra, 44($sp)
+    sw      $a0, 24($sp)
+    sw      $a1, 28($sp)
+    sw      $a2, 32($sp)
+    sw      $a3, 36($sp)
+    sw      $t2, 16($sp)               /* 5th argument */
+    move    $a1, $a3
+    move    $a2, $t0
+    jal     s2_capture_result          /* (obj, w1, w2, w3, w4) */
+     move   $a3, $t1
+    lui     $a0, 0x87F1
+    jal     s2_resolve_fragment_ptr    /* loaded address of 0x87F0A0A0 */
+     addiu  $a0, $a0, (0xA0A0 - 0x10000)
+    lw      $ra, 44($sp)
+    lw      $a0, 24($sp)
+    lw      $a1, 28($sp)
+    lw      $a2, 32($sp)
+    lw      $a3, 36($sp)
+    addiu   $sp, $sp, 48
+    addiu   $sp, $sp, -128             /* displaced */
+    jr      $v0
+     sw     $ra, 28($sp)               /* displaced */
