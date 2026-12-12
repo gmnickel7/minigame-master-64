@@ -25,6 +25,7 @@ command to the switcher state, which only the debug trigger reads.  Everything
 written (screenshots, logs, savestates) goes to --out, which must be outside
 the repository.  One emulator per process: run one TEST per invocation.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -38,21 +39,30 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "tools"))
 
-import harness as H                      # noqa: E402
-from builder import control_block as C   # noqa: E402
+import harness as H  # noqa: E402
+
+from builder import control_block as C  # noqa: E402
 
 CB = C.CONTROL_BLOCK_ADDR
 ST = C.SWITCHER_STATE_ADDR
-S2_CTX = 0x801291E0                      # Stadium 2 mini-game context
-S2_STATE = 0x8009DE94                    # Stadium 2 gCurrentGameState
-S1_STATE = 0x80075668                    # Stadium 1 gCurrentGameState
-S1_GAMES = {1: "Magikarp's Splash", 2: "Clefairy Says", 3: "Run, Rattata, Run",
-            5: "Snore War", 6: "Thundering Dynamo", 9: "Sushi-Go-Round",
-            13: "Ekans' Hoop Hurl", 15: "Rock Harden", 16: "Dig! Dig! Dig!"}
-G_FRAGMENTS = 0x800A58F0                 # Stadium 1 gFragments[]: {vaddr, size}
-F39 = 0x15                               # game-select module slot
-F2 = 0x68                                # Kids Club module 0x878 slot
-S1_VARS = 0x807FE600                     # payload/src/s1/s1.h S1Vars
+S2_CTX = 0x801291E0  # Stadium 2 mini-game context
+S2_STATE = 0x8009DE94  # Stadium 2 gCurrentGameState
+S1_STATE = 0x80075668  # Stadium 1 gCurrentGameState
+S1_GAMES = {
+    1: "Magikarp's Splash",
+    2: "Clefairy Says",
+    3: "Run, Rattata, Run",
+    5: "Snore War",
+    6: "Thundering Dynamo",
+    9: "Sushi-Go-Round",
+    13: "Ekans' Hoop Hurl",
+    15: "Rock Harden",
+    16: "Dig! Dig! Dig!",
+}
+G_FRAGMENTS = 0x800A58F0  # Stadium 1 gFragments[]: {vaddr, size}
+F39 = 0x15  # game-select module slot
+F2 = 0x68  # Kids Club module 0x878 slot
+S1_VARS = 0x807FE600  # payload/src/s1/s1.h S1Vars
 STATUS = {0: "IDLE", 1: "REQUESTED", 2: "RUNNING", 3: "DONE", 4: "ABORTED", 0x80: "ERROR"}
 
 
@@ -108,30 +118,49 @@ class Session:
         self.sheet(name + "_sheet")
         (self.out / (name + ".log")).write_text("\n".join(self.log_lines) + "\n")
         self.emu.close()
-        print("%s: %s" % (name, "PASS" if not self.failures else "FAIL: " + "; ".join(self.failures)))
+        print(
+            "%s: %s" % (name, "PASS" if not self.failures else "FAIL: " + "; ".join(self.failures))
+        )
         return 1 if self.failures else 0
 
     # -- state readers -----------------------------------------------------
     def cb(self) -> dict:
         d = self.emu.read(CB, C.SIZE)
         u32 = lambda o: struct.unpack_from(">I", d, o)[0]
-        return dict(magic=u32(0), role=u32(C.CB_ROLE), host=d[C.CB_HOST_ENGINE],
-                    target=d[C.CB_TARGET_ENGINE], native=d[C.CB_NATIVE_ID],
-                    ports=list(d[C.CB_PORT:C.CB_PORT + 4]), diff=d[C.CB_DIFFICULTY],
-                    status=u32(C.CB_STATUS), placing=list(d[C.CB_PLACING:C.CB_PLACING + 4]),
-                    native_result=struct.unpack_from(">i", d, C.CB_NATIVE_RESULT)[0],
-                    switches=u32(C.CB_SWITCH_COUNT), last_error=u32(C.CB_LAST_ERROR),
-                    winner=list(d[C.CB_WINNER:C.CB_WINNER + 4]), flags=u32(0x28),
-                    real_mem=u32(0x2C), boot_rom=[u32(8), u32(12), u32(16)])
+        return dict(
+            magic=u32(0),
+            role=u32(C.CB_ROLE),
+            host=d[C.CB_HOST_ENGINE],
+            target=d[C.CB_TARGET_ENGINE],
+            native=d[C.CB_NATIVE_ID],
+            ports=list(d[C.CB_PORT : C.CB_PORT + 4]),
+            diff=d[C.CB_DIFFICULTY],
+            status=u32(C.CB_STATUS),
+            placing=list(d[C.CB_PLACING : C.CB_PLACING + 4]),
+            native_result=struct.unpack_from(">i", d, C.CB_NATIVE_RESULT)[0],
+            switches=u32(C.CB_SWITCH_COUNT),
+            last_error=u32(C.CB_LAST_ERROR),
+            winner=list(d[C.CB_WINNER : C.CB_WINNER + 4]),
+            flags=u32(0x28),
+            real_mem=u32(0x2C),
+            boot_rom=[u32(8), u32(12), u32(16)],
+        )
 
     def st(self) -> dict:
         d = self.emu.read(ST, 0x480)
         u32 = lambda o: struct.unpack_from(">I", d, o)[0]
-        return dict(installed=u32(C.ST_INSTALLED), cmd=u32(C.ST_DEBUG_CMD), parked=u32(C.ST_PARKED),
-                    park_bytes=u32(C.ST_PARK_BYTES), quiet_flags=u32(C.ST_QUIET_FLAGS),
-                    quiet_loops=u32(C.ST_QUIET_LOOPS),
-                    result=struct.unpack_from(">i", d, C.ST_DEBUG_RESULT)[0], calls=u32(C.ST_CALLS),
-                    hash_park=u32(C.ST_HASH_PARK), hash_resume=u32(C.ST_HASH_RESUME))
+        return dict(
+            installed=u32(C.ST_INSTALLED),
+            cmd=u32(C.ST_DEBUG_CMD),
+            parked=u32(C.ST_PARKED),
+            park_bytes=u32(C.ST_PARK_BYTES),
+            quiet_flags=u32(C.ST_QUIET_FLAGS),
+            quiet_loops=u32(C.ST_QUIET_LOOPS),
+            result=struct.unpack_from(">i", d, C.ST_DEBUG_RESULT)[0],
+            calls=u32(C.ST_CALLS),
+            hash_park=u32(C.ST_HASH_PARK),
+            hash_resume=u32(C.ST_HASH_RESUME),
+        )
 
     def command(self, cmd: int, ports: str = "HCCC", diff: int = 1):
         kinds = {"H": 1, "C": 2, "N": 0}
@@ -148,10 +177,17 @@ class Session:
         emu = self.emu
         emu.run_frames(420)
         if emu.read32(S2_STATE) == 10:
-            return                    # integrated ROM: boots straight to the mini-game menu
+            return  # integrated ROM: boots straight to the mini-game menu
         emu.run_frames(480)
-        for key, wait in ((H.START, 150), (H.START, 150), (H.A, 200), (H.A, 250), (H.A, 250),
-                          (H.D_UP, 80), (H.A, 400)):
+        for key, wait in (
+            (H.START, 150),
+            (H.START, 150),
+            (H.A, 200),
+            (H.A, 250),
+            (H.A, 250),
+            (H.D_UP, 80),
+            (H.A, 400),
+        ):
             emu.press(key, after=wait)
 
     def to_menu(self):
@@ -170,12 +206,12 @@ class Session:
         """From the top menu or the game-select screen: get a native game picked,
         which is the moment the debug trigger looks for a command."""
         emu = self.emu
-        if emu.read32(S2_CTX + 0x2184) == 0:      # top menu
-            emu.press(H.A, after=120)             # Play a Mini-Game; port 1 joins
+        if emu.read32(S2_CTX + 0x2184) == 0:  # top menu
+            emu.press(H.A, after=120)  # Play a Mini-Game; port 1 joins
             emu.press(H.D_DOWN, after=60)
-            emu.press(H.A, after=150)             # Ready
-            emu.press(H.A, after=150)             # COM level: Normal
-        emu.press(H.A, after=10)                  # game picked
+            emu.press(H.A, after=150)  # Ready
+            emu.press(H.A, after=150)  # COM level: Normal
+        emu.press(H.A, after=10)  # game picked
 
     def pick_until(self, done, tries: int = 40) -> bool:
         """pick_game(), then keep pressing A until done() is true: right after
@@ -191,8 +227,15 @@ class Session:
         return done()
 
     # -- one guest call ----------------------------------------------------
-    def guest_call(self, case: int, ports: str, diff: int, tag: str, hash_ram: bool = False,
-                   max_frames: int = 9000) -> dict:
+    def guest_call(
+        self,
+        case: int,
+        ports: str,
+        diff: int,
+        tag: str,
+        hash_ram: bool = False,
+        max_frames: int = 9000,
+    ) -> dict:
         """Start a guest call from the Stadium 2 menu, play it with scripted
         input, return what came back.  Leaves Stadium 2 resumed."""
         emu = self.emu
@@ -292,18 +335,37 @@ class Session:
         emu.clear_breakpoints()
 
         c, s = self.cb(), self.st()
-        info.update(status=c["status"], winner=c["winner"], placing=c["placing"],
-                    native_result=c["native_result"], rc=s["result"], calls=s["calls"],
-                    quiet_flags=s["quiet_flags"], quiet_loops=s["quiet_loops"],
-                    park_bytes=s["park_bytes"], hash_ok=s["hash_park"] == s["hash_resume"],
-                    last_error=c["last_error"], frames=frames)
-        for k in ("call_frame", "park_frame", "selector_frame", "picture_frame", "resume_frame",
-                  "park_sha", "resume_sha"):
+        info.update(
+            status=c["status"],
+            winner=c["winner"],
+            placing=c["placing"],
+            native_result=c["native_result"],
+            rc=s["result"],
+            calls=s["calls"],
+            quiet_flags=s["quiet_flags"],
+            quiet_loops=s["quiet_loops"],
+            park_bytes=s["park_bytes"],
+            hash_ok=s["hash_park"] == s["hash_resume"],
+            last_error=c["last_error"],
+            frames=frames,
+        )
+        for k in (
+            "call_frame",
+            "park_frame",
+            "selector_frame",
+            "picture_frame",
+            "resume_frame",
+            "park_sha",
+            "resume_sha",
+        ):
             info[k] = marks.get(k)
         if hash_ram and "park_ram" in marks and "resume_ram" in marks:
             a, b = marks["park_ram"], marks["resume_ram"]
-            info["ram_diff_bytes"] = sum(1 for i in range(0, len(a), 4) if a[i:i + 4] != b[i:i + 4]) * 4 \
-                if a != b else 0
+            info["ram_diff_bytes"] = (
+                sum(1 for i in range(0, len(a), 4) if a[i : i + 4] != b[i : i + 4]) * 4
+                if a != b
+                else 0
+            )
             info["text_matches_rom"] = self._text_matches_rom(a)
         return info
 
@@ -313,7 +375,7 @@ class Session:
         if engine == "s2":
             boot_rom = 0x1000
         elif self.manifest.get("boot_rom_s1"):
-            boot_rom = int(self.manifest["boot_rom_s1"], 16)      # fitted release layout
+            boot_rom = int(self.manifest["boot_rom_s1"], 16)  # fitted release layout
         else:
             boot_rom = int(self.manifest["stadium1_base"], 16) + 0x1000
         with open(self.args.rom, "rb") as fh:
@@ -323,66 +385,99 @@ class Session:
     def report_call(self, info: dict):
         name = S1_GAMES.get(info["case"], "case %d" % info["case"])
         self.log("%s  ports %s  difficulty %d" % (name, info["ports"], info["diff"]))
-        self.log("  status %s  winner %s  placing %s  module returned %d  guest_call returned %d"
-                 % (STATUS.get(info["status"], info["status"]), info["winner"], info["placing"],
-                    info["native_result"], info["rc"]))
+        self.log(
+            "  status %s  winner %s  placing %s  module returned %d  guest_call returned %d"
+            % (
+                STATUS.get(info["status"], info["status"]),
+                info["winner"],
+                info["placing"],
+                info["native_result"],
+                info["rc"],
+            )
+        )
         cf = info["call_frame"]
         if cf is not None and info["selector_frame"] is not None:
-            self.log("  frames from the call: parked +%s, guest launcher +%s, first picture +%s, "
-                     "resumed +%s" % tuple(None if info[k] is None else info[k] - cf for k in
-                                           ("park_frame", "selector_frame", "picture_frame",
-                                            "resume_frame")))
-        self.check(info["status"] == 3 and info["rc"] == 3, "game finished and guest_call returned DONE")
-        self.check(info["quiet_flags"] == 0, "quiet point found (flags %d, %d retries)"
-                   % (info["quiet_flags"], info["quiet_loops"]))
-        self.check(info["hash_ok"], "parked image unchanged while the guest ran (switcher's own sums)")
+            self.log(
+                "  frames from the call: parked +%s, guest launcher +%s, first picture +%s, "
+                "resumed +%s"
+                % tuple(
+                    None if info[k] is None else info[k] - cf
+                    for k in ("park_frame", "selector_frame", "picture_frame", "resume_frame")
+                )
+            )
+        self.check(
+            info["status"] == 3 and info["rc"] == 3, "game finished and guest_call returned DONE"
+        )
+        self.check(
+            info["quiet_flags"] == 0,
+            "quiet point found (flags %d, %d retries)" % (info["quiet_flags"], info["quiet_loops"]),
+        )
+        self.check(
+            info["hash_ok"], "parked image unchanged while the guest ran (switcher's own sums)"
+        )
         self.check(info["last_error"] == 0, "no switcher error")
-        self.check(all(p in (1, 2) for p in info["placing"])
-                   and [1 if p == 1 else 0 for p in info["placing"]] == info["winner"],
-                   "placings consistent with winner flags")
+        self.check(
+            all(p in (1, 2) for p in info["placing"])
+            and [1 if p == 1 else 0 for p in info["placing"]] == info["winner"],
+            "placings consistent with winner flags",
+        )
         if info.get("park_sha") is not None:
-            self.check(info["park_sha"] == info["resume_sha"],
-                       "low 4 MB identical at park and at resume (sha1 %s, %s bytes differ)"
-                       % (info["park_sha"][:12], info.get("ram_diff_bytes")))
-            self.check(bool(info.get("text_matches_rom")), "Stadium 2 code in RAM at park equals the ROM")
+            self.check(
+                info["park_sha"] == info["resume_sha"],
+                "low 4 MB identical at park and at resume (sha1 %s, %s bytes differ)"
+                % (info["park_sha"][:12], info.get("ram_diff_bytes")),
+            )
+            self.check(
+                bool(info.get("text_matches_rom")), "Stadium 2 code in RAM at park equals the ROM"
+            )
 
 
 def _is_picture(frame) -> bool:
     """True for a real picture (many colours), False for a blank or flat frame.
     frame is harness.frame_rgba(): (width, height, rgba bytes)."""
     px = frame[2]
-    colours = {px[i:i + 3] for i in range(0, len(px) - 4, 4 * 211)}
+    colours = {px[i : i + 3] for i in range(0, len(px) - 4, 4 * 211)}
     return len(colours) > 48
 
 
 # ---- tests -----------------------------------------------------------------
+
 
 def test_install(args) -> int:
     s = Session(args, pause_at_start=True)
     emu = s.emu
     seen = {}
 
-    def at_main(e, pc):       # Stadium 2's Main: nothing of the game has run yet
+    def at_main(e, pc):  # Stadium 2's Main: nothing of the game has run yet
         seen["magic"] = e.read32(CB)
         seen["installed"] = e.read32(ST)
         seen["head"] = e.read32(C.SWITCHER_BASE)
         return False
+
     emu.add_exec_breakpoint(0x80001530, at_main)
     emu.cont(60)
     emu.clear_breakpoints()
     c = s.cb()
-    s.check(seen.get("magic") == C.MAGIC and seen.get("installed") == C.ST_INSTALLED_MAGIC,
-            "control block and switcher state initialised before Main (%s)" % seen)
+    s.check(
+        seen.get("magic") == C.MAGIC and seen.get("installed") == C.ST_INSTALLED_MAGIC,
+        "control block and switcher state initialised before Main (%s)" % seen,
+    )
     with open(args.rom, "rb") as fh:
         fh.seek(int(s.manifest["resident"]["rom"], 16))
         image = fh.read(C.RESIDENT_SIZE)
-    s.check(emu.read(C.RESIDENT_BASE, C.RESIDENT_SIZE) == image, "resident image in RAM equals the ROM copy")
+    s.check(
+        emu.read(C.RESIDENT_BASE, C.RESIDENT_SIZE) == image,
+        "resident image in RAM equals the ROM copy",
+    )
     s.check(c["real_mem"] == 0x800000, "8 MB recorded (0x%X)" % c["real_mem"])
     s.check(emu.read32(0x800871F4) == 0x400000, "Stadium 2 heap pinned to 4 MB")
     s.log("  control block:", c)
     emu.run_frames(900)
     s.shot("install_title")
-    s.check(emu.read32(S2_STATE) in (1, 17), "Stadium 2 reached its boot/title state (%d)" % emu.read32(S2_STATE))
+    s.check(
+        emu.read32(S2_STATE) in (1, 17),
+        "Stadium 2 reached its boot/title state (%d)" % emu.read32(S2_STATE),
+    )
     return s.finish("install")
 
 
@@ -395,15 +490,17 @@ def test_install4mb(args) -> int:
     s.shot("install4mb_screen")
     s.check(emu.read32(0x80000318) == 0x400000, "console reports 4 MB")
     s.check(emu.read(0x80200000, 4) == b"NOPK", "no-Pak screen copied to 0x80200000")
-    s.check(0x80200000 <= emu.pc < 0x80200800, "CPU is in the no-Pak screen's loop (pc 0x%08X), "
-            "Stadium 2 never started" % emu.pc)
+    s.check(
+        0x80200000 <= emu.pc < 0x80200800,
+        "CPU is in the no-Pak screen's loop (pc 0x%08X), Stadium 2 never started" % emu.pc,
+    )
     frame = emu.frame_rgba()
     ok = False
     if frame:
         w, h, px = frame
         cols = {}
         for i in range(0, len(px), 4 * 7):
-            cols[px[i:i + 3]] = cols.get(px[i:i + 3], 0) + 1
+            cols[px[i : i + 3]] = cols.get(px[i : i + 3], 0) + 1
         top = sorted(cols.items(), key=lambda kv: -kv[1])[:4]
         s.log("  main colours:", [(c.hex(), n) for c, n in top])
         bg = top[0][0]
@@ -413,8 +510,10 @@ def test_install4mb(args) -> int:
     s.check(ok, "screen shows the dark blue background with yellow and white text")
     pc0 = emu.frame
     emu.run_frames(120)
-    s.check(0x80200000 <= emu.pc < 0x80200800 and emu.frame - pc0 == 120,
-            "video keeps running (120 more frames) and the screen stays")
+    s.check(
+        0x80200000 <= emu.pc < 0x80200800 and emu.frame - pc0 == 120,
+        "video keeps running (120 more frames) and the screen stays",
+    )
     return s.finish("install4mb")
 
 
@@ -429,17 +528,28 @@ def test_coldboot(args) -> int:
         emu.run_frames(200)
         s.shot("coldboot_1_s1_%d" % i)
     c = s.cb()
-    s.check(c["switches"] == 1 and c["target"] == C.ENGINE_S1 and c["last_error"] == 0,
-            "switcher booted Stadium 1 (%s)" % c)
-    s.check(emu.read32(S1_STATE) in (1, 2), "Stadium 1 is in its intro/title state (%d)" % emu.read32(S1_STATE))
+    s.check(
+        c["switches"] == 1 and c["target"] == C.ENGINE_S1 and c["last_error"] == 0,
+        "switcher booted Stadium 1 (%s)" % c,
+    )
+    s.check(
+        emu.read32(S1_STATE) in (1, 2),
+        "Stadium 1 is in its intro/title state (%d)" % emu.read32(S1_STATE),
+    )
     s.command(C.ENGINE_S2 | 0x100)
-    emu.press(H.START, after=200)             # state change: the Stadium 1 hook sees the command
+    emu.press(H.START, after=200)  # state change: the Stadium 1 hook sees the command
     for i in range(4):
         emu.run_frames(200)
         s.shot("coldboot_2_s2_%d" % i)
     c = s.cb()
-    s.check(c["switches"] == 2 and c["target"] == C.ENGINE_S2, "switcher booted Stadium 2 again (%s)" % c)
-    s.check(emu.read32(S2_STATE) in (1, 17), "Stadium 2 is in its boot/title state (%d)" % emu.read32(S2_STATE))
+    s.check(
+        c["switches"] == 2 and c["target"] == C.ENGINE_S2,
+        "switcher booted Stadium 2 again (%s)" % c,
+    )
+    s.check(
+        emu.read32(S2_STATE) in (1, 17),
+        "Stadium 2 is in its boot/title state (%d)" % emu.read32(S2_STATE),
+    )
     return s.finish("coldboot")
 
 
@@ -487,10 +597,15 @@ def test_roundtrips(args) -> int:
         emu.clear_breakpoints()
         lens = [x for x in ai_log if x[1] == 4]
         rates = [x for x in ai_log if x[1] in (0x10, 0x14)]
-        s.check(len(lens) >= 60, "host audio keeps queueing buffers after resume (%d AI_LEN writes "
-                "in 120 frames, %d rate writes)" % (len(lens), len(rates)))
-        s.check(emu.frame - f0 == 120 and emu.read32(S2_STATE) == 10,
-                "Stadium 2 keeps running in its mini-game state")
+        s.check(
+            len(lens) >= 60,
+            "host audio keeps queueing buffers after resume (%d AI_LEN writes "
+            "in 120 frames, %d rate writes)" % (len(lens), len(rates)),
+        )
+        s.check(
+            emu.frame - f0 == 120 and emu.read32(S2_STATE) == 10,
+            "Stadium 2 keeps running in its mini-game state",
+        )
     # The resumed menu takes input and starts a native game.
     a = s.shot("native_0_menu")
     emu.run_frames(40)
@@ -499,10 +614,13 @@ def test_roundtrips(args) -> int:
     game_before = emu.read8(S2_CTX + 0x2183)
     emu.press(H.D_RIGHT, after=40)
     s.shot("native_2_cursor_moved")
-    emu.press(H.A, after=300)                 # no command pending: the native game loads
+    emu.press(H.A, after=300)  # no command pending: the native game loads
     s.shot("native_3_instructions")
     game_after = emu.read8(S2_CTX + 0x2183)
-    s.check(game_after != game_before, "menu took input: selected game id %d -> %d" % (game_before, game_after))
+    s.check(
+        game_after != game_before,
+        "menu took input: selected game id %d -> %d" % (game_before, game_after),
+    )
     emu.press(H.START, after=240)
     for i in range(3):
         for _ in range(30):
@@ -529,6 +647,7 @@ def test_trap(args) -> int:
                 e.write32(at + 4, e.read32(at))
             hit["done"] = e.frame
         return False
+
     emu.add_exec_breakpoint(s.sym["s1_selector_hook"], on_selector)
     s.command(3, "HCCC", 1)
     s.pick_until(lambda: "done" in hit)
@@ -537,15 +656,22 @@ def test_trap(args) -> int:
     s.shot("trap_screen")
     c = s.cb()
     s.log("  control block:", c, "full argument 0x%08X" % emu.read32(CB + 0x74))
-    s.check(c["last_error"] >> 24 == 1 and c["status"] == 0x80, "unmapped read recorded (last_error 0x%08X)"
-            % c["last_error"])
+    s.check(
+        c["last_error"] >> 24 == 1 and c["status"] == 0x80,
+        "unmapped read recorded (last_error 0x%08X)" % c["last_error"],
+    )
     frame = emu.frame_rgba()
     px = b""
     if frame:
         w, h, data = frame
-        at = 4 * ((h // 4) * w + w // 2)      # a quarter down, centre: away from the border and the bits
-        px = data[at:at + 4]
-    s.check(len(px) >= 3 and px[0] > 200 and px[1] < 40 and px[2] < 40, "screen is solid red (%s)" % px.hex())
+        at = 4 * (
+            (h // 4) * w + w // 2
+        )  # a quarter down, centre: away from the border and the bits
+        px = data[at : at + 4]
+    s.check(
+        len(px) >= 3 and px[0] > 200 and px[1] < 40 and px[2] < 40,
+        "screen is solid red (%s)" % px.hex(),
+    )
     return s.finish("trap")
 
 
@@ -561,7 +687,10 @@ def test_reverse(args) -> int:
     s.pick_game()
     emu.run_frames(700)
     s.shot("reverse_0_s1_intro")
-    s.check(s.cb()["target"] == C.ENGINE_S1 and emu.read32(S1_STATE) in (1, 2), "Stadium 1 is running as host")
+    s.check(
+        s.cb()["target"] == C.ENGINE_S1 and emu.read32(S1_STATE) in (1, 2),
+        "Stadium 1 is running as host",
+    )
     marks: dict = {}
 
     def on_parked(e, pc):
@@ -572,17 +701,23 @@ def test_reverse(args) -> int:
     def on_resume(e, pc):
         marks["resume"] = e.read(0x80000000, 0x400000)
         return False
+
     emu.add_exec_breakpoint(s.sym["switcher_mark_parked"], on_parked)
     emu.add_exec_breakpoint(s.sym["switcher_resume_done"], on_resume)
-    s.command(5 + 1, "HCCC", 1)               # Stadium 2 game 5 as the guest
-    emu.press(H.START, after=120)             # leaves the intro: the state loop turns
+    s.command(5 + 1, "HCCC", 1)  # Stadium 2 game 5 as the guest
+    emu.press(H.START, after=120)  # leaves the intro: the state loop turns
     if "park" not in marks:
         emu.press(H.START, after=120)
     s.check("park" in marks, "Stadium 1 parked (state %s)" % marks.get("park_state"))
     c, st = s.cb(), s.st()
-    s.check(c["role"] == 1 and c["host"] == C.ENGINE_S1 and c["target"] == C.ENGINE_S2
-            and st["parked"] == C.ENGINE_S1, "guest call in flight: %s parked %d bytes" % (c, st["park_bytes"]))
-    s.boot_to_menu()                          # Stadium 2 booted from scratch
+    s.check(
+        c["role"] == 1
+        and c["host"] == C.ENGINE_S1
+        and c["target"] == C.ENGINE_S2
+        and st["parked"] == C.ENGINE_S1,
+        "guest call in flight: %s parked %d bytes" % (c, st["park_bytes"]),
+    )
+    s.boot_to_menu()  # Stadium 2 booted from scratch
     s.shot("reverse_1_s2_menu")
     s.command(0x400)
     s.pick_game()
@@ -592,22 +727,40 @@ def test_reverse(args) -> int:
     c, st = s.cb(), s.st()
     s.log("  control block:", c)
     s.log("  switcher state:", st)
-    s.check(st["calls"] == 1 and st["result"] == 3 and c["winner"] == [1, 0, 0, 0],
-            "guest call returned DONE with the guest's result")
+    s.check(
+        st["calls"] == 1 and st["result"] == 3 and c["winner"] == [1, 0, 0, 0],
+        "guest call returned DONE with the guest's result",
+    )
     s.check(st["quiet_flags"] == 0, "quiet point found (flags %d)" % st["quiet_flags"])
     if "park" in marks and "resume" in marks:
-        s.check(marks["park"] == marks["resume"], "low 4 MB identical at park and at resume (sha1 %s)"
-                % hashlib.sha1(marks["park"]).hexdigest()[:12])
-        s.check(s._text_matches_rom(marks["park"], "s1_v10"), "Stadium 1 code in RAM at park equals the ROM")
+        s.check(
+            marks["park"] == marks["resume"],
+            "low 4 MB identical at park and at resume (sha1 %s)"
+            % hashlib.sha1(marks["park"]).hexdigest()[:12],
+        )
+        s.check(
+            s._text_matches_rom(marks["park"], "s1_v10"),
+            "Stadium 1 code in RAM at park equals the ROM",
+        )
     else:
         s.check(False, "resume breakpoint reached")
     # Stadium 1 carries on: title -> main menu -> map -> Kids Club.
-    for key, wait in ((H.START, 150), (H.A, 150), (H.A, 200), (H.D_RIGHT, 40), (H.D_DOWN, 40),
-                      (H.D_LEFT, 40), (H.A, 300)):
+    for key, wait in (
+        (H.START, 150),
+        (H.A, 150),
+        (H.A, 200),
+        (H.D_RIGHT, 40),
+        (H.D_DOWN, 40),
+        (H.D_LEFT, 40),
+        (H.A, 300),
+    ):
         emu.press(key, after=wait)
         s.shot("reverse_3_s1_%d" % len(s.shots))
-    s.check(emu.read32(S1_STATE) == 0x23, "resumed Stadium 1 took input and reached its Kids Club (state 0x%X)"
-            % emu.read32(S1_STATE))
+    s.check(
+        emu.read32(S1_STATE) == 0x23,
+        "resumed Stadium 1 took input and reached its Kids Club (state 0x%X)"
+        % emu.read32(S1_STATE),
+    )
     return s.finish("reverse")
 
 
@@ -622,8 +775,10 @@ def test_mode(args) -> int:
     emu.run_frames(400)
     s.shot("mode_0_kids_club")
     c = s.cb()
-    s.check(c["role"] == 3 and c["target"] == C.ENGINE_S1 and emu.read32(S1_STATE) == 0x23,
-            "Stadium 1 started in its Kids Club (state 0x%X, %s)" % (emu.read32(S1_STATE), c))
+    s.check(
+        c["role"] == 3 and c["target"] == C.ENGINE_S1 and emu.read32(S1_STATE) == 0x23,
+        "Stadium 1 started in its Kids Club (state 0x%X, %s)" % (emu.read32(S1_STATE), c),
+    )
     for i in range(6):
         if s.cb()["switches"] >= 2:
             break
@@ -632,8 +787,13 @@ def test_mode(args) -> int:
     emu.run_frames(600)
     s.shot("mode_2_s2")
     c = s.cb()
-    s.check(c["switches"] == 2 and c["role"] == 0 and c["target"] == C.ENGINE_S2
-            and emu.read32(S2_STATE) in (1, 17), "leaving the Kids Club started Stadium 2 (%s)" % c)
+    s.check(
+        c["switches"] == 2
+        and c["role"] == 0
+        and c["target"] == C.ENGINE_S2
+        and emu.read32(S2_STATE) in (1, 17),
+        "leaving the Kids Club started Stadium 2 (%s)" % c,
+    )
     return s.finish("mode")
 
 
@@ -646,12 +806,31 @@ def _wtb_state(s) -> dict:
     if 0x80000000 <= f2 < 0x80400000:
         k = emu.read(f2 + 0xFA20, 0x40)
         h = lambda o: struct.unpack_from(">h", k, o - 0xFA20)[0]
-        d.update(mode=h(0xFA2A), humans=h(0xFA2C), com=[h(0xFA30 + 2 * i) for i in range(4)],
-                 diff=h(0xFA38), target=h(0xFA3A), stars=[h(0xFA40 + 2 * i) for i in range(4)],
-                 picker=h(0xFA48))
+        d.update(
+            mode=h(0xFA2A),
+            humans=h(0xFA2C),
+            com=[h(0xFA30 + 2 * i) for i in range(4)],
+            diff=h(0xFA38),
+            target=h(0xFA3A),
+            stars=[h(0xFA40 + 2 * i) for i in range(4)],
+            picker=h(0xFA48),
+        )
     v = emu.read(S1_VARS, 0x20)
-    d["vars"] = dict(zip(("phase", "mode_boot", "unmapped", "wtb_boot", "played21", "s2_games",
-                          "last_s2", "back_patched"), struct.unpack(">8i", v)))
+    d["vars"] = dict(
+        zip(
+            (
+                "phase",
+                "mode_boot",
+                "unmapped",
+                "wtb_boot",
+                "played21",
+                "s2_games",
+                "last_s2",
+                "back_patched",
+            ),
+            struct.unpack(">8i", v),
+        )
+    )
     return d
 
 
@@ -688,13 +867,21 @@ def test_wtb(args) -> int:
     c, w = s.cb(), _wtb_state(s)
     s.log("  control block:", c)
     s.log("  kids club:", w)
-    s.check(c["role"] == C.CB_ROLE_MODE_ENTRY and c["target"] == C.ENGINE_S1
-            and emu.read32(S1_STATE) == 0x23, "Stadium 1 runs its Kids Club in mode-entry role")
-    s.check(_f39_state(s) == 2 and w.get("mode") == 1,
-            "game-select module is at the player screen (state %d) in Who's the best? (mode %s)"
-            % (_f39_state(s), w.get("mode")))
-    s.check(w.get("com") == [0, 1, 1, 1] and w["vars"]["back_patched"] == 1,
-            "player 1 joined, others computer; player-screen B patched")
+    s.check(
+        c["role"] == C.CB_ROLE_MODE_ENTRY
+        and c["target"] == C.ENGINE_S1
+        and emu.read32(S1_STATE) == 0x23,
+        "Stadium 1 runs its Kids Club in mode-entry role",
+    )
+    s.check(
+        _f39_state(s) == 2 and w.get("mode") == 1,
+        "game-select module is at the player screen (state %d) in Who's the best? (mode %s)"
+        % (_f39_state(s), w.get("mode")),
+    )
+    s.check(
+        w.get("com") == [0, 1, 1, 1] and w["vars"]["back_patched"] == 1,
+        "player 1 joined, others computer; player-screen B patched",
+    )
     # OK -> the native difficulty screen.
     emu.press(H.A, after=90)
     s.shot("wtb_1_difficulty")
@@ -702,12 +889,14 @@ def test_wtb(args) -> int:
     s.check(st4 == 4, "A on OK opens the difficulty screen (state %d)" % st4)
     emu.press(H.D_DOWN, after=40)
     s.shot("wtb_2_difficulty_moved")
-    emu.press(H.B, after=90)                  # back to the player screen (native)
+    emu.press(H.B, after=90)  # back to the player screen (native)
     s.shot("wtb_3_back_to_players")
-    s.check(_f39_state(s) == 2, "B on the difficulty screen goes back to the player screen (state %d)"
-            % _f39_state(s))
+    s.check(
+        _f39_state(s) == 2,
+        "B on the difficulty screen goes back to the player screen (state %d)" % _f39_state(s),
+    )
     before = s.cb()["switches"]
-    emu.press(H.B, after=60)                  # leave the mode
+    emu.press(H.B, after=60)  # leave the mode
     s.shot("wtb_4_leaving")
     for _ in range(40):
         if s.cb()["switches"] > before:
@@ -717,11 +906,21 @@ def test_wtb(args) -> int:
     s.shot("wtb_5_s2")
     c = s.cb()
     d = emu.read(CB, C.SIZE)
-    s.log("  control block:", c, "return_menu", d[C.CB_RETURN_MENU], "reason", d[C.CB_RETURN_REASON])
-    s.check(c["switches"] == before + 1 and c["role"] == C.CB_ROLE_HOST_BOOT and c["target"] == C.ENGINE_S2
-            and emu.read32(S2_STATE) in (1, 17), "B on the player screen cold-booted Stadium 2 (%s)" % c)
-    s.check(d[C.CB_RETURN_MENU] == C.CB_RETURN_MINIGAME_MASTER and d[C.CB_RETURN_REASON] == C.CB_EXIT_BACK,
-            "control block asks Stadium 2 for the Minigame Master submenu, reason 'backed out'")
+    s.log(
+        "  control block:", c, "return_menu", d[C.CB_RETURN_MENU], "reason", d[C.CB_RETURN_REASON]
+    )
+    s.check(
+        c["switches"] == before + 1
+        and c["role"] == C.CB_ROLE_HOST_BOOT
+        and c["target"] == C.ENGINE_S2
+        and emu.read32(S2_STATE) in (1, 17),
+        "B on the player screen cold-booted Stadium 2 (%s)" % c,
+    )
+    s.check(
+        d[C.CB_RETURN_MENU] == C.CB_RETURN_MINIGAME_MASTER
+        and d[C.CB_RETURN_REASON] == C.CB_EXIT_BACK,
+        "control block asks Stadium 2 for the Minigame Master submenu, reason 'backed out'",
+    )
     return s.finish("wtb")
 
 
@@ -736,7 +935,7 @@ def test_wtb_s2(args) -> int:
     emu = s.emu
     game = 0 if args.case is None else args.case
     _wtb_enter(s)
-    s.command(0x800 | (game + 1))             # DEBUG_CMD_FORCE_PICK
+    s.command(0x800 | (game + 1))  # DEBUG_CMD_FORCE_PICK
     marks: dict = {}
 
     def on_parked(e, pc):
@@ -746,11 +945,12 @@ def test_wtb_s2(args) -> int:
     def on_resume(e, pc):
         marks.setdefault("resume", e.read(0x80000000, 0x400000))
         return False
+
     emu.add_exec_breakpoint(s.sym["switcher_mark_parked"], on_parked)
     emu.add_exec_breakpoint(s.sym["switcher_resume_done"], on_resume)
-    emu.press(H.A, after=90)                  # OK
-    emu.press(H.A, after=90)                  # difficulty (Normal)
-    emu.press(H.A, after=90)                  # win target 3
+    emu.press(H.A, after=90)  # OK
+    emu.press(H.A, after=90)  # difficulty (Normal)
+    emu.press(H.A, after=90)  # win target 3
     s.shot("wtb_s2_0_roulette")
     for _ in range(60):
         if "park" in marks:
@@ -759,9 +959,16 @@ def test_wtb_s2(args) -> int:
     s.check("park" in marks, "Stadium 1 parked after the pick")
     c, st = s.cb(), s.st()
     s.log("  control block:", c)
-    s.check(c["role"] == C.CB_ROLE_GUEST_CALL and c["host"] == C.ENGINE_S1 and c["target"] == C.ENGINE_S2
-            and c["native"] == game and c["diff"] == 1 and c["ports"] == [1, 2, 2, 2],
-            "guest call for Stadium 2 game %d, ports human/COM from the Kids Club, difficulty index 1" % game)
+    s.check(
+        c["role"] == C.CB_ROLE_GUEST_CALL
+        and c["host"] == C.ENGINE_S1
+        and c["target"] == C.ENGINE_S2
+        and c["native"] == game
+        and c["diff"] == 1
+        and c["ports"] == [1, 2, 2, 2],
+        "guest call for Stadium 2 game %d, ports human/COM from the Kids Club, difficulty index 1"
+        % game,
+    )
     seen: dict = {}
 
     def on_select(e, pc):
@@ -771,12 +978,13 @@ def test_wtb_s2(args) -> int:
             seen["sel"] = _wtb_state(s)
             seen["cb"] = s.cb()
         return False
+
     emu.add_exec_breakpoint(0x80004454, on_select)
     s.boot_to_menu()
     s.shot("wtb_s2_1_s2_guest")
-    s.command(0x400)                          # fake: port 1 won
+    s.command(0x400)  # fake: port 1 won
     s.pick_until(lambda: "resume" in marks)
-    s.command(0x800 | 0xFF)                   # next random pick: keep Stadium 1's
+    s.command(0x800 | 0xFF)  # next random pick: keep Stadium 1's
     emu.run_frames(200)
     s.shot("wtb_s2_2_resumed")
     for i in range(8):
@@ -788,15 +996,23 @@ def test_wtb_s2(args) -> int:
     w, c = seen.get("sel", {}), seen.get("cb", {})
     s.log("  at the next select screen:", w)
     s.log("  control block:", c)
-    s.check("park" in marks and "resume" in marks and marks["park"] == marks["resume"],
-            "low 4 MB identical at park and at resume")
-    s.check(c.get("role") == C.CB_ROLE_MODE_ENTRY and c.get("target") == C.ENGINE_S1,
-            "mode-entry request restored after the guest call")
+    s.check(
+        "park" in marks and "resume" in marks and marks["park"] == marks["resume"],
+        "low 4 MB identical at park and at resume",
+    )
+    s.check(
+        c.get("role") == C.CB_ROLE_MODE_ENTRY and c.get("target") == C.ENGINE_S1,
+        "mode-entry request restored after the guest call",
+    )
     s.check(w.get("stars") == [1, 0, 0, 0], "port 1 got a star (%s)" % w.get("stars"))
-    s.check(w.get("picker") in (1, 2, 3), "fewest-stars player picks next (port %s)" % w.get("picker"))
+    s.check(
+        w.get("picker") in (1, 2, 3), "fewest-stars player picks next (port %s)" % w.get("picker")
+    )
     v = w.get("vars", {})
-    s.check(v.get("s2_games") == 1 and v.get("last_s2") == 3 and (v.get("played21", 0) >> game) & 1,
-            "payload counted the Stadium 2 game (%s)" % v)
+    s.check(
+        v.get("s2_games") == 1 and v.get("last_s2") == 3 and (v.get("played21", 0) >> game) & 1,
+        "payload counted the Stadium 2 game (%s)" % v,
+    )
     # The computer picker's choice stays a Stadium 1 game (forced), which the launcher runs.
     for _ in range(40):
         if emu.read32(G_FRAGMENTS + 8 * F39) == 0 or _f39_state(s) == -99:
@@ -805,14 +1021,26 @@ def test_wtb_s2(args) -> int:
     emu.run_frames(300)
     s.shot("wtb_s2_4_s1_game")
     st = s.st()
-    s.check(st["calls"] == 1 and s.cb()["switches"] == 2 and s.cb()["role"] == C.CB_ROLE_MODE_ENTRY,
-            "no further engine switch: the computer's Stadium 1 pick runs in Stadium 1")
+    s.check(
+        st["calls"] == 1 and s.cb()["switches"] == 2 and s.cb()["role"] == C.CB_ROLE_MODE_ENTRY,
+        "no further engine switch: the computer's Stadium 1 pick runs in Stadium 1",
+    )
     return s.finish("wtb_s2")
 
 
-TESTS = {"reverse": test_reverse, "mode": test_mode, "install": test_install, "install4mb": test_install4mb, "coldboot": test_coldboot,
-         "guest": test_guest, "games": test_games, "roundtrips": test_roundtrips, "trap": test_trap,
-         "wtb": test_wtb, "wtb_s2": test_wtb_s2}
+TESTS = {
+    "reverse": test_reverse,
+    "mode": test_mode,
+    "install": test_install,
+    "install4mb": test_install4mb,
+    "coldboot": test_coldboot,
+    "guest": test_guest,
+    "games": test_games,
+    "roundtrips": test_roundtrips,
+    "trap": test_trap,
+    "wtb": test_wtb,
+    "wtb_s2": test_wtb_s2,
+}
 
 
 def main() -> int:
@@ -820,7 +1048,9 @@ def main() -> int:
     ap.add_argument("--rom", required=True)
     ap.add_argument("--manifest", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--emu-dir", default=None, help="emulator build (default: M64P_EMU_DIR or ./emu)")
+    ap.add_argument(
+        "--emu-dir", default=None, help="emulator build (default: M64P_EMU_DIR or ./emu)"
+    )
     ap.add_argument("test", choices=sorted(TESTS))
     ap.add_argument("--case", type=int, default=None, help="Stadium 1 launcher case")
     ap.add_argument("--ports", default="HCCC", help="H human, C computer, per port")

@@ -5,6 +5,7 @@ statically: the payload builds and fits, every hook's original words are in
 the user's ROM, every hook jumps to the payload slot whose function it means,
 and the build-time configuration lands where the code reads it.
 """
+
 from __future__ import annotations
 
 import shutil
@@ -12,7 +13,7 @@ import struct
 import unittest
 from pathlib import Path
 
-from builder import hooks, mips, payload, rom, s2_payload
+from builder import hooks, payload, rom, s2_payload
 
 from .support import get_rom
 
@@ -75,11 +76,12 @@ class S2PayloadTests(unittest.TestCase):
                     calls.append(int(w.split()[1], 0))
                 elif w != "nop":
                     v = int(w, 0)
-                    if v >> 26 in (2, 3):              # raw j / jal word
+                    if v >> 26 in (2, 3):  # raw j / jal word
                         calls.append(0x80000000 | ((v & 0x03FFFFFF) << 2))
             self.assertEqual(len(calls), 1, h.name)
-            self.assertEqual(self.slot_target(calls[0]), self.blob.symbols[HOOK_TARGET[h.name]],
-                             h.name)
+            self.assertEqual(
+                self.slot_target(calls[0]), self.blob.symbols[HOOK_TARGET[h.name]], h.name
+            )
         self.assertEqual(seen, set(HOOK_TARGET))
 
     def test_configure_defaults_are_the_original_game(self):
@@ -106,7 +108,7 @@ class S2PayloadTests(unittest.TestCase):
         cfg = s2_payload.configure(self.blob, rom.to_z64(s1.data))
         at = cfg.symbols["s2_s1_game_names"] - s2_payload.S2_PAYLOAD_BASE
         for i, n in enumerate(names):
-            slot = cfg.data[at + 32 * i:at + 32 * (i + 1)]
+            slot = cfg.data[at + 32 * i : at + 32 * (i + 1)]
             self.assertEqual(slot.rstrip(b"\0"), n)
         with self.assertRaises(payload.PayloadError):
             s2_payload.s1_game_names(bytes(0x800000))

@@ -11,6 +11,7 @@ scripted:
 The packaged app has no console, so --log is where its output goes there.
 Exit status: 0 success, 1 failure, 2 bad arguments.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -38,11 +39,17 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if not argv:
         from .app import main as gui_main
+
         return gui_main()
-    ap = argparse.ArgumentParser(prog="Minigame Master 64 Patcher",
-                                 description="Build Minigame Master 64 without the window.")
-    ap.add_argument("--selftest", action="store_true",
-                    help="check that the app's own files are complete, then exit")
+    ap = argparse.ArgumentParser(
+        prog="Minigame Master 64 Patcher",
+        description="Build Minigame Master 64 without the window.",
+    )
+    ap.add_argument(
+        "--selftest",
+        action="store_true",
+        help="check that the app's own files are complete, then exit",
+    )
     ap.add_argument("--stadium1", help="Pokemon Stadium (USA) v1.0 ROM")
     ap.add_argument("--stadium2", help="Pokemon Stadium 2 (USA) ROM")
     ap.add_argument("--out", help="output .z64")
@@ -62,6 +69,7 @@ def main(argv: list[str] | None = None) -> int:
 
 def _run(args, out) -> int:
     from . import core
+
     out(f"{core.APP_NAME} Patcher {core.version()}")
     try:
         out("Payloads: " + core.setup_payloads())
@@ -75,32 +83,38 @@ def _run(args, out) -> int:
         out("error: give --stadium1, --stadium2 and --out (or --selftest)")
         return 2
 
-    checks = {core.SLOT_S1: core.check_rom(args.stadium1),
-              core.SLOT_S2: core.check_rom(args.stadium2)}
+    checks = {
+        core.SLOT_S1: core.check_rom(args.stadium1),
+        core.SLOT_S2: core.check_rom(args.stadium2),
+    }
     for slot, check in checks.items():
-        out(f"{core.SLOT_TITLES[slot]}: {check.headline}"
-            + (f" ({check.detail})" if check.detail else ""))
+        out(
+            f"{core.SLOT_TITLES[slot]}: {check.headline}"
+            + (f" ({check.detail})" if check.detail else "")
+        )
     result, error = None, None
     if not all(c.ok and c.slot == slot for slot, c in checks.items()):
         error = "the inputs are not the two supported ROMs"
     else:
         try:
-            result = core.run_build(checks[core.SLOT_S1], checks[core.SLOT_S2],
-                                    Path(args.out), log=out)
+            result = core.run_build(
+                checks[core.SLOT_S1], checks[core.SLOT_S2], Path(args.out), log=out
+            )
         except core.BuildFailed as exc:
             error = str(exc)
     if error:
         out(f"error: {error}")
     if args.report:
         Path(args.report).write_text(
-            json.dumps(core.report(checks, result, out.lines, error), indent=2),
-            encoding="utf-8")
+            json.dumps(core.report(checks, result, out.lines, error), indent=2), encoding="utf-8"
+        )
     return 0 if result else 1
 
 
 def _selftest(core, out) -> int:
     """No ROMs needed: the bundle loads, the payloads verify, the window code imports."""
     from builder import art_assets, payload, resident, s2_payload
+
     problems = []
     try:
         switcher, s1 = resident.build_payloads()
@@ -114,12 +128,18 @@ def _selftest(core, out) -> int:
         payload.load_overlay("s1")
     except Exception as exc:
         problems.append(f"payloads: {exc}")
-    for table in ("s1_hooks.json", "s2_hooks.json", "s1_extents.json", "s2_reclaim.json",
-                  "switcher_config.json"):
+    for table in (
+        "s1_hooks.json",
+        "s2_hooks.json",
+        "s1_extents.json",
+        "s2_reclaim.json",
+        "switcher_config.json",
+    ):
         if not (core.ROOT / "tables" / table).is_file():
             problems.append(f"missing tables/{table}")
     try:
         import tkinter  # noqa: F401
+
         from . import app  # noqa: F401
     except Exception as exc:
         problems.append(f"window code: {exc}")

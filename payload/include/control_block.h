@@ -55,76 +55,76 @@
 #ifndef CONTROL_BLOCK_H
 #define CONTROL_BLOCK_H
 
-#define SWITCHER_BASE        0x807F0000  /* switcher code is linked here   */
-#define RESIDENT_BASE        SWITCHER_BASE
-#define RESIDENT_S1_BASE     0x807F3000  /* Stadium 1 payload is linked here */
-#define RESIDENT_S2_BASE     0x807F5000  /* Stadium 2 payload is linked here */
-#define RESIDENT_END         0x807FC000  /* end of the image copied from ROM */
-#define RESIDENT_SIZE        (RESIDENT_END - RESIDENT_BASE)
-#define SWITCHER_STACK_TOP   0x807FDFF0  /* switcher's private stack       */
-#define CONTROL_BLOCK_ADDR   0x807FE000  /* this structure                 */
-#define SWITCHER_STATE_ADDR  0x807FE100  /* private to the switcher        */
-#define PARK_BASE            0x80400000  /* parked image of the host       */
-#define PARK_LIMIT           0x807E0000
-#define RESIDENT_S1_EXTENTS  0x807E0000  /* u32 count, then count x 3 u32  */
+#define SWITCHER_BASE           0x807F0000 /* switcher code is linked here   */
+#define RESIDENT_BASE           SWITCHER_BASE
+#define RESIDENT_S1_BASE        0x807F3000 /* Stadium 1 payload is linked here */
+#define RESIDENT_S2_BASE        0x807F5000 /* Stadium 2 payload is linked here */
+#define RESIDENT_END            0x807FC000 /* end of the image copied from ROM */
+#define RESIDENT_SIZE           (RESIDENT_END - RESIDENT_BASE)
+#define SWITCHER_STACK_TOP      0x807FDFF0 /* switcher's private stack       */
+#define CONTROL_BLOCK_ADDR      0x807FE000 /* this structure                 */
+#define SWITCHER_STATE_ADDR     0x807FE100 /* private to the switcher        */
+#define PARK_BASE               0x80400000 /* parked image of the host       */
+#define PARK_LIMIT              0x807E0000
+#define RESIDENT_S1_EXTENTS     0x807E0000 /* u32 count, then count x 3 u32  */
 #define RESIDENT_S1_EXTENTS_MAX ((RESIDENT_BASE - RESIDENT_S1_EXTENTS - 4) / 12)
-#define RESIDENT_VARS        0x807FE100  /* cleared at console boot ...    */
-#define RESIDENT_VARS_END    0x807FF000  /* ... up to here                 */
+#define RESIDENT_VARS           0x807FE100 /* cleared at console boot ...    */
+#define RESIDENT_VARS_END       0x807FF000 /* ... up to here                 */
 
-#define CB_MAGIC             0x534D4631  /* "SMF1" */
-#define CB_VERSION           2
+#define CB_MAGIC   0x534D4631 /* "SMF1" */
+#define CB_VERSION 2
 
 /* Engines. */
-#define ENGINE_NONE          0
-#define ENGINE_S1            1   /* Stadium 1 */
-#define ENGINE_S2            2   /* Stadium 2 */
-#define ENGINE_COUNT         3
+#define ENGINE_NONE  0
+#define ENGINE_S1    1 /* Stadium 1 */
+#define ENGINE_S2    2 /* Stadium 2 */
+#define ENGINE_COUNT 3
 
 /* What the engine that is starting up should do. */
-#define CB_ROLE_HOST_BOOT    0   /* normal start: go to the top menu           */
-#define CB_ROLE_GUEST_CALL   1   /* run one mini-game, then return to the host */
-#define CB_ROLE_GUEST_RETURN 2   /* results are ready; the host has resumed    */
-#define CB_ROLE_MODE_ENTRY   3   /* start a whole mode (no host is parked)     */
+#define CB_ROLE_HOST_BOOT    0 /* normal start: go to the top menu           */
+#define CB_ROLE_GUEST_CALL   1 /* run one mini-game, then return to the host */
+#define CB_ROLE_GUEST_RETURN 2 /* results are ready; the host has resumed    */
+#define CB_ROLE_MODE_ENTRY   3 /* start a whole mode (no host is parked)     */
 
 /* Per-port player kind. */
 /* nobody: a game that always has four players fills the seat with a computer player */
-#define CB_PORT_NONE         0
-#define CB_PORT_HUMAN        1
-#define CB_PORT_CPU          2
+#define CB_PORT_NONE  0
+#define CB_PORT_HUMAN 1
+#define CB_PORT_CPU   2
 
 /* Difficulty index, shared by both games: Hyper and Very Hard are both 3. */
-#define CB_DIFF_EASY         0
-#define CB_DIFF_NORMAL       1
-#define CB_DIFF_HARD         2
-#define CB_DIFF_TOP          3
+#define CB_DIFF_EASY   0
+#define CB_DIFF_NORMAL 1
+#define CB_DIFF_HARD   2
+#define CB_DIFF_TOP    3
 
 /* return_menu (with role CB_ROLE_HOST_BOOT) */
-#define CB_RETURN_TITLE      0   /* normal start (power-on behaviour)         */
+#define CB_RETURN_TITLE           0 /* normal start (power-on behaviour)         */
 /* Stadium 2: open the "Minigame Master" submenu (WHO'S THE BEST? / MINI-GAME CHAMPION) instead
  * of the title */
 #define CB_RETURN_MINIGAME_MASTER 1
 
 /* return_reason */
-#define CB_EXIT_BACK         0   /* the player backed out of the mode's set-up */
-#define CB_EXIT_QUIT         1   /* the player chose Quit after a game         */
-#define CB_EXIT_ERROR        2   /* the mode could not run                     */
+#define CB_EXIT_BACK  0 /* the player backed out of the mode's set-up */
+#define CB_EXIT_QUIT  1 /* the player chose Quit after a game         */
+#define CB_EXIT_ERROR 2 /* the mode could not run                     */
 
 /* cb->mode with role CB_ROLE_MODE_ENTRY and target Stadium 1 */
-#define CB_S1_MODE_PICK_A_GAME   0   /* Kids Club, its own first menu        */
-#define CB_S1_MODE_WHOS_THE_BEST 1   /* Kids Club "Who's the best?" set-up   */
+#define CB_S1_MODE_PICK_A_GAME   0 /* Kids Club, its own first menu        */
+#define CB_S1_MODE_WHOS_THE_BEST 1 /* Kids Club "Who's the best?" set-up   */
 
 /* status */
-#define CB_STATUS_IDLE       0
-#define CB_STATUS_REQUESTED  1   /* set by the switcher when a call starts   */
-#define CB_STATUS_RUNNING    2   /* set by the guest when it has the request */
-#define CB_STATUS_DONE       3   /* guest: game finished, results are valid  */
-#define CB_STATUS_ABORTED    4   /* guest: player quit from the pause menu   */
-#define CB_STATUS_ERROR      0x80
+#define CB_STATUS_IDLE      0
+#define CB_STATUS_REQUESTED 1 /* set by the switcher when a call starts   */
+#define CB_STATUS_RUNNING   2 /* set by the guest when it has the request */
+#define CB_STATUS_DONE      3 /* guest: game finished, results are valid  */
+#define CB_STATUS_ABORTED   4 /* guest: player quit from the pause menu   */
+#define CB_STATUS_ERROR     0x80
 
 /* Negative returns of switcher_guest_call (nothing was parked or run). */
-#define SWITCHER_ERR_NO_PAK      (-1)  /* no Expansion Pak                    */
-#define SWITCHER_ERR_BAD_REQUEST (-2)  /* unknown engine, or host == target   */
-#define SWITCHER_ERR_NO_FIT      (-3)  /* parked image would not fit          */
+#define SWITCHER_ERR_NO_PAK      (-1) /* no Expansion Pak                    */
+#define SWITCHER_ERR_BAD_REQUEST (-2) /* unknown engine, or host == target   */
+#define SWITCHER_ERR_NO_FIT      (-3) /* parked image would not fit          */
 
 #ifndef _ASM
 
@@ -136,69 +136,69 @@ typedef signed int s32;
 typedef struct ControlBlock {
     /* 0x00 */ u32 magic;
     /* 0x04 */ u16 version;
-    /* 0x06 */ u16 size;              /* sizeof(ControlBlock) */
+    /* 0x06 */ u16 size; /* sizeof(ControlBlock) */
 
     /* Filled in once by the builder (copied from ROM with the switcher). */
-    /* 0x08 */ u32 boot_rom[ENGINE_COUNT];   /* output-ROM offset of each engine's
-                                                1 MB boot segment (its original
-                                                ROM offset 0x1000)            */
-    /* 0x14 */ u32 rom_base[ENGINE_COUNT];   /* dev layout only: value added to
-                                                every cartridge offset the
-                                                engine asks for (informative;
-                                                the Stadium 1 payload uses the
-                                                extent table)                 */
-    /* 0x20 */ u32 extent_table_rom;         /* output-ROM offset of the Stadium
-                                                1 extent table: a count word,
-                                                then extent_count triples
-                                                {s1_start, s1_end, new_start}
-                                                sorted by s1_start            */
+    /* 0x08 */ u32 boot_rom[ENGINE_COUNT]; /* output-ROM offset of each engine's
+                                              1 MB boot segment (its original
+                                              ROM offset 0x1000)            */
+    /* 0x14 */ u32 rom_base[ENGINE_COUNT]; /* dev layout only: value added to
+                                              every cartridge offset the
+                                              engine asks for (informative;
+                                              the Stadium 1 payload uses the
+                                              extent table)                 */
+    /* 0x20 */ u32 extent_table_rom;       /* output-ROM offset of the Stadium
+                                              1 extent table: a count word,
+                                              then extent_count triples
+                                              {s1_start, s1_end, new_start}
+                                              sorted by s1_start            */
     /* 0x24 */ u32 extent_count;
     /* 0x28 */ u32 build_flags;
-    /* 0x2C */ u32 real_mem_size;            /* RAM size measured at first boot */
+    /* 0x2C */ u32 real_mem_size; /* RAM size measured at first boot */
 
     /* Request. */
-    /* 0x30 */ u32 role;                     /* CB_ROLE_*                      */
-    /* 0x34 */ u8  host_engine;              /* ENGINE_* of the caller         */
-    /* 0x35 */ u8  target_engine;            /* ENGINE_* to run                */
-    /* 0x36 */ u8  game;                     /* 0..20: combined list index     */
-    /* 0x37 */ u8  native_id;                /* the engine's own game number
-                                                (Stadium 1: launcher case
-                                                1,2,3,5,6,9,13,15,16)          */
-    /* 0x38 */ u8  port[4];                  /* CB_PORT_*                      */
-    /* 0x3C */ u8  difficulty;               /* CB_DIFF_*                      */
-    /* 0x3D */ u8  num_players;              /* humans; informative            */
-    /* 0x3E */ u8  mode;                     /* host-defined: which mode asked */
-    /* 0x3F */ u8  pad0;
+    /* 0x30 */ u32 role;         /* CB_ROLE_*                      */
+    /* 0x34 */ u8 host_engine;   /* ENGINE_* of the caller         */
+    /* 0x35 */ u8 target_engine; /* ENGINE_* to run                */
+    /* 0x36 */ u8 game;          /* 0..20: combined list index     */
+    /* 0x37 */ u8 native_id;     /* the engine's own game number
+                                    (Stadium 1: launcher case
+                                    1,2,3,5,6,9,13,15,16)          */
+    /* 0x38 */ u8 port[4];       /* CB_PORT_*                      */
+    /* 0x3C */ u8 difficulty;    /* CB_DIFF_*                      */
+    /* 0x3D */ u8 num_players;   /* humans; informative            */
+    /* 0x3E */ u8 mode;          /* host-defined: which mode asked */
+    /* 0x3F */ u8 pad0;
     /* 0x40 */ u16 character[4];
-    /* 0x48 */ u32 rng_seed;                 /* 0 = leave the guest's own seed */
+    /* 0x48 */ u32 rng_seed; /* 0 = leave the guest's own seed */
 
     /* Result. */
-    /* 0x4C */ u32 status;                   /* CB_STATUS_*                    */
-    /* 0x50 */ u8  placing[4];               /* 1 = first; 0 = did not play.
-                                                Stadium 1 games only report
-                                                winners: 1 for a winner, 2 for
-                                                everybody else                 */
-    /* 0x54 */ s32 score[4];                 /* game-specific raw score, 0 if
-                                                the guest cannot tell          */
-    /* 0x64 */ s32 native_result;            /* value the module returned      */
+    /* 0x4C */ u32 status;        /* CB_STATUS_*                    */
+    /* 0x50 */ u8 placing[4];     /* 1 = first; 0 = did not play.
+                                     Stadium 1 games only report
+                                     winners: 1 for a winner, 2 for
+                                     everybody else                 */
+    /* 0x54 */ s32 score[4];      /* game-specific raw score, 0 if
+                                     the guest cannot tell          */
+    /* 0x64 */ s32 native_result; /* value the module returned      */
 
-    /* 0x68 */ u32 switch_count;             /* diagnostics                    */
+    /* 0x68 */ u32 switch_count; /* diagnostics                    */
     /* 0x6C */ u32 last_error;
-    /* 0x70 */ u8  winner[4];                /* 1 = this port won the game; all
-                                                zero = draw                    */
-    /* 0x74 */ u32 reserved;              /* switcher_panic: full argument   */
-    /* 0x78 */ u8  return_menu;              /* CB_RETURN_*: where the engine
-                                                booted with CB_ROLE_HOST_BOOT
-                                                should open; set by the mode
-                                                that ends, cleared by the
-                                                engine that consumes it        */
-    /* 0x79 */ u8  return_reason;            /* CB_EXIT_*: how that mode ended */
+    /* 0x70 */ u8 winner[4];     /* 1 = this port won the game; all
+                                    zero = draw                    */
+    /* 0x74 */ u32 reserved;     /* switcher_panic: full argument   */
+    /* 0x78 */ u8 return_menu;   /* CB_RETURN_*: where the engine
+                                    booted with CB_ROLE_HOST_BOOT
+                                    should open; set by the mode
+                                    that ends, cleared by the
+                                    engine that consumes it        */
+    /* 0x79 */ u8 return_reason; /* CB_EXIT_*: how that mode ended */
     /* 0x7A */ u16 pad1;
-    /* 0x7C */ u32 checksum;                 /* over 0x30..0x7B, see below     */
-} ControlBlock; /* size 0x80 */
+    /* 0x7C */ u32 checksum; /* over 0x30..0x7B, see below     */
+} ControlBlock;              /* size 0x80 */
 
-#define CB_BUILD_DEV_96MB    0x00000001   /* engines whole, S1 at rom_base  */
-#define CB_BUILD_DEBUG       0x00000002   /* debug trigger hooks are present */
+#define CB_BUILD_DEV_96MB 0x00000001 /* engines whole, S1 at rom_base  */
+#define CB_BUILD_DEBUG    0x00000002 /* debug trigger hooks are present */
 
 #define gControlBlock ((volatile ControlBlock *)CONTROL_BLOCK_ADDR)
 
@@ -222,10 +222,10 @@ static inline int switcher_present(void) {
 }
 
 /* Entry points, callable from either engine with a plain jal. */
-#define switcher_cold_boot    ((void (*)(u32 engine)) SWITCHER_COLD_BOOT)
-#define switcher_guest_call   ((s32 (*)(void)) SWITCHER_GUEST_CALL)
-#define switcher_guest_return ((void (*)(void)) SWITCHER_GUEST_RETURN)
-#define switcher_panic        ((void (*)(u32 code, u32 arg)) SWITCHER_PANIC)
+#define switcher_cold_boot    ((void (*)(u32 engine))SWITCHER_COLD_BOOT)
+#define switcher_guest_call   ((s32 (*)(void))SWITCHER_GUEST_CALL)
+#define switcher_guest_return ((void (*)(void))SWITCHER_GUEST_RETURN)
+#define switcher_panic        ((void (*)(u32 code, u32 arg))SWITCHER_PANIC)
 
 #endif /* !_ASM */
 
@@ -245,8 +245,8 @@ static inline int switcher_present(void) {
 
 /* Panic codes (cb->last_error = code << 24 | low bits of arg). */
 /* Stadium 1 asked for ROM data that is not in the output ROM; arg = its offset */
-#define PANIC_UNMAPPED_READ   1
-#define PANIC_BAD_STATE       2
-#define PANIC_NO_RETURN       3
+#define PANIC_UNMAPPED_READ 1
+#define PANIC_BAD_STATE     2
+#define PANIC_NO_RETURN     3
 
 #endif /* CONTROL_BLOCK_H */

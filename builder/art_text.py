@@ -20,6 +20,7 @@ space and the archive's directory entry is pointed at it, exactly as for the
 sprite bank.  The new strings live in tables/art/help_text.json; they are
 this project's own words.
 """
+
 from __future__ import annotations
 
 import json
@@ -28,7 +29,7 @@ from pathlib import Path
 
 from . import sprites
 
-TEXT_ARCHIVE_ROM = 0x1D70000       # Stadium 2 (USA) file-table entry 2
+TEXT_ARCHIVE_ROM = 0x1D70000  # Stadium 2 (USA) file-table entry 2
 RECIPE = Path(__file__).resolve().parent.parent / "tables" / "art" / "help_text.json"
 
 
@@ -59,13 +60,15 @@ def serialise(strings: list[bytes]) -> bytes:
             raise TextError("a message cannot contain a NUL byte")
         offsets.append(head + len(body))
         body += s + b"\0"
-    out = struct.pack(">I", len(strings)) + struct.pack(">%dI" % len(strings), *offsets) + bytes(body)
+    out = (
+        struct.pack(">I", len(strings)) + struct.pack(">%dI" % len(strings), *offsets) + bytes(body)
+    )
     return out + bytes(-len(out) % 16)
 
 
 def load(rom: bytes, entry: int, archive: int = TEXT_ARCHIVE_ROM) -> list[bytes]:
     off, size = sprites.archive_entry(rom, archive, entry)
-    return parse(rom[off:off + size])
+    return parse(rom[off : off + size])
 
 
 def encode(text: str) -> bytes:
@@ -85,20 +88,25 @@ def build_file(rom: bytes, recipe: dict) -> bytes:
     archive = int(str(recipe.get("archive_rom", hex(TEXT_ARCHIVE_ROM))), 0)
     strings = load(rom, recipe["entry"], archive)
     if len(strings) != recipe["count"]:
-        raise TextError("message file %d has %d strings, the recipe expects %d"
-                        % (recipe["entry"], len(strings), recipe["count"]))
+        raise TextError(
+            "message file %d has %d strings, the recipe expects %d"
+            % (recipe["entry"], len(strings), recipe["count"])
+        )
     for item in recipe["messages"]:
         idx = item["index"]
         old = strings[idx]
         if not old.startswith(encode(item["expect_start"])):
-            raise TextError("message %d does not start with %r; refusing to replace it"
-                            % (idx, item["expect_start"]))
+            raise TextError(
+                "message %d does not start with %r; refusing to replace it"
+                % (idx, item["expect_start"])
+            )
         strings[idx] = encode(item["text"])
     return serialise(strings)
 
 
-def install(image: bytearray, data: bytes, entry: int, rom_offset: int,
-            archive: int = TEXT_ARCHIVE_ROM) -> None:
+def install(
+    image: bytearray, data: bytes, entry: int, rom_offset: int, archive: int = TEXT_ARCHIVE_ROM
+) -> None:
     """Store the changed file at `rom_offset` and repoint its directory entry."""
-    image[rom_offset:rom_offset + len(data)] = data
+    image[rom_offset : rom_offset + len(data)] = data
     sprites.repoint_entry(image, archive, entry, rom_offset, len(data))

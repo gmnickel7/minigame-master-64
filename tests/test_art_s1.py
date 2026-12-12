@@ -1,4 +1,5 @@
 """Stadium 1's select-screen art for Stadium 2's games (Who's the best?)."""
+
 from __future__ import annotations
 
 import struct
@@ -21,7 +22,7 @@ class SelectArt(unittest.TestCase):
         b = self.blob
         self.assertEqual(len(b) % 16, 0)
         self.assertGreaterEqual(len(b), art_s1.ART_SIZE)
-        self.assertEqual(b[art_s1.NAMES_OFFSET:art_s1.NAMES_OFFSET + 4], art_s1.MAGIC)
+        self.assertEqual(b[art_s1.NAMES_OFFSET : art_s1.NAMES_OFFSET + 4], art_s1.MAGIC)
         self.assertEqual(struct.unpack_from(">I", b, art_s1.NAMES_OFFSET + 4)[0], 12)
         # loaded below the extent table, above Stadium 1's parked image
         self.assertLessEqual(art_s1.S1_ART_RAM + len(b), art_s1.S1_ART_RAM_LIMIT)
@@ -29,7 +30,7 @@ class SelectArt(unittest.TestCase):
     def test_names(self):
         for g in range(12):
             at = art_s1.NAMES_OFFSET + 8 + g * art_s1.NAME_SIZE
-            raw = self.blob[at:at + art_s1.NAME_SIZE]
+            raw = self.blob[at : at + art_s1.NAME_SIZE]
             name = raw.split(b"\0")[0].decode("ascii")
             self.assertTrue(name, g)
             self.assertTrue(set(name) <= art_s1.NAME_CHARS, name)
@@ -38,7 +39,7 @@ class SelectArt(unittest.TestCase):
     def test_tiles_share_stadium1_frame(self):
         frame, mask = art_s1.s1_frame(sprites_select.s1_ui_segment(self.s1))
         enc = art_s1.encode_linear(frame)
-        tiles = [self.blob[g * art_s1.TILE_BYTES:(g + 1) * art_s1.TILE_BYTES] for g in range(12)]
+        tiles = [self.blob[g * art_s1.TILE_BYTES : (g + 1) * art_s1.TILE_BYTES] for g in range(12)]
         n = 0
         for y in range(art_s1.TILE):
             for x in range(art_s1.TILE):
@@ -46,9 +47,9 @@ class SelectArt(unittest.TestCase):
                     o = (y * art_s1.TILE + x) * 2
                     n += 1
                     for t in tiles:
-                        self.assertEqual(t[o:o + 2], enc[o:o + 2], (y, x))
+                        self.assertEqual(t[o : o + 2], enc[o : o + 2], (y, x))
         self.assertGreater(n, 500)
-        self.assertEqual(len(set(tiles)), 12)          # 12 different games
+        self.assertEqual(len(set(tiles)), 12)  # 12 different games
 
     def test_select_code(self):
         """The select screen's code rides at OVL_OFFSET, linked where it lands,
@@ -56,12 +57,13 @@ class SelectArt(unittest.TestCase):
         b = self.blob
         _switcher, s1 = resident.build_payloads()
         self.assertTrue(self.code)
-        self.assertEqual(b[art_s1.OVL_OFFSET:art_s1.OVL_OFFSET + 4], art_s1.OVL_MAGIC)
-        self.assertEqual(b[art_s1.OVL_OFFSET:art_s1.OVL_OFFSET + len(self.code)], self.code)
+        self.assertEqual(b[art_s1.OVL_OFFSET : art_s1.OVL_OFFSET + 4], art_s1.OVL_MAGIC)
+        self.assertEqual(b[art_s1.OVL_OFFSET : art_s1.OVL_OFFSET + len(self.code)], self.code)
         self.assertEqual(s1.symbols["overlay_start"], art_s1.S1_OVL_RAM)
         self.assertEqual(s1.symbols["s1_ovl_head"], art_s1.S1_OVL_RAM)
-        self.assertEqual(struct.unpack_from(">I", b, art_s1.OVL_OFFSET + 4)[0],
-                         s1.symbols["s1_grid_prepare"])
+        self.assertEqual(
+            struct.unpack_from(">I", b, art_s1.OVL_OFFSET + 4)[0], s1.symbols["s1_grid_prepare"]
+        )
         self.assertLessEqual(s1.symbols["overlay_end"], art_s1.S1_ART_RAM_LIMIT)
         for name in ("s1_sel_frame", "s1_sel_update", "s1_grid_step", "s1_hand", "s1_panel_draw"):
             self.assertTrue(art_s1.S1_OVL_RAM <= s1.symbols[name] < s1.symbols["overlay_end"], name)

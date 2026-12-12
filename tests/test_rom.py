@@ -36,7 +36,7 @@ class ByteOrder(unittest.TestCase):
     def test_extension_is_ignored(self):
         z = fake_rom()
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "mislabelled.n64"      # v64 data, .n64 name
+            path = Path(tmp) / "mislabelled.n64"  # v64 data, .n64 name
             path.write_bytes(rom.from_z64(z, "v64"))
             loaded = rom.load_rom(path)
             self.assertEqual(loaded.source_order, "v64")

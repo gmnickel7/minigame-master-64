@@ -8,6 +8,7 @@ linked against address tables; they hold no game data and do not depend on the
 ROMs.  The folder also gets payloads.json (SHA-1 of every file and the source
 commit), which the app checks at start-up.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -28,8 +29,12 @@ MANIFEST = "payloads.json"
 
 def _commit() -> str:
     try:
-        out = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"],
-                             capture_output=True, text=True, check=True)
+        out = subprocess.run(
+            ["git", "-C", str(REPO), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
         return out.stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return "unknown"

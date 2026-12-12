@@ -14,6 +14,7 @@ The encoder is deterministic: the same input always yields the same bytes.
 It does not try to reproduce Nintendo's original compressor bit for bit; the
 builder copies existing archives verbatim and only encodes new data.
 """
+
 from __future__ import annotations
 
 import struct
@@ -39,7 +40,7 @@ def decode(buf: bytes, offset: int = 0) -> bytes:
 
 
 def _decode(buf: bytes, offset: int) -> tuple[bytes, int]:
-    if buf[offset:offset + 4] != MAGIC:
+    if buf[offset : offset + 4] != MAGIC:
         raise Yay0Error("missing Yay0 magic at 0x%X" % offset)
     size, link_off, chunk_off = struct.unpack_from(">3I", buf, offset + 4)
     mask_pos = offset + 0x10
@@ -73,7 +74,7 @@ def _decode(buf: bytes, offset: int) -> tuple[bytes, int]:
                 if src < 0 or n + count > size:
                     raise Yay0Error("corrupt Yay0 stream at 0x%X" % offset)
                 if dist >= count:
-                    out[n:n + count] = out[src:src + count]
+                    out[n : n + count] = out[src : src + count]
                 else:
                     for i in range(count):
                         out[n + i] = out[src + i]
@@ -96,7 +97,7 @@ def _longest_match(data: bytes, pos: int, end: int) -> tuple[int, int]:
     cand_hi = pos  # candidates must start before this index
     while best_len < limit:
         # Find the nearest earlier occurrence that beats the current best.
-        needle = data[pos:pos + best_len + 1]
+        needle = data[pos : pos + best_len + 1]
         cand = data.rfind(needle, lo, cand_hi + best_len)
         if cand < 0:
             break

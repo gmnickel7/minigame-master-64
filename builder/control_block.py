@@ -1,5 +1,6 @@
 """Python view of payload/include/control_block.h and switcher_state.h
 (keep them in step)."""
+
 from __future__ import annotations
 
 import struct
@@ -21,12 +22,12 @@ RESIDENT_S1_EXTENTS = 0x807E0000
 RESIDENT_S1_EXTENTS_MAX = (RESIDENT_BASE - RESIDENT_S1_EXTENTS - 4) // 12
 
 # Offsets inside switcher.bin.
-TEMPLATE_OFFSET = 0x20          # control block template
-CONFIG_OFFSET = 0xC0            # EngineConfig[ENGINE_COUNT]
+TEMPLATE_OFFSET = 0x20  # control block template
+CONFIG_OFFSET = 0xC0  # EngineConfig[ENGINE_COUNT]
 CONFIG_ENGINE_SIZE = 0x20
 SIZE = 0x80
 
-MAGIC = 0x534D4631              # "SMF1"
+MAGIC = 0x534D4631  # "SMF1"
 VERSION = 2
 
 ENGINE_S1 = 1
@@ -50,8 +51,8 @@ CB_NATIVE_RESULT = 0x64
 CB_SWITCH_COUNT = 0x68
 CB_LAST_ERROR = 0x6C
 CB_WINNER = 0x70
-CB_RESERVED = 0x74       # switcher_panic: full argument
-CB_RETURN_MENU = 0x78    # CB_RETURN_*, with role CB_ROLE_HOST_BOOT
+CB_RESERVED = 0x74  # switcher_panic: full argument
+CB_RETURN_MENU = 0x78  # CB_RETURN_*, with role CB_ROLE_HOST_BOOT
 CB_RETURN_REASON = 0x79  # CB_EXIT_*
 CB_MODE = 0x3E
 
@@ -86,26 +87,50 @@ ST_HASH_PARK = 0x478
 ST_HASH_RESUME = 0x47C
 ST_INSTALLED_MAGIC = 0x53574B21
 
-_FIXED = struct.Struct(">IHH3I3IIIII")   # 0x00..0x2F
+_FIXED = struct.Struct(">IHH3I3IIIII")  # 0x00..0x2F
 assert _FIXED.size == 0x30
 _ENGINE = struct.Struct(">8I")
 assert _ENGINE.size == CONFIG_ENGINE_SIZE
 
 
-def template(boot_rom_s1: int, boot_rom_s2: int, rom_base_s1: int = 0,
-             rom_base_s2: int = 0, extent_table_rom: int = 0, extent_count: int = 0,
-             build_flags: int = 0) -> bytes:
+def template(
+    boot_rom_s1: int,
+    boot_rom_s2: int,
+    rom_base_s1: int = 0,
+    rom_base_s2: int = 0,
+    extent_table_rom: int = 0,
+    extent_count: int = 0,
+    build_flags: int = 0,
+) -> bytes:
     """Control block image with the builder-owned fields set and the rest zero."""
-    head = _FIXED.pack(MAGIC, VERSION, SIZE,
-                       0, boot_rom_s1, boot_rom_s2,
-                       0, rom_base_s1, rom_base_s2,
-                       extent_table_rom, extent_count, build_flags, 0)
+    head = _FIXED.pack(
+        MAGIC,
+        VERSION,
+        SIZE,
+        0,
+        boot_rom_s1,
+        boot_rom_s2,
+        0,
+        rom_base_s1,
+        rom_base_s2,
+        extent_table_rom,
+        extent_count,
+        build_flags,
+        0,
+    )
     return head + bytes(SIZE - len(head))
 
 
-def engine_config(boot_rom: int, entry: int, text_start: int, text_end: int,
-                  mem_top: int = 0x80400000, ai_dacrate: int = 0, ai_bitrate: int = 0,
-                  cont_lastcmd: int = 0) -> bytes:
+def engine_config(
+    boot_rom: int,
+    entry: int,
+    text_start: int,
+    text_end: int,
+    mem_top: int = 0x80400000,
+    ai_dacrate: int = 0,
+    ai_bitrate: int = 0,
+    cont_lastcmd: int = 0,
+) -> bytes:
     """One EngineConfig record (switcher_state.h)."""
     if not (0x80000000 <= text_start <= text_end <= mem_top <= 0x80400000):
         raise ValueError("engine text range is not inside the low 4 MB")
@@ -114,8 +139,9 @@ def engine_config(boot_rom: int, entry: int, text_start: int, text_end: int,
     parked = (text_start - 0x80000000) + (mem_top - text_end)
     if parked > PARK_LIMIT - PARK_BASE:
         raise ValueError("parked image (0x%X bytes) does not fit" % parked)
-    return _ENGINE.pack(boot_rom, entry, text_start, text_end, mem_top,
-                        ai_dacrate, ai_bitrate, cont_lastcmd)
+    return _ENGINE.pack(
+        boot_rom, entry, text_start, text_end, mem_top, ai_dacrate, ai_bitrate, cont_lastcmd
+    )
 
 
 def config(engines: dict[int, bytes]) -> bytes:
@@ -124,7 +150,7 @@ def config(engines: dict[int, bytes]) -> bytes:
     for index, record in engines.items():
         if not 0 < index < ENGINE_COUNT or len(record) != CONFIG_ENGINE_SIZE:
             raise ValueError("bad engine record")
-        out[index * CONFIG_ENGINE_SIZE:(index + 1) * CONFIG_ENGINE_SIZE] = record
+        out[index * CONFIG_ENGINE_SIZE : (index + 1) * CONFIG_ENGINE_SIZE] = record
     return bytes(out)
 
 
