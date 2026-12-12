@@ -397,10 +397,13 @@ hook(
     "sel_icon_clear",
     0x87E06870,
     f"jal 0x{SEL_CLEAR:x}",
-    S
-    + "icon loop clears the slot texture through sel_icon_clear (only on the first pass after set-up) instead of calling the fill 0x80007820 every frame: "
-    "a per-frame clear followed by the sprite and, later in the same display list, the load of that texture shows the cleared rows as stripes on renderers that run RDP commands in parallel batches (angrylion-plus: slot 17)",
-    "emulator: angrylion-plus default settings, 21 slots over many frames and cursor positions, free play and Champion (docs/findings/ui.md)",
+    S + "icon loop clears the slot texture through sel_icon_clear (only on the first pass "
+    "after set-up) instead of calling the fill 0x80007820 every frame: "
+    "a per-frame clear followed by the sprite and, later in the same display list, the "
+    "load of that texture shows the cleared rows as stripes on renderers that run RDP "
+    "commands in parallel batches (angrylion-plus: slot 17)",
+    "emulator: angrylion-plus default settings, 21 slots over many frames and cursor "
+    "positions, free play and Champion (docs/findings/ui.md)",
     expect=[0x0C001E08],
 )
 hook(

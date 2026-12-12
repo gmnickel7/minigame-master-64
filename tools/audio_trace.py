@@ -133,10 +133,13 @@ class AudioTrace:
     def install(self):
         """(Re)install the breakpoints, e.g. after emu.clear_breakpoints()."""
         emu = self.emu
-        for addr, eng, name, word, regs in self.points:
+        for addr, _eng, name, word, regs in self.points:
             extra = None
             if name == "s2_audio_cmd":
-                extra = lambda e: {"arg": e.read32(e.reg("a1"))}
+
+                def extra(e):
+                    return {"arg": e.read32(e.reg("a1"))}
+
             emu.trace_calls(addr, name, regs=regs, expect=word, log=self.log, extra=extra)
 
     def mark(self, text: str):
@@ -196,7 +199,7 @@ class AudioTrace:
                     wrong.append((p, ca, "unused reclaimed " + what))
                 p = max(p, cb)
         per, bad = {}, []
-        for fr, cart, ram, ln, pc, ra, sp in self.emu.dma_log:
+        for fr, cart, _ram, ln, pc, _ra, _sp in self.emu.dma_log:
             if DMA_PC.get(pc) != "s2":
                 continue
             off = cart & 0x0FFFFFFF

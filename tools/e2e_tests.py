@@ -295,7 +295,7 @@ class Session:
                 rows = (len(shots) + cols - 1) // cols
                 im = Image.new("RGB", (cols * 240, rows * 180))
                 dr = ImageDraw.Draw(im)
-                for i, (k, path, lum, noise) in enumerate(shots):
+                for i, (k, path, _lum, _noise) in enumerate(shots):
                     x, y = (i % cols) * 240, (i // cols) * 180
                     im.paste(Image.open(path).convert("RGB").resize((240, 180)), (x, y))
                     dr.text((x + 3, y + 2), "+%d" % k, fill=(255, 255, 0))

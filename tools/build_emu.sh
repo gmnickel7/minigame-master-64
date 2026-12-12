@@ -29,10 +29,10 @@ plugin_so() { case "$1" in input_harness) echo input-harness ;; video_null) echo
         ;;
 esac; }
 build_plugins() {
-    local T n
+    local T n group
     T="$(mktemp -d)"
-    for n in "${@:-input_harness video_null audio_capture}"; do
-        for n in $n; do
+    for group in "${@:-input_harness video_null audio_capture}"; do
+        for n in $group; do
             gcc -O2 -fPIC -shared -I mupen64plus-core/src/api "$HERE/emu-patches/$n.c" -o "$T/$n.so"
             install_lib "$T/$n.so" "$EMU/mupen64plus-$(plugin_so "$n").so"
             echo "installed $EMU/mupen64plus-$(plugin_so "$n").so"
@@ -44,7 +44,9 @@ if [ "$PLUGINS_ONLY" = 1 ]; then
     [ -d mupen64plus-core/src/api ] || {
         echo "no core checkout in $EMU; run without --plugins first"; exit 1
     }
-    build_plugins ${PLUGINS:-}; exit 0
+    # shellcheck disable=SC2086 # PLUGINS is a space-separated list
+    build_plugins ${PLUGINS:-}
+    exit 0
 fi
 
 # Commits this harness was developed against.
