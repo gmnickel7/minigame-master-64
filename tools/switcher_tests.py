@@ -387,7 +387,8 @@ def test_install4mb(args) -> int:
     s.shot("install4mb_screen")
     s.check(emu.read32(0x80000318) == 0x400000, "console reports 4 MB")
     s.check(emu.read(0x80200000, 4) == b"NOPK", "no-Pak screen copied to 0x80200000")
-    s.check(emu.read32(S2_STATE) == 0, "Stadium 2 never started (state word %d)" % emu.read32(S2_STATE))
+    s.check(0x80200000 <= emu.pc < 0x80200800, "CPU is in the no-Pak screen's loop (pc 0x%08X), "
+            "Stadium 2 never started" % emu.pc)
     frame = emu.frame_rgba()
     ok = False
     if frame:
@@ -404,7 +405,8 @@ def test_install4mb(args) -> int:
     s.check(ok, "screen shows the dark blue background with yellow and white text")
     pc0 = emu.frame
     emu.run_frames(120)
-    s.check(emu.read32(S2_STATE) == 0 and emu.frame - pc0 == 120, "no hang of the emulator; the screen stays")
+    s.check(0x80200000 <= emu.pc < 0x80200800 and emu.frame - pc0 == 120,
+            "video keeps running (120 more frames) and the screen stays")
     return s.finish("install4mb")
 
 
