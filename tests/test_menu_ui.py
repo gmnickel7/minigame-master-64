@@ -221,7 +221,7 @@ PAYLOAD_SRC = Path(__file__).resolve().parent.parent / "payload" / "src" / "s2me
 
 
 class SelectPage(unittest.TestCase):
-    """Second page of the mini-game select screen (Stadium 1 games)."""
+    """The mini-game select screen with all 21 games (Stadium 1 icons and names)."""
 
     @classmethod
     def setUpClass(cls):
@@ -277,10 +277,36 @@ class SelectPage(unittest.TestCase):
     def test_layout_matches_payload(self):
         import re
         src = (PAYLOAD_SRC / "selpage.c").read_text()
-        m = re.search(r"page2_slot\[SLOTS\] = \{([^}]*)\}", src)
-        self.assertEqual(tuple(int(v) for v in m.group(1).split(",")), art_assets.PAGE2_SLOTS)
-        m = re.search(r"name_bank\[SLOTS\] = \{([^}]*)\}", src)
+        m = re.search(r"name_bank\[S2_GAMES\] = \{([^}]*)\}", src)
         self.assertEqual(tuple(int(v) for v in m.group(1).split(",")), art_assets.NAME_BANKS)
+        # Stadium 1 game k's plate: sprite 1 of the bank of Stadium 2 game k
+        self.assertIn("name_bank[k - S1_FIRST_ID], NAME_S1_SPRITE", src)
+        self.assertEqual(art_assets.NAME_HOST, tuple(range(9)))
+
+    def test_table_offsets_match_generator(self):
+        """The fragment reads the blob's tables at addresses genhooks.py
+        assembles into the hooks; selpage.h defines them."""
+        import re
+        hdr = (PAYLOAD_SRC / "selpage.h").read_text()
+        off = {k: int(v, 16) for k, v in re.findall(r"#define OFF_(\w+)\s+(0x[0-9A-Fa-f]+)", hdr)}
+        gen = (PAYLOAD_SRC / "genhooks.py").read_text()
+        for name, key in (("SEL_NB", "NB"), ("SEL_PV", "PREVIEW"), ("SEL_REST", "REST"),
+                          ("SEL_START", "START")):
+            m = re.search(name + r"=SEL_BASE\+(0x[0-9A-Fa-f]+)", gen)
+            self.assertEqual(int(m.group(1), 16), off[key], name)
+        self.assertEqual(off["PREVIEW"] - off["NB"], 21 * 4 + 4)        # u8[21][4], aligned
+        self.assertEqual(off["REST"] - off["PREVIEW"], 21 * 8)
+        self.assertEqual(off["START"] - off["REST"], 21 * 12)
+        self.assertEqual(off["TABLES_END"] - off["START"], 21 * 12)
+        try:
+            art_assets.select_page_code()
+        except Exception as exc:       # no MIPS compiler and nothing built
+            self.skipTest(str(exc))
+        from builder import payload
+        sym = payload.load("s2menu").symbols
+        for name, key in (("sel_nb", "NB"), ("sel_preview", "PREVIEW"), ("sel_rest", "REST"),
+                          ("sel_start", "START")):
+            self.assertEqual(sym[name], 0x807FF000 + off[key], name)
 
     def test_code_region(self):
         doc = json.loads((TABLES / "s2_menu_hooks.json").read_text())["select_page"]
@@ -295,7 +321,7 @@ class SelectPage(unittest.TestCase):
             self.skipTest(str(exc))
         self.assertEqual(len(code), size)
         base = int(doc["code_ram"], 16)
-        for k in range(6):             # fixed entry points: j into the blob
+        for k in (0, 1, 2, 3, 4, 6, 7):    # fixed entry points: j into the blob (+0x28 unused)
             (word,) = struct.unpack_from(">I", code, 8 * k)
             self.assertEqual(word >> 26, 2)
             self.assertTrue(base <= (0x80000000 | (word & 0x03FFFFFF) << 2) < base + size)
