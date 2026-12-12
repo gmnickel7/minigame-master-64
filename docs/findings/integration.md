@@ -122,18 +122,16 @@ menu; it now looks for the menu's gold box in two bands. Not a ROM fault.
   screen after a Stadium 2 game; a session decided by a Stadium 2 game does not
   show Stadium 1's champion ceremony **(N)**. A full Who's the best? match to the
   win target was not run **(N)**; Quit after a game in it **(S)**.
-- **Champion**: a full match to 7 tokens was not run; the human hand pick with
-  a page flip in Champion (L/R now allowed there) and the CPU picker walking to a
-  Stadium 1 game on page 2 were not observed (the runs got roulette picks) **(S)**.
-  The tie-break quiz header for ids 12..20 was proven by s2-guest-host on its
-  test ROM only.
-- **Pause menu / Quit paths** inside guest games (ABORTED status) were not run on
-  the release ROM **(S)** (proven by s2-guest-host / switcher-s1 on their test ROMs).
+- **Champion**: superseded, see "Verification (champ-verify)" below: full
+  matches to 7 and 5 tokens, hand pick from page 2, CPU walk to a Stadium 1
+  game and the tie-break quiz after a Stadium 1 game are now **(E)**.
+- **Pause menu / Quit paths**: superseded, see "Verification (champ-verify)".
 - Stadium 1 sounds never reached by the traces still read unmapped in a release
   build (counter at 0x807FE608, 0 in every run here) **(S)**.
-- No audio check (harness has no audio capture), no console, no second emulator.
-- Harness: four runs died with SIGBUS (exit 135) during emulator start-up, before
-  any output; reruns passed. Seen by fit-64 too. Cause unknown.
+- No audio check (harness has no audio capture), no console. Second emulator
+  (ares): see "Verification (champ-verify)".
+- Harness SIGBUS (exit 135) at start-up: cause found and fixed, see
+  "Verification (champ-verify)".
 
 ## Commands
 
@@ -153,3 +151,131 @@ STADIUM_ROM_DIR=roms python3 -m unittest
 
 `--name` sets the output file names; a savestate of the top menu is cached per
 ROM in DIR (`--no-state` to skip). One emulator per process.
+
+## Verification (champ-verify)
+
+Worker champ-verify, branch `w4/champ-verify`. ROMs: `rel` = `rel4` (SHA-1
+17175a16f19d5d7738e7bbb0f278bbadfdeb45d0) and `rel5` = `rel4` plus the free-play
+Quit change below (39f05b332b18d1d20b0584ecbb013ddaff57994f). Evidence (logs,
+JSON, screenshots, all looked at) under `/home/user/work/scratch/champ-verify/`:
+`e2e/` (target 7), `e2e5/` (target 5), `orig/` (unmodified Stadium 2),
+`quit/`, `rst/`, `wtbq/`, `aresh/`, `sigbus/`. One human on port 1.
+
+### Mini-Game Champion
+
+| Run | Result |
+|---|---|
+| `champ_full --level 1 --hand-s1 --states` (rel, `e2e/cf7b`), target 7 | **(E)** whole match, 13 rounds, 9 Stadium 2 and 4 Stadium 1 games (Rock Harden x2, Snore War x2, all DONE at Kids Club difficulty 1); a COM reached 7 on the board ("gets two coins", "The Champion!", "Please play again!"), coins cleared, menu back on the players screen; no switcher panic |
+| same (rel, `e2e/cf7`), target 7 | **(E)** CPU picker (port 4) walked the cursor to Sushi-Go-Round (id 17, `walk` event, target 17) and, later, to Ekans' Hoop Hurl (id 18); human hand pick R -> page 2 -> Thundering Dynamo (id 16) |
+| `champ_full --level 1 --target 5 --hand-s1 --force-tie` (rel5, `e2e5/cf5b`), target 5 | **(E)** PASS: 5 rounds, 4 Stadium 1 games (Thundering Dynamo, Ekans' Hoop Hurl, Clefairy Says, Sushi-Go-Round), three of them human hand picks from page 2, the match ends at 5 tokens, top menu back |
+| tie-break quiz after a Stadium 1 game (`e2e5/cf5b`, `cf_r1_tie*.png`) | **(E)** with the winners forced to a tie (test injection: `cb->winner` = 1P + port 2 written at `switcher_guest_return_entry`; Stadium 1 itself reported one winner): the quiz runs between exactly those two, header "THUNDERING DYNAMO! First correct answer wins!" from the payload, "COM wins THUNDERING DYNAMO!!", that COM gets the die's coin on the board. (The first try, `e2e5/cf5`, had a natural two-winner result from Thundering Dynamo, overwritten by the injection.) The quiz is its own module, not menu screen 6 |
+| original Stadium 2, same input (`champ_full --orig`, `orig/cforig7`) | **(E)** same end: ceremony -> top -> players screen with coins cleared; ours lands the same way |
+
+Die (ctx+0x218C..F): the first three rolls are identical with the original
+under the same seed and input timing ([3,2,0,1], [1,1,0,1], [4,1,2,1]; then
+the runs diverge because different games are played). The bonus table on the
+board (six faces: 1/1/2/2/3/3 coins, "?" roulette or hand pick alternating) is
+the same picture in both. Who rolls is chosen by a spinning pointer stopped by
+input timing, so the roller differs between the runs **(E, qualitative)**. A
+statistical comparison over many rolls was not done **(N)**.
+
+Tool notes: the coins logged as "after round N" are read before the board
+credits round N (the board adds them a few seconds later); `champ_full` now
+takes the best coin count seen on the board and ends the match when the
+ceremony clears the coins. A 9-token run was not done **(N)**.
+
+### Pause / Quit inside games
+
+| Case | Original's Quit lands | Ours | |
+|---|---|---|---|
+| Stadium 2 free play, native game (`quit --where free --engine s2`) | top menu (pause: Continue / Play a different game / Quit) | top menu | reference |
+| Stadium 1 game from free play (`quit --where free --engine s1`) | — (Stadium 1's pause has Continue / Quit only) | rel4: select screen page 2 (`func_800723FC(0)`); **rel5: top menu**, cb ABORTED native_result 1, Stadium 2 resumed | **(E)** fixed |
+| Stadium 2 Champion, native game (`quit --where champ --engine s2`) | Continue / Quit, "Quit? Yes/No" -> top menu, match over | same | reference |
+| Stadium 1 game in Champion (`quit --where champ --engine s1`, Snore War) | — | top menu, flow 0, cb ABORTED native_result 1 | **(E)** PASS |
+| Stadium 2 game from Who's the best? (`wtbq/probe_wtbq.py`, rel5, Egg Emergency) | original Stadium 1, pause Quit in a Who's the best? game: back to the "Who wants to play?" player screen (`wtbq/s1wtbq_sheet.png`) | the Stadium 2 guest's pause is Continue / Quit + Yes/No; cb ABORTED native_result 1, Stadium 1 resumed, then Stadium 1 starts a new pick ("Selecting first game...") instead of the player screen | **(E)** mismatch, Stadium 1 side |
+
+Fix made (`payload/src/s2/s2_host.c`): ABORTED from a Stadium 1 guest now
+calls the post-game with 1 (native Quit) in free play too, not 0 ("Play a
+different game"). Stadium 1 side (wtb-polish's area, not edited): on ABORTED
+from a Stadium 2 guest, Who's the best? must end the session and return to its
+player screen, as Stadium 1's own Quit does. wtb-polish's branch (aeecad3)
+already returns `S1_CODE_WTB_SETUP` for ABORTED in `s1_wtb_results`; not run
+here **(S)**.
+
+### RESET button (`reset --phase P`, mupen64plus soft reset: PRE-NMI, NMI 0.5 s later)
+
+| Phase | Result |
+|---|---|
+| menu, native Stadium 2 game, after a whole Stadium 1 round trip | **(E)** PASS: control block installed again, two-button top menu, ctx mode 0 flow 0 |
+| Stadium 1 guest game; Who's the best? (Stadium 1 host) | **(E)** FAIL: "EXPANSION PAK REQUIRED" screen. Also on ares (`aresh/reset.out`: never boots back) |
+| same with `--fix-memsize` (the real size written to 0x80000318 before RESET) | **(E)** PASS on mupen (`rst/rs1fix`, `rst/rwtbfix`) and ares (`aresh/reset_fix.out`) |
+| mid-switch (`--phase switch`, `probe_rswitch.py`) | **(N)** emulator hangs: see below |
+
+Cause **(E)**: `boot_engine` writes 0x400000 to `osMemSize` (0x80000318)
+before each engine boot, and Stadium 1 sizes its heap from it
+(`s1_v10.json`). The IPL3 warm-boot path keeps that word, and the installer
+reads it (`osMemSize >> 23`), so a RESET while Stadium 1 is resident takes the
+no-Pak branch. After a round trip the word is 8 MB again (the switcher's
+resume), so RESET on the menu is fine. Proposed fix (switcher / Stadium 1
+payload owners): once Stadium 1 has sized its pools (`Util_InitMainPools`),
+put `cb->real_mem_size` back into 0x80000318, or have the installer trust a
+valid control block on a warm boot. Not changed here (not my files).
+
+Mid-switch: the PRE-NMI arrives while the switcher has interrupts off, so the
+switch completes; Stadium 1 boots, sees the pending PRE-NMI and waits
+(pc 0x80059408); the NMI comes ~60 frames after the press. IPL3 then finds
+SP_PC non-zero and single-steps the RSP (SP_STATUS = 0x41 at 0x800001C0);
+cxd4 does not implement single-step (`SP_STATUS_SSTEP` is defined, never
+used), runs the RSP and never returns: the emulator thread stops (frame
+counter frozen, pc 0x800001C4). An emulator limit, not a ROM finding. A press
+early enough that the NMI lands before the switch is handled by Stadium 2
+(`probe_rsw2.py`: menu back each time). On hardware this case should behave
+like the Stadium 1 guest case (needs the fix above) **(S)**.
+
+### Harness SIGBUS (exit 135) — fixed
+
+Cause **(E)**: cxd4's `InitiateRSP` sizes RDRAM by reading the core's RDRAM
+pointer + k x 2 MB up to 2 GB and catches only SIGSEGV. The core's RDRAM is a
+512 MB block; past it the probe walks through other mappings of the Python
+process, and a page that raises SIGBUS (a file mapped past its end, or a .so
+overwritten in place) kills the process inside `CoreAttachPlugin(RSP)`, the
+line of every recorded traceback (fit-64's campaign log and one live crash
+here). `sigbus/provoke.py` reproduces it on demand. Fixes, both verified:
+`tools/emu-patches/cxd4-probe-sigbus.patch` (probe stops on SIGBUS too,
+applied by `build_emu.sh`), and a 4 MB PROT_NONE guard that `harness.py`
+reserves before `CoreStartup` so the block ends at it (works with unpatched
+builds: 5/5 provoked starts survive, guard placed 20/20;
+`Emulator.probe_guard_ok`). `build_emu.sh` also installs libraries by rename,
+since overwriting a mapped .so SIGBUSes running harnesses. The shared
+`/home/user/work/emu` was not rebuilt (others were using it): rerun
+`tools/build_emu.sh` when it is idle.
+
+### Second emulator: ares (headless)
+
+`tools/build_ares.sh` builds ares 99a40a4 with only the N64 core and no GUI
+(`tools/emu-patches/ares-hidden-ram.patch`: without Vulkan the RDRAM hidden
+bits had no buffer and the first RDRAM write crashed), plus `tools/aresh/`, a
+stdin-driven frontend (run, keys, read, write, pc, shot, reset).
+`tools/ares_e2e.py`:
+
+| Test | Result |
+|---|---|
+| `boot` | **(E-ares)** control block, 8 MB seen, mini-game state 10 by frame 420, Minigame Master page and B back |
+| `s1_round --s1 0,4,8 --level 2` (recompiler) | **(E-ares)** Magikarp's Splash, Thundering Dynamo, Dig! Dig! Dig! at Hard: request, Kids Club difficulty 2, DONE, select screen back |
+| `--interpreter s1_round --s1 2 --level 3` | **(E-ares)** Run, Rattata, Run at Very Hard, same checks |
+| `reset` | **(E-ares)** RESET on the menu PASS; in a guest game FAIL without / PASS with `--fix-memsize` (as on mupen) |
+
+ares models the CPU instruction cache in its interpreter (`cpu.hpp`
+`InstructionCache`) **(S)**; the interpreter round trip passed. No pixels: the
+RDP renderer is parallel-RDP (Vulkan), so checks are RAM only.
+
+### Commands
+
+```
+E="python3 tools/e2e_tests.py --rom OUT/rel.z64 --manifest OUT/rel.json --emu-dir $M64P_EMU_DIR --out DIR"
+$E --name cf7 champ_full --level 1 --hand-s1 [--target 5] [--force-tie] [--states] --max-frames 250000
+$E --rom roms/s2.z64 --name orig champ_full --orig --level 1      # unmodified Stadium 2 reference
+$E quit --where free|champ --engine s1|s2
+$E reset --phase menu|s2game|s1game|switch|wtb|after_s1 [--fix-memsize]
+tools/build_ares.sh DIR ; python3 tools/ares_e2e.py --aresh DIR/build/aresh/aresh --rom OUT/rel.z64 boot|s1_round|reset [--interpreter]
+```
