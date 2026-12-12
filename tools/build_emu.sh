@@ -24,8 +24,14 @@ clone ata4/angrylion-rdp-plus angrylion-rdp-plus
     && git apply "$HERE/emu-patches/core-dma-callback.patch" || echo "note: DMA patch already applied"
   make -C projects/unix -j"$(nproc)" all DEBUGGER=1 OSD=0 VULKAN=0 )
 
-# 2. LLE RSP (the software RDP needs low-level display lists)
-make -C mupen64plus-rsp-cxd4/projects/unix -j"$(nproc)" all
+# 2. LLE RSP (the software RDP needs low-level display lists).  The patch makes
+#    InitiateRSP's RDRAM-size probe (reads every 2 MB past RDRAM until a fault)
+#    stop on SIGBUS as well as SIGSEGV: unpatched, a SIGBUS mapping above the
+#    core's 512 MB block killed the harness at start-up (exit 135, harness.md).
+( cd mupen64plus-rsp-cxd4
+  git apply --check "$HERE/emu-patches/cxd4-probe-sigbus.patch" 2>/dev/null \
+    && git apply "$HERE/emu-patches/cxd4-probe-sigbus.patch" || echo "note: cxd4 patch already applied" )
+make -C mupen64plus-rsp-cxd4/projects/unix -j"$(nproc)" all APIDIR="$EMU/mupen64plus-core/src/api"
 
 # 3. angrylion RDP with a headless output layer instead of OpenGL
 ( cd angrylion-rdp-plus
@@ -39,17 +45,23 @@ make -C mupen64plus-rsp-cxd4/projects/unix -j"$(nproc)" all
   gcc $CF -c $A/plugin/mupen64plus/gfx_m64p.c -o "$O/gfx_m64p.o"
   gcc $CF -c $A/plugin/mupen64plus/msg.c -o "$O/msg.o"
   gcc $CF -c "$HERE/emu-patches/vdac_headless.c" -o "$O/vdac_headless.o"
-  g++ -shared -o "$EMU/mupen64plus-video-angrylion-headless.so" "$O"/*.o -lpthread )
+  g++ -shared -o "$EMU/mupen64plus-video-angrylion-headless.so.new" "$O"/*.o -lpthread
+  mv -f "$EMU/mupen64plus-video-angrylion-headless.so.new" "$EMU/mupen64plus-video-angrylion-headless.so" )
 
 # 4. scripted input plugin
 gcc -O2 -fPIC -shared -I mupen64plus-core/src/api \
-    "$HERE/emu-patches/input_harness.c" -o "$EMU/mupen64plus-input-harness.so"
+    "$HERE/emu-patches/input_harness.c" -o "$EMU/mupen64plus-input-harness.so.new"
+mv -f "$EMU/mupen64plus-input-harness.so.new" "$EMU/mupen64plus-input-harness.so"
 
 # 5. null video plugin for fast runs without pictures
 gcc -O2 -fPIC -shared -I mupen64plus-core/src/api \
-    "$HERE/emu-patches/video_null.c" -o "$EMU/mupen64plus-video-null.so"
+    "$HERE/emu-patches/video_null.c" -o "$EMU/mupen64plus-video-null.so.new"
+mv -f "$EMU/mupen64plus-video-null.so.new" "$EMU/mupen64plus-video-null.so"
 
-cp -f mupen64plus-core/projects/unix/libmupen64plus.so.2.0.0 "$EMU/libmupen64plus.so.2"
-cp -f mupen64plus-rsp-cxd4/projects/unix/mupen64plus-rsp-cxd4*.so "$EMU/mupen64plus-rsp-cxd4.so"
+# Install by rename, never by overwriting in place: a running harness maps
+# these files, and truncating a mapped library kills it with SIGBUS.
+install_lib() { cp -f "$1" "$2.new.$$" && mv -f "$2.new.$$" "$2"; }
+install_lib mupen64plus-core/projects/unix/libmupen64plus.so.2.0.0 "$EMU/libmupen64plus.so.2"
+install_lib "$(ls mupen64plus-rsp-cxd4/projects/unix/mupen64plus-rsp-cxd4*.so | head -1)" "$EMU/mupen64plus-rsp-cxd4.so"
 mkdir -p "$EMU/data" && cp -f mupen64plus-core/data/* "$EMU/data/" 2>/dev/null || true
 echo "built into $EMU:"; ls -1 "$EMU"/*.so*

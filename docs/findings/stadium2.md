@@ -48,8 +48,11 @@ Things learned about method that the next person will want to know:
 2. **The 0x3000000–0x3C00000 span is not streamed audio.** It is the inside of
    file-table archive 7 (0x2D7D000–0x3FD5000, 18.34 MB): 282 uncompressed
    per-species Pokémon models, the analogue of Stadium 1's `pokemon_models` (R,
-   medium). In boot + menu + 12-game traces only its 0x11B0-byte header was read
-   (E). The audio guess does hold for 0x4FB680–0x1550000 (see "Large spans").
+   medium). The direct-launch boot + menu + 12-game traces read only its
+   0x11B0-byte header, but the menu-driven flows read members: the Champion
+   board and the select screen's preview load per-species models from it (E,
+   layout.md). It is in scope and is not reclaimed. The audio guess does hold
+   for 0x4FB680–0x1550000 (see "Large spans").
 
 ## Boot and engine
 
@@ -240,9 +243,12 @@ After a foreign game:
   `cb->winner[]`, then `func_800723FC(2)`: one winner gets the coins the die
   promised and the next die is rolled; a tie or no winner runs the engine's own
   tie-break quiz among the flagged players (or everybody), then coins.
-- ABORTED (Quit from Stadium 1's pause menu): free play → `func_800723FC(0)`
-  (what "Play a different game" does: back to the select screen); Champion →
-  `func_800723FC(1)` (what "Quit" does in a native game: the match ends, top menu).
+- ABORTED (Quit from Stadium 1's pause menu): `func_800723FC(1)`, what "Quit"
+  does in a native game, in free play and Champion alike: back to the top menu
+  (a Champion match ends). Until champ-verify, free play used
+  `func_800723FC(0)` ("Play a different game", back to the select screen);
+  changed so both land where a native game's Quit does (E, e2e `quit`, see
+  integration.md).
 - `s2_award_guard` (0x80072600): the Champion post-game credits the winner's
   Pokémon through a 12-entry per-game pointer table; for 12..20 it would follow a
   null pointer and hang (E). The guard skips the call for ids ≥ 12.
@@ -296,8 +302,9 @@ which does not return. If it does return (no switcher), the stub counts it in
 zooms on A and never returns, E) and sets `next = −1`: the menu comes back.
 Evidence: `s2_tests.py wtb` (cold boot reached with exactly those fields) and
 `wtb --no-switcher` (menu back, a later pick dispatches normally).
-switcher-s1 has to start "Who's the best?" for `cb->mode == 1` (their mode entry
-starts the Kids Club pick-a-game screen today).
+On the release ROM Stadium 1 starts "Who's the best?" for `cb->mode == 1`, and
+Stadium 2 boots back onto the Minigame Master page (`s2_return_menu`;
+integration.md, e2e `wtb`).
 
 ### Tests and commands
 
@@ -394,7 +401,8 @@ start of a match (0x87E08C5C) also clears them. The roulette's `13 − count`
 becomes 22 − played. `s2_cfg_hand_pick_games` limits the COM picker's random
 target to ids the hand-pick screen can reach. 21 needs a select screen that can
 draw ids 12..20: the unmodified screen stops as soon as the roulette reaches 12
-(E). Not yet seen: the roulette landing on 12..20.
+(E). On the release ROM the roulette lands on 12..20 and the CPU picker walks to
+page 2 (E, integration.md: e2e `champion`, `champ_full`).
 
 Tie-break quiz header: text bank 57, entry 617 + game id, at three sites in the
 results module 0x8AB (0x8AB0E390, 0x8AB0E55C, 0x8AB0F64C; `jal get_text`). Entries
@@ -408,7 +416,7 @@ FURRET's). E: "COM wins CLEFAIRY SAYS!!" after a tie on id 13.
 
 | ROM range | What | Evidence |
 |---|---|---|
-| 0x2D7D000–0x3FD5000 | archive 7, Pokémon models | R; header only read in traces |
+| 0x2D7D000–0x3FD5000 | archive 7, Pokémon models | R; members read by the Champion board and select previews (layout.md), kept |
 | 0x4FB680–0x107D810 | audio samples (entropy about 7.9 bits/byte), 11.5 MB never read in traces | R, E (absence) |
 | 0x107D810–0x1550000 | audio samples that the mini-games read sparsely | E |
 
@@ -421,7 +429,8 @@ champion award scenes and the quiz modes will read more.
 
 ## Not known yet
 
-- The meaning of `ret == 1` beyond "Quit" from the pause menu.
+- The meaning of `ret == 1` beyond "Quit" from the pause menu (free play: Quit
+  lands on the top menu, E, integration.md "Pause / Quit").
 - Which die face makes Champion replay the same game; how the champion picks who
   rolls.
 - Name banner, rules text and preview model ids per game on the select screen.
@@ -433,8 +442,8 @@ champion award scenes and the quiz modes will read more.
 ## Not verified
 
 - Anything with Transfer Pak data or the quiz modes.
-- The real switcher with this payload (tests use a stand-in switcher at
-  0x807F0000; switcher-s1 ran its own guest calls against an earlier payload).
-- Champion picking among 21 games end to end (needs select-page's screen).
-- Everything was run on the mupen64plus core only. Nothing was tried on ares,
-  Project64 or hardware.
+- (Done since, see integration.md) the real switcher with this payload, and
+  Champion picking among 21 games end to end, on the release ROM.
+- The tests above ran on the mupen64plus core only. The release ROM's Stadium 1
+  guest round trip has since run on ares too (integration.md, "Second
+  emulator"); nothing on Project64 or hardware.

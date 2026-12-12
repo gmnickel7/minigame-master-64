@@ -1,0 +1,7 @@
+add_executable(aresh aresh.cpp)
+target_include_directories(aresh PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/ares ${CMAKE_SOURCE_DIR}/thirdparty)
+target_compile_definitions(aresh PRIVATE MIA_LIBRARY)
+target_link_libraries(aresh PRIVATE ares::ares ares::mia ares::nall libco)
+if(TARGET chdr-static)
+  target_link_libraries(aresh PRIVATE chdr-static)
+endif()

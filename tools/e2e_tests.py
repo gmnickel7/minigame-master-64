@@ -182,7 +182,14 @@ class Session:
 
     # -- navigation --------------------------------------------------------
     def to_top_menu(self):
-        """Power-on to the two-button top menu (savestate cached per ROM)."""
+        """Power-on to the two-button top menu (savestate cached per ROM).
+        With --orig (the unmodified Stadium 2 as --rom): power-on to its
+        title screen's START prompts, pressed here."""
+        if getattr(self.args, "orig", False):
+            self.emu.run_frames(900)
+            self.emu.press(H.START, after=150)
+            self.emu.press(H.START, after=150)
+            return
         path = self.out / ("top_%s.st" % self.manifest["sha1"][:16])
         if path.exists() and not self.args.no_state:
             self.emu.load_state(str(path))
@@ -240,6 +247,7 @@ class Watch:
         self.s = s
         self.events: list[dict] = []
         self.hash_ram = hash_ram
+        self.force_winner = None          # champ_full --force-tie
         emu = s.emu
         emu.clear_breakpoints()
         emu.add_exec_breakpoint(DISPATCH, self.on_dispatch)
@@ -294,6 +302,12 @@ class Watch:
                 kw["s1_difficulty"] = struct.unpack(">h", e.read(k + K_DIFFICULTY, 2))[0]
                 kw["s1_mode"] = struct.unpack(">h", e.read(k + K_MODE, 2))[0]
             kw["s1_unmapped"] = e.read32(S1_UNMAPPED)
+            if self.force_winner and kw["cb"]["status"] == 3:
+                # test injection: a tie as Stadium 1's result, so that the
+                # Champion post-game has to run its tie-break quiz
+                e.write(CB + C.CB_WINNER, bytes(self.force_winner))
+                kw["forced_winner"] = list(self.force_winner)
+                self.force_winner = None
         self.add("guest_return", **kw)
         return False
 
@@ -778,7 +792,7 @@ def test_wtb_match(args) -> int:
     # Stadium 1's page (for the comparison with the unmodified Stadium 1)
     choices = [H.A, H.A, H.B, 0, H.A | H.D_UP, H.D_LEFT, H.D_RIGHT, H.D_DOWN, H.A,
                H.C_LEFT, H.C_RIGHT, 0] if args.s1_only else None
-    _wtb_setup(s, args.level, args.target, picks[0] if picks else None, orig)
+    _wtb_setup(s, args.level, args.target or 3, picks[0] if picks else None, orig)
     k = _kids(s)
     mode = struct.unpack(">h", emu.read(k + K_MODE, 2))[0] if k else None
     s.check(mode == 1, "Kids Club in Who's the best? mode (K_MODE %s)" % mode)
@@ -894,7 +908,7 @@ def test_wtb_match(args) -> int:
                 s.log("  [%d] stars %s" % (emu.frame, stars))
                 s.shot("m_stars_%02d" % shots)
                 shots += 1
-                if max(stars) >= args.target and not champion:
+                if max(stars) >= (args.target or 3) and not champion:
                     champion = True
                     end_frame = frames
         if champion and ov == 3 and "m_champion" not in " ".join(s.shots):
@@ -907,7 +921,7 @@ def test_wtb_match(args) -> int:
     s.log("  played: %s" % [game_name(g) for g in played])
     s.log("  end-of-game overlay states per game: %s" % flow)
     if orig:
-        s.check(champion, "a player reached the win target %d: stars %s" % (args.target, stars))
+        s.check(champion, "a player reached the win target %d: stars %s" % (args.target or 3, stars))
         return s.finish(args.name or "wtb_match")
     s2_calls = [ev for ev in w.events if ev["kind"] == "guest_call" and ev["cb"]["target"] == 2]
     s2_played = [g for g in played if g < 12]
@@ -942,7 +956,7 @@ def test_wtb_match(args) -> int:
             s.shot("m_back_in_s2")
             s.check(emu.read32(S2_STATE) == 10, "Stadium 2 back in its mini-game menu")
     else:
-        s.check(champion, "a player reached the win target %d: stars %s" % (args.target, stars))
+        s.check(champion, "a player reached the win target %d: stars %s" % (args.target or 3, stars))
         s.check(emu.read32(V_RESULTS_RUNS) >= len(s2_calls), "results runs %d"
                 % emu.read32(V_RESULTS_RUNS))
     return s.finish(args.name or "wtb_match")
@@ -1038,6 +1052,557 @@ def test_champion(args) -> int:
 
 
 # ---------------------------------------------------------------------------
+MENU_FRAG = 0x800CC630 + 0x6E * 8
+
+
+def _sel_page_addr() -> int:
+    """The select blob's `page` variable, from the payload build's map."""
+    try:
+        for line in (REPO / "payload/build/s2menu.map").read_text().splitlines():
+            parts = line.split()
+            if parts[:1] == [".bss.page"]:
+                return int(parts[1], 16)
+    except OSError:
+        pass
+    return 0x807FF950                    # value for the build of 2026-12-12
+
+
+SEL_PAGE = _sel_page_addr()        # loaded {base, size} of menu module 0x87E
+SCREENS = {0: "top", 1: "players", 3: "level/target", 4: "select", 5: "board", 6: "quiz"}
+
+
+def menu_state(emu) -> dict | None:
+    """Menu fragment object (screen id) and select widget, None when the
+    menu module is not loaded."""
+    base = emu.read32(MENU_FRAG)
+    if not 0x80000000 <= base < 0x80400000:
+        return None
+    obj = emu.read32(base + 0x1BA20)
+    if not 0x80000000 <= obj < 0x80400000:
+        return None
+    screen = emu.read32(obj + 0x24)
+    # the select widget: object + 1844 in free play (screen 4); Champion runs
+    # the select inside its board screen (5) with the widget at object + 3420
+    w = obj + (3420 if screen == 5 else 1844)
+    return {"screen": screen, "w_timer": emu.read32(w), "cursor": emu.read32(w + 8),
+            "target": emu.read32(w + 12), "pick_mode": emu.read32(w + 0x174),
+            "port": emu.read32(w + 0x178), "flags": emu.read8(w + 0x18C),
+            "select": emu.read32(w + 0x170) == CTX}
+
+
+def test_champ_full(args) -> int:
+    """Mini-Game Champion played to the end of the match.
+
+    Coin target --target (5..9; the screen's own default 7 when omitted),
+    humans on --humans ports (default 1 = port 0 only).  Between games the
+    tool presses A (board, die, roulette) except when a human picks by hand:
+    then, with --hand-s1, it flips to page 2 (R) and picks the Stadium 1 game
+    in slot --hand-slot (the next unplayed one when that one was played).
+    Logged per round: die values, who picked, how (roulette / hand / COM
+    walk), the game, the winners and the coins.  The match ends when the
+    menu's top screen comes back (or --max-frames)."""
+    s = Session(args)
+    emu = s.emu
+    s.to_top_menu()
+    w = Watch(s, hash_ram=False)
+    if args.force_tie:
+        w.force_winner = [1, 1, 0, 0]
+        s.log("  --force-tie: the first Stadium 1 game's winners become 1P and COM 2 (a tie)")
+    picks: list[dict] = []
+    sym = s.s2sym
+
+    def on_random(e, pc):
+        picks.append({"kind": "com_target", "frame": e.frame, "ra": e.reg("ra")})
+        return False
+
+    def on_record(e, pc):
+        picks.append({"kind": "record", "frame": e.frame, "played": s.ctx()["played"],
+                      "hi": e.read8(sym["s2_played_hi"])})
+        return False
+
+    def on_walk(e, pc):
+        if not picks or picks[-1]["kind"] != "walk":
+            picks.append({"kind": "walk", "frame": e.frame, "target": e.read32(e.reg("a0") + 12)})
+        return False
+
+    if not args.orig:
+        emu.add_exec_breakpoint(sym["s2_champ_random_hook"], on_random)
+        emu.add_exec_breakpoint(sym["s2_champ_record_hook"], on_record)
+        emu.add_exec_breakpoint(sym["s2_champ_com_walk"], on_walk)
+    humans = [int(x) for x in args.humans.split(",")] if args.humans else [0]
+
+    if args.orig:
+        # the unmodified Stadium 2 ROM (--rom): title, map, Mini-Games, then
+        # the four-button menu
+        # Game Pak check, Please Select (its first A is not taken), map,
+        # Mini-Games (found by trial on the harness core)
+        for b, wait in ((H.A, 300), (H.A, 600), (H.D_UP, 200), (H.A, 600), (H.D_UP, 200),
+                        (H.A, 300)):
+            emu.press(b, after=wait)
+        emu.run_frames(200)
+        s.check(emu.read32(S2_STATE) == 10, "original: mini-game menu reached")
+        s.shot("cf_orig_menu")
+        s.keys("D", wait=60)              # MINI-GAME CHAMPION is below PLAY A MINI-GAME
+        s.keys("A", wait=120)
+    else:
+        s.keys("D", wait=110)
+        s.keys("A", wait=140)             # MINIGAME MASTER page
+        s.keys("D", wait=60)
+        s.keys("A", wait=120)             # MINI-GAME CHAMPION: player entry
+    for p in humans:
+        if p != 0:
+            emu.press(H.A, port=p, after=40)  # port p joins
+    s.shot("cf_players")
+    s.keys("D", wait=40)
+    s.keys("A", wait=100)                 # Ready -> COM level
+    moves = (3 - args.level) - 2
+    s.keys(("D" if moves > 0 else "U") * abs(moves), wait=40)
+    s.shot("cf_level")
+    s.keys("A", wait=150)                 # -> coin target
+    target0 = struct.unpack(">i", emu.read(CTX + 0x2188, 4))[0]
+    s.log("coin target screen: ctx+0x2188 = %d" % target0)
+    if args.target:
+        for _ in range(8):
+            t = struct.unpack(">i", emu.read(CTX + 0x2188, 4))[0]
+            if t == args.target:
+                break
+            s.keys("U" if args.target > t else "D", wait=30)
+    s.shot("cf_target")
+    target = struct.unpack(">i", emu.read(CTX + 0x2188, 4))[0]
+    s.check(not args.target or target == args.target, "coin target %d (default %d)" % (target, target0))
+    s.result["target"] = target
+    s.result["target_default"] = target0
+    s.keys("A", wait=120)
+
+    rounds: list[dict] = []
+    frames = 0
+    hand_s1_done = False
+    last_screen = None
+    hand_tries = 0
+    board_best = 0
+    match_over = None
+    quiz_rounds: list[int] = []
+    tie_states: list[int] = []
+    while frames < args.max_frames:
+        since = len(w.events)
+        pk0 = len(picks)
+        got = None
+        info: dict = {"die": None, "picker": None, "how": None}
+        if args.states:
+            emu.save_state(str(s.out / ("%s_r%d.st" % (args.name or "champ_full", len(rounds)))))
+        for i in range(400):
+            m = menu_state(emu)
+            x = s.ctx()
+            if m and m["screen"] == 5 and not m["select"] and i % 6 == 3:
+                s.shot("cf_r%d_board%03d" % (len(rounds), i))
+            if m and m["screen"] != last_screen:
+                s.log("    [%d] screen %s ctx %s" % (emu.frame, SCREENS.get(m["screen"], m["screen"]), x))
+                last_screen = m["screen"]
+                if m["screen"] in (5, 6):
+                    s.shot("cf_r%d_scr%d_%d" % (len(rounds), m["screen"], emu.frame))
+                if m["screen"] == 6 and rounds and (len(rounds) - 1) not in quiz_rounds:
+                    quiz_rounds.append(len(rounds) - 1)
+            if m and m["screen"] == 5:
+                board_best = max(board_best, max(x["coins"]))
+            if m and m["screen"] == 0 and x["flow"] != 2 and rounds:
+                break                     # match over, top menu
+            if (m and m["screen"] in (0, 1) and rounds and board_best
+                    and not any(x["coins"])):
+                # the ceremony ("The Champion!", "Please play again!")
+                # clears the coins and goes back to the players screen
+                match_over = emu.frame
+                break
+            if m and m["select"] and m["screen"] in (4, 5):
+                info["die"] = list(emu.read(CTX + 0x218C, 4))
+                info["hand_flag"] = struct.unpack(">b", emu.read(CTX + 0x218F, 1))[0]
+                info["pick_mode"] = m["pick_mode"]
+                info["picker"] = m["port"]
+                if m["pick_mode"] == 1 and m["port"] in humans and not (m["flags"] & 0x80):
+                    # a human picks by hand
+                    info["how"] = "human hand"
+                    emu.run_frames(40)
+                    s.shot("cf_r%d_hand_start" % len(rounds))
+                    if args.hand_s1 and hand_tries < 3:
+                        hand_tries += 1
+                        for _ in range(6):    # R until the select blob's page is 1
+                            if emu.read32(SEL_PAGE) == 1:
+                                break
+                            s.keys("r", wait=40)
+                        s.check(emu.read32(SEL_PAGE) == 1, "round %d: R turned the hand pick to page 2"
+                                % len(rounds))
+                        s.shot("cf_r%d_hand_page2" % len(rounds))
+                        played = s.ctx()["played"]
+                        hi = emu.read8(sym["s2_played_hi"])
+                        def is_played(gid):
+                            if gid < 15:
+                                return bool(played >> gid & 1)
+                            return bool(played & 0x8000) and bool(hi >> (gid - 15) & 1)
+                        slot = args.hand_slot
+                        for k in range(9):
+                            cand = (args.hand_slot + k) % 9
+                            if not is_played(12 + cand):
+                                slot = cand
+                                break
+                        cur = menu_state(emu)["cursor"]
+                        s.log("    human hand pick: page 2, cursor slot %d -> slot %d (%s), played %04X hi %02X"
+                              % (cur, slot, S1_NAMES[slot], played, hi))
+                        s.keys(_page2_move(cur, slot), wait=40)
+                        s.shot("cf_r%d_hand_cursor" % len(rounds))
+                        info["hand_slot"] = slot
+                    s.keys("A", wait=20)
+                elif m["pick_mode"] == 1 and info["how"] is None:
+                    info["how"] = "com walk"
+                elif m["pick_mode"] == 0 and info["how"] is None:
+                    info["how"] = "roulette"
+            emu.press(H.A, after=20)
+            frames += 24
+            got = next((ev for ev in w.events[since:] if ev["kind"] == "dispatch"
+                        and 0 <= ev["next"] <= 20), None)
+            if got or w.last("panic"):
+                break
+        if got is None and match_over is not None:
+            s.log("match over: coins cleared, %s screen (frame %d), best on the board %d"
+                  % (SCREENS.get(menu_state(emu)["screen"]), match_over, board_best))
+            break
+        if got is None:
+            m = menu_state(emu)
+            if m and m["screen"] == 0 and rounds:
+                s.log("match over: top menu (frame %d)" % emu.frame)
+                break
+            s.check(False, "round %d: a game was dispatched" % len(rounds))
+            s.shot("cf_r%d_stuck" % len(rounds))
+            break
+        g = got["next"]
+        if info["how"] != "human hand":
+            info["how"] = "com walk" if any(p["kind"] == "walk" for p in picks[pk0:]) else "roulette"
+        info.update({"game": g, "name": "S1 " + S1_NAMES[g - 12] if g >= 12 else "S2 %d" % g,
+                     "level": got["ctx"]["level"], "picks": picks[pk0:]})
+        s.log("round %d: game %d (%s) die %s picker %s how %s picks %s" % (
+            len(rounds), g, info["name"], info["die"], info["picker"], info["how"], picks[pk0:]))
+        s.check(got["ctx"]["level"] == args.level, "round %d: level in ctx %d" % (len(rounds), got["ctx"]["level"]))
+        emu.run_frames(200)
+        s.shot("cf_r%d_g%d_instr" % (len(rounds), g))
+        emu.press(H.START, after=60)
+        n = 0
+        while n < 15000:
+            # stop mashing as soon as the menu module is back: B on the
+            # board opens Champion's quit question, which A would confirm
+            s.mash(20, ports=humans)
+            n += 20
+            if any(ev["kind"] == "dispatch" for ev in w.events[w.events.index(got) + 1:]):
+                break
+            if s.cb()["status"] not in (1, 2) and menu_state(emu):
+                break                     # back on the board / quiz / top menu
+            if w.last("panic"):
+                break
+            if n % 1500 == 600:
+                s.shot("cf_r%d_play%02d" % (len(rounds), n // 1500))
+            ret = w.last("guest_return")
+            if ret and ret.get("forced_winner") and ret["frame"] >= got["frame"] and n % 100 == 0:
+                s.shot("cf_r%d_tie%05d" % (len(rounds), n))   # the tie-break, frame by frame
+                st = emu.read32(S2_STATE)
+                if not tie_states or tie_states[-1] != st:
+                    tie_states.append(st)
+        if menu_state(emu) is None and n >= 15000:
+            s.check(False, "round %d: game over within 15000 frames" % len(rounds))
+        frames += n
+        x = s.ctx()
+        info.update({"frames": n, "coins": x["coins"], "played": x["played"]})
+        if g >= 12:
+            ret = next((ev for ev in w.events[since:] if ev["kind"] == "guest_return"), None)
+            info["s1_difficulty"] = ret and ret.get("s1_difficulty")
+            info["winner"] = ret and ret["cb"]["winner"]
+            info["status"] = ret and STATUS.get(ret["cb"]["status"])
+            s.check(ret is not None and ret["cb"]["status"] == 3,
+                    "round %d: Stadium 1 game came back DONE (winner %s)" % (len(rounds), info["winner"]))
+            if ret is not None:
+                s.check(ret.get("s1_difficulty") == args.level, "round %d: Stadium 1 difficulty %s"
+                        % (len(rounds), ret.get("s1_difficulty")))
+        s.log("  after round %d: coins %s (before its award on the board), played %04X" % (len(rounds), x["coins"], x["played"]))
+        rounds.append(info)
+        if w.last("panic"):
+            break
+    # the end: ceremony and the top menu
+    for i in range(6):
+        emu.run_frames(120)
+        s.shot("cf_end_%d" % i)
+        m = menu_state(emu)
+        if m and m["screen"] in (0, 1):
+            break
+        emu.press(H.A, after=20)
+    x = s.ctx()
+    m = menu_state(emu)
+    s.result.update({"rounds": rounds, "events": w.events, "picks": picks, "ctx_end": x, "menu_end": m})
+    s.log("end: ctx %s menu %s" % (x, m))
+    s.check(not w.last("panic"), "no switcher panic")
+    s.result["match_over"] = match_over
+    s.result["quiz_rounds"] = quiz_rounds
+    s.result["board_best"] = board_best
+    s.check(m is not None and m["screen"] in (0, 1),
+            "back on the menu after the match (%s screen)" % (m and SCREENS.get(m["screen"])))
+    best = max([board_best] + [max(r["coins"]) for r in rounds if r["coins"]])
+    s.check(best >= target, "a player reached the coin target (%d >= %d)" % (best, target))
+    if args.force_tie:
+        tie = next((i for i, r in enumerate(rounds) if r["game"] >= 12), None)
+        # the quiz is its own module (not the menu's screen 6): judged from
+        # the cf_r<N>_tie* screenshots; the S2 states passed are logged
+        s.log("  forced tie in round %s: S2 states after the return %s, menu quiz screen in rounds %s"
+              % (tie, tie_states, quiz_rounds))
+        s.result["tie_states"] = tie_states
+    s1 = [r for r in rounds if r["game"] >= 12]
+    s.check(bool(s1) and len(s1) < len(rounds), "both engines' games played (%d Stadium 1 of %d)"
+            % (len(s1), len(rounds)))
+    if args.hand_s1:
+        s.check(any(r.get("how") == "human hand" and r["game"] >= 12 for r in rounds),
+                "a human hand pick took a Stadium 1 game from page 2")
+    return s.finish(args.name or "champ_full")
+
+
+# ---------------------------------------------------------------------------
+STICK_DOWN = H.stick(0, -80)
+
+
+def _pause_quit(s: Session, engine: str, champion: bool, tag: str):
+    """Open the running game's pause menu and choose Quit.
+    Stadium 1: START -> Continue / Quit (the stick moves), A.
+    Stadium 2 free play: START -> Continue / Play a different game / Quit.
+    Stadium 2 Champion: START -> Continue / Quit, then a yes/no question."""
+    emu = s.emu
+    emu.press(H.START, after=60)
+    s.shot(tag + "_pause")
+    if engine == "s1":
+        emu.press(STICK_DOWN, hold=8, after=40)
+    else:
+        emu.press(H.D_DOWN, after=40)
+        if not champion:
+            emu.press(H.D_DOWN, after=40)
+    s.shot(tag + "_pause_quit")
+    emu.press(H.A, after=60)
+    s.shot(tag + "_after_A")
+    if engine == "s2" and champion:
+        for i in range(3):                # the confirmation (cursor -> Yes)
+            m = menu_state(emu)
+            if m is not None:
+                break
+            if i == 0:
+                emu.press(H.D_UP, after=30)
+                s.shot(tag + "_confirm")
+            emu.press(H.A, after=60)
+            s.shot(tag + "_confirm_A%d" % i)
+
+
+def _landing(s: Session, w: Watch, since: int, frames: int = 1500) -> dict:
+    emu = s.emu
+    for _ in range(frames // 30):
+        emu.run_frames(30)
+        if s.cb()["status"] in (1, 2):
+            continue
+        m = menu_state(emu)
+        if m is not None and emu.read32(S2_STATE) == 10:
+            break
+    emu.run_frames(150)
+    m = menu_state(emu)
+    x = s.ctx()
+    return {"screen": m and SCREENS.get(m["screen"], m["screen"]), "menu": m, "ctx": x,
+            "page": emu.read32(SEL_PAGE), "cb": s.cb(),
+            "dispatches": [ev["next"] for ev in w.events[since:] if ev["kind"] == "dispatch"]}
+
+
+def test_quit(args) -> int:
+    """Pause -> Quit inside a game: --where free|champ, --engine s1|s2 (s2 =
+    a native Stadium 2 game, the reference).  Logs where the ROM lands."""
+    s = Session(args)
+    emu = s.emu
+    s.to_top_menu()
+    w = Watch(s, hash_ram=False)
+    champion = args.where == "champ"
+    tag = "q_%s_%s" % (args.where, args.engine)
+    if not champion:
+        _enter_free_play(s, 1)
+        emu.run_frames(60)
+        if args.engine == "s1":
+            s.keys("r", wait=100)
+            s.keys(_page2_move(select_cursor(s), args.hand_slot % 9), wait=40)
+        emu.press(H.A, after=10)
+    else:
+        s.keys("D", wait=110)
+        s.keys("A", wait=140)
+        s.keys("D", wait=60)
+        s.keys("A", wait=120)
+        s.keys("D", wait=40)
+        s.keys("A", wait=100)
+        s.keys("A", wait=150)             # Normal
+        s.keys("A", wait=120)             # 7 coins
+    # until a game of the wanted engine is running (Champion: play the
+    # others out)
+    target = None
+    for rnd in range(12):
+        since = len(w.events)
+        got = None
+        for i in range(400):
+            emu.press(H.A, after=20)
+            got = next((ev for ev in w.events[since:] if ev["kind"] == "dispatch"
+                        and 0 <= ev["next"] <= 20), None)
+            if got:
+                break
+        if got is None:
+            s.check(False, "a game was dispatched")
+            return s.finish(args.name or tag)
+        eng = "s1" if got["next"] >= 12 else "s2"
+        s.log("round %d: game %d (%s)" % (rnd, got["next"], eng))
+        if eng == args.engine:
+            target = got
+            break
+        emu.run_frames(200)
+        emu.press(H.START, after=60)
+        for _ in range(750):
+            s.mash(20)
+            if s.cb()["status"] not in (1, 2) and menu_state(emu):
+                break
+    if target is None:
+        s.check(False, "no %s game came up" % args.engine)
+        return s.finish(args.name or tag)
+    since = w.events.index(target)
+    x0 = s.ctx()
+    if args.engine == "s1":
+        for _ in range(100):
+            if s.cb()["status"] == 2:
+                break
+            emu.run_frames(10)
+        emu.run_frames(240)
+    else:
+        emu.run_frames(330)
+    s.shot(tag + "_instr")
+    emu.press(H.START, after=300)         # past the instructions, play a bit
+    s.shot(tag + "_play")
+    _pause_quit(s, args.engine, champion, tag)
+    land = _landing(s, w, since)
+    s.shot(tag + "_landed")
+    emu.run_frames(200)
+    s.shot(tag + "_landed2")
+    s.result.update({"game": target["next"], "ctx_before": x0, "landing": land, "events": w.events})
+    s.log("  landed: screen %s page %s ctx %s cb status %s native_result %s dispatches %s"
+          % (land["screen"], land["page"], land["ctx"], STATUS.get(land["cb"]["status"]),
+             land["cb"]["native_result"], land["dispatches"]))
+    if args.engine == "s1":
+        ret = next((ev for ev in w.events[since:] if ev["kind"] == "guest_return"), None)
+        s.check(ret is not None and ret["cb"]["status"] == 4, "Stadium 1 returned ABORTED (%s)"
+                % (ret and STATUS.get(ret["cb"]["status"])))
+        s.check(any(ev["kind"] == "resumed" for ev in w.events[since:]), "Stadium 2 resumed")
+    s.check(not w.last("panic"), "no switcher panic")
+    if args.expect:
+        s.check(land["screen"] == args.expect, "landed on the %s screen (%s)" % (args.expect, land["screen"]))
+    return s.finish(args.name or tag)
+
+
+# ---------------------------------------------------------------------------
+def test_reset(args) -> int:
+    """The console's RESET button (mupen64plus soft reset: PRE-NMI, NMI half a
+    second later, the PIF boots the cartridge again with RDRAM kept) at
+    --phase: menu (select screen), s2game (native Stadium 2 game), s1game
+    (Stadium 1 guest game), switch (inside switcher_guest_call, --delay
+    frames after its entry), wtb (Stadium 1 host in Who's the best?).
+    Then: the ROM must come back to the two-button menu, and (--after-s1) a
+    Stadium 1 game from page 2 must still make the round trip."""
+    s = Session(args)
+    emu = s.emu
+    s.to_top_menu()
+    w = Watch(s, hash_ram=False)
+    ph = args.phase
+    if ph == "wtb":
+        s.keys("D", wait=110)
+        s.keys("A", wait=140)
+        s.keys("A", wait=700)             # WHO'S THE BEST? -> Stadium 1 player screen
+        s.keys("A", wait=120)
+        s.keys("A", wait=120)
+        s.keys("A", wait=300)
+    else:
+        _enter_free_play(s, 1)
+        emu.run_frames(60)
+        if ph == "s2game":
+            emu.press(H.A, after=330)
+            emu.press(H.START, after=300)
+        elif ph in ("s1game", "switch"):
+            s.keys("r", wait=100)
+            s.keys(_page2_move(select_cursor(s), 0), wait=40)
+            if ph == "switch":
+                hit = []
+                emu.add_exec_breakpoint(s.sym["switcher_guest_call_entry"],
+                                        lambda e, pc: hit.append(e.frame) or True)
+                emu.press(H.A, after=0)
+                r = emu.run_frames(600)
+                s.check(isinstance(r, tuple), "stopped at switcher_guest_call entry (%s)" % (r,))
+                emu.clear_breakpoints()
+                w = Watch(s, hash_ram=False)
+                emu.run_frames(max(1, args.delay))
+            else:
+                emu.press(H.A, after=10)
+                for _ in range(100):
+                    if s.cb()["status"] == 2:
+                        break
+                    emu.run_frames(10)
+                emu.run_frames(240)
+                emu.press(H.START, after=200)
+        elif ph == "after_s1":
+            # a whole Stadium 1 round trip, then RESET on the select screen
+            s.keys("r", wait=100)
+            s.keys(_page2_move(select_cursor(s), 0), wait=40)
+            emu.press(H.A, after=10)
+            for _ in range(100):
+                if s.cb()["status"] == 2:
+                    break
+                emu.run_frames(10)
+            emu.run_frames(240)
+            emu.press(H.START, after=200)
+            n = 0
+            while n < 12000 and not (s.cb()["status"] not in (1, 2) and menu_state(emu)):
+                s.mash(20)
+                n += 20
+            emu.run_frames(200)
+            s.check(s.cb()["status"] == 3 and menu_state(emu) is not None,
+                    "Stadium 1 round trip done, menu back (cb %s)" % STATUS.get(s.cb()["status"]))
+    s.result["memsize_before"] = emu.read32(0x80000318)
+    s.log("  osMemSize word before RESET: %08X" % s.result["memsize_before"])
+    if args.fix_memsize:
+        # what the proposed fix does: the real size back in osMemSize once
+        # the engine has sized its heap
+        emu.write(0x80000318, struct.pack(">I", s.cb()["real_mem"]))
+        s.log("  --fix-memsize: osMemSize word set to %08X" % s.cb()["real_mem"])
+    s.shot("reset_before_%s" % ph)
+    s.result["cb_before"] = cb0 = s.cb()
+    s.log("  before RESET (frame %d): cb role %d status %s target %d switches %d"
+          % (emu.frame, cb0["role"], STATUS.get(cb0["status"]), cb0["target"], cb0["switches"]))
+    emu.reset(hard=False)
+    states = []
+    for i in range(30):
+        emu.run_frames(30)
+        states.append(emu.read32(S2_STATE))
+        if i in (2, 8, 16):
+            s.shot("reset_after_%s_%d" % (ph, i))
+    s.shot("reset_after_%s_end" % ph)
+    c = s.cb()
+    m = menu_state(emu)
+    x = s.ctx()
+    s.result.update({"cb_after": c, "menu_after": m, "ctx_after": x, "states": states})
+    s.log("  after RESET: states %s cb role %d status %s switches %d last_error %X menu %s ctx %s"
+          % (sorted(set(states)), c["role"], STATUS.get(c["status"]), c["switches"], c["last_error"], m, x))
+    s.check(c["magic"] == C.MAGIC, "control block installed again (magic %08X)" % c["magic"])
+    s.check(states[-1] == 10 and m is not None and m["screen"] == 0,
+            "back on the two-button top menu (state %d, screen %s)" % (states[-1], m and m["screen"]))
+    s.check(x["mode"] & 1 == 0 and x["flow"] == 0, "menu on its first page, no game flow (mode %d flow %d)"
+            % (x["mode"], x["flow"]))
+    s.check(not w.last("panic"), "no switcher panic")
+    if args.after_s1:
+        _enter_free_play(s, 1)
+        emu.run_frames(90)
+        s.keys("r", wait=100)
+        s.result["games"] = []
+        _s1_round(s, w, 1, select_cursor(s), 1, 0)
+    s.result["events"] = w.events
+    return s.finish(args.name or "reset_" + ph)
+
+
+# ---------------------------------------------------------------------------
 def test_nopak(args) -> int:
     s = Session(args, rdram_mb=4)
     emu = s.emu
@@ -1060,6 +1625,7 @@ def test_nopak(args) -> int:
 
 TESTS = {"boot": test_boot, "free": test_free, "champion": test_champion, "wtb": test_wtb,
          "wtb_play": test_wtb_play, "wtb_match": test_wtb_match,
+         "champ_full": test_champ_full, "reset": test_reset, "quit": test_quit,
          "nopak": test_nopak}
 
 
@@ -1081,12 +1647,28 @@ def main() -> int:
     ap.add_argument("--keep-going", action="store_true", help="wtb_play: do not stop after "
                     "the first Stadium 2 game")
     ap.add_argument("--picks", help="wtb_match: forced picks, e.g. s2:10,s1:7 (debug-trigger builds)")
-    ap.add_argument("--target", type=int, default=3, help="wtb_match: win target")
     ap.add_argument("--quit-after", type=int, default=0, help="wtb_match: Quit after game N")
-    ap.add_argument("--orig", action="store_true", help="wtb_match: --rom is the unmodified "
-                    "Stadium 1 (any manifest; power-on through its own menus)")
     ap.add_argument("--s1-only", action="store_true", help="wtb_match: no page flips in the "
                     "mashed input")
+    ap.add_argument("--target", type=int, help="champ_full: coin target 5..9; wtb_match: win target (default 3)")
+    ap.add_argument("--humans", help="champ_full: human ports, comma separated (default 0)")
+    ap.add_argument("--hand-s1", action="store_true", help="champ_full: a human hand pick "
+                    "flips to page 2 and takes a Stadium 1 game")
+    ap.add_argument("--hand-slot", type=int, default=4, help="champ_full: page-2 slot to pick")
+    ap.add_argument("--phase", default="menu", choices=["menu", "s2game", "s1game", "switch", "wtb", "after_s1"],
+                    help="reset: when RESET is pressed")
+    ap.add_argument("--delay", type=int, default=5, help="reset --phase switch: frames after entry")
+    ap.add_argument("--after-s1", action="store_true", help="reset: then a Stadium 1 round trip")
+    ap.add_argument("--where", default="free", choices=["free", "champ"], help="quit: mode")
+    ap.add_argument("--engine", default="s1", choices=["s1", "s2"], help="quit: whose game")
+    ap.add_argument("--expect", help="quit: screen name the ROM must land on (top, select, players...)")
+    ap.add_argument("--states", action="store_true", help="champ_full: savestate per round")
+    ap.add_argument("--force-tie", action="store_true",
+                    help="champ_full: make the first Stadium 1 game a tie (1P and port 2) to reach the quiz")
+    ap.add_argument("--fix-memsize", action="store_true",
+                    help="reset: put the real RAM size in osMemSize before RESET (proposed fix)")
+    ap.add_argument("--orig", action="store_true", help="champ_full / wtb_match: --rom is the unmodified "
+                    "Stadium 2 / Stadium 1 (reference run; --manifest still names a built ROM's manifest)")
     ap.add_argument("test", choices=sorted(TESTS))
     args = ap.parse_args()
     return TESTS[args.test](args)
