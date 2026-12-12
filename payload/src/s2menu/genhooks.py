@@ -159,12 +159,16 @@ hook(
 hook(
     "menu_input_back",
     0x87E02358,
-    "lb $t2,644($s0)\n jal 0x87e13688\n li $t1,4\n beqz $v0,.+0xa4\n srlv $t1,$t1,$t2",
+    "lb $t2,644($s0)\n jal 0x87e13688\n li $t1,2\n and $v0,$v0,$t2\n beqz $v0,.+0xa0\n"
+    " li $a0,3\n jal 0x800226c0\n sw $t1,52($sp)\n b .+0x90\n nop",
     (
-        "top menu: B returns code 4 (leave) on the top page and 2 (change page) on the Minigame "
-        "Master page: 4 >> page"
+        "top menu: B does nothing on the top page (stock Stadium 2 left for the main menu, "
+        "which is gone); on the Minigame Master page it returns 2 (change page) and plays the "
+        "B sound. "
+        "0x87e13688 only uses t6 and v0, so t2 (the page) survives the call"
     ),
-    E,
+    "emulator: B on the top page leaves the screen as it is; B on the Minigame Master page "
+    "goes back to the top page (docs/findings/ui.md)",
 )
 hook(
     "menu_exit_code",
@@ -257,6 +261,7 @@ SEL_INIT, SEL_ICON, SEL_FADE, SEL_NAMES, SEL_RESET, SEL_CLEAR = (
     SEL_BASE + o for o in (0, 8, 0x10, 0x18, 0x20, 0x28)
 )
 SEL_NB = SEL_BASE + 0x40
+SEL_NB_HAND = 0x807FBF00  # control_block.h: left/right wrap within the row
 SEL_PV = SEL_BASE + 0x98
 SEL_REST = SEL_BASE + 0x140
 SEL_START = SEL_BASE + 0x23C
@@ -463,8 +468,9 @@ hook(
 hook(
     "sel_nb_hand",
     0x87E076F0,
-    f"lui $t8,0x{hi(SEL_NB):x}\n addiu $t8,$t8,{lo(SEL_NB)}",
-    S + "hand pick reads the 21-entry neighbour table from the blob",
+    f"lui $t8,0x{hi(SEL_NB_HAND):x}\n addiu $t8,$t8,{lo(SEL_NB_HAND)}",
+    S + "hand pick reads the 21-entry hand neighbour table (left/right wrap within the row; "
+    "filled by the blob)",
     P,
 )
 hook(

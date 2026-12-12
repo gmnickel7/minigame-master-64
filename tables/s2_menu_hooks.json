@@ -93,12 +93,12 @@
     },
     {
       "name": "menu_input_back",
-      "what": "top menu: B returns code 4 (leave) on the top page and 2 (change page) on the Minigame Master page: 4 >> page",
-      "confirmed": "emulator: two-button pages shown and navigated on a patched scratch ROM (docs/findings/ui.md)",
+      "what": "top menu: B does nothing on the top page (stock Stadium 2 left for the main menu, which is gone); on the Minigame Master page it returns 2 (change page) and plays the B sound. 0x87e13688 only uses t6 and v0, so t2 (the page) survives the call",
+      "confirmed": "emulator: B on the top page leaves the screen as it is; B on the Minigame Master page goes back to the top page (docs/findings/ui.md)",
       "vaddr": "0x87E02358",
       "segment": "menu",
-      "expect": ["0x00000000", "0x0DF84DA2", "0x00000000", "0x10400028", "0x24090004"],
-      "replace": ["0x820A0284", "keep", "0x24090004", "keep", "0x01494806"]
+      "expect": ["0x00000000", "0x0DF84DA2", "0x00000000", "0x10400028", "0x24090004", "0xAFA90034", "0x0C0089B0", "0x24040003", "0x10000023", "0x00000000"],
+      "replace": ["0x820A0284", "keep", "0x24090002", "0x004A1024", "0x10400027", "0x24040003", "keep", "0xAFA90034", "keep", "keep"]
     },
     {
       "name": "menu_exit_code",
@@ -300,12 +300,12 @@
     },
     {
       "name": "sel_nb_hand",
-      "what": "select screen (21 games): hand pick reads the 21-entry neighbour table from the blob",
+      "what": "select screen (21 games): hand pick reads the 21-entry hand neighbour table (left/right wrap within the row; filled by the blob)",
       "confirmed": "emulator: release ROM, real presses: all 21 slots shown, reached and launched (docs/findings/ui.md, integration.md)",
       "vaddr": "0x87E076F0",
       "segment": "menu",
       "expect": ["0x3C1887E2", "0x27189B7C"],
-      "replace": ["0x3C188080", "0x2718F040"]
+      "replace": ["0x3C188080", "0x2718BF00"]
     },
     {
       "name": "sel_reset_start",
