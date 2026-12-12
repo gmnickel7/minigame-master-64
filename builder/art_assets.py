@@ -47,7 +47,8 @@ def menu_assets(s2: bytes) -> list[Asset]:
     ]
 
 
-def install(image: bytearray, asset: Asset, rom_offset: int, base: int = 0) -> None:
+def install(image: bytearray, asset: Asset, rom_offset: int, base: int = 0,
+            wrap: bool = False) -> None:
     """Store `asset` at `rom_offset` of the output image and repoint its
     directory entry.  `base` is where Stadium 2's ROM offset 0 sits in the
     image.  The engine computes archive start + offset, so the data must not
@@ -55,7 +56,8 @@ def install(image: bytearray, asset: Asset, rom_offset: int, base: int = 0) -> N
     if rom_offset % 16:
         raise sprites.SpriteError("menu assets must be 16-byte aligned")
     image[rom_offset:rom_offset + len(asset.data)] = asset.data
-    sprites.repoint_entry(image, base + asset.archive_rom, asset.entry, rom_offset, len(asset.data))
+    sprites.repoint_entry(image, base + asset.archive_rom, asset.entry, rom_offset, len(asset.data),
+                          wrap=wrap)
 
 
 # -- select screen, second page ------------------------------------------------
