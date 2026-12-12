@@ -745,28 +745,51 @@ def test_wtb_s2(args) -> int:
     s.check(c["role"] == C.CB_ROLE_GUEST_CALL and c["host"] == C.ENGINE_S1 and c["target"] == C.ENGINE_S2
             and c["native"] == game and c["diff"] == 1 and c["ports"] == [1, 2, 2, 2],
             "guest call for Stadium 2 game %d, ports human/COM from the Kids Club, difficulty index 1" % game)
+    seen: dict = {}
+
+    def on_select(e, pc):
+        # The game-select module is loaded again (a0 = its module slot):
+        # this is after the stars were given.
+        if e.reg("a0") == F39 and "resume" in marks and "sel" not in seen:
+            seen["sel"] = _wtb_state(s)
+            seen["cb"] = s.cb()
+        return False
+    emu.add_exec_breakpoint(0x80004454, on_select)
     s.boot_to_menu()
     s.shot("wtb_s2_1_s2_guest")
     s.command(0x400)                          # fake: port 1 won
-    s.pick_game()
+    s.pick_until(lambda: "resume" in marks)
+    s.command(0x800 | 0xFF)                   # next random pick: keep Stadium 1's
     emu.run_frames(200)
-    emu.clear_breakpoints()
     s.shot("wtb_s2_2_resumed")
-    for i in range(6):
+    for i in range(8):
         emu.run_frames(100)
         s.shot("wtb_s2_3_next_%d" % i)
-    c, w = s.cb(), _wtb_state(s)
+        if "sel" in seen and s.st()["cmd"] == 0:
+            break
+    emu.clear_breakpoints()
+    w, c = seen.get("sel", {}), seen.get("cb", {})
+    s.log("  at the next select screen:", w)
     s.log("  control block:", c)
-    s.log("  kids club:", w)
     s.check("park" in marks and "resume" in marks and marks["park"] == marks["resume"],
             "low 4 MB identical at park and at resume")
-    s.check(c["role"] == C.CB_ROLE_MODE_ENTRY and c["target"] == C.ENGINE_S1,
+    s.check(c.get("role") == C.CB_ROLE_MODE_ENTRY and c.get("target") == C.ENGINE_S1,
             "mode-entry request restored after the guest call")
     s.check(w.get("stars") == [1, 0, 0, 0], "port 1 got a star (%s)" % w.get("stars"))
     s.check(w.get("picker") in (1, 2, 3), "fewest-stars player picks next (port %s)" % w.get("picker"))
-    s.check(w["vars"]["s2_games"] == 1 and w["vars"]["last_s2"] == 3 and (w["vars"]["played21"] >> game) & 1,
-            "payload counted the Stadium 2 game (%s)" % w["vars"])
-    s.check(_f39_state(s) in (0, 5, 6), "game-select screen is running again (state %d)" % _f39_state(s))
+    v = w.get("vars", {})
+    s.check(v.get("s2_games") == 1 and v.get("last_s2") == 3 and (v.get("played21", 0) >> game) & 1,
+            "payload counted the Stadium 2 game (%s)" % v)
+    # The computer picker's choice stays a Stadium 1 game (forced), which the launcher runs.
+    for _ in range(40):
+        if emu.read32(G_FRAGMENTS + 8 * F39) == 0 or _f39_state(s) == -99:
+            break
+        emu.run_frames(30)
+    emu.run_frames(300)
+    s.shot("wtb_s2_4_s1_game")
+    st = s.st()
+    s.check(st["calls"] == 1 and s.cb()["switches"] == 2 and s.cb()["role"] == C.CB_ROLE_MODE_ENTRY,
+            "no further engine switch: the computer's Stadium 1 pick runs in Stadium 1")
     return s.finish("wtb_s2")
 
 
