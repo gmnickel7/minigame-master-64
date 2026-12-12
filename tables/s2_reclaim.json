@@ -19,7 +19,7 @@
    "referenced_by": [
     "loader call sites in other modes' code"
    ],
-   "read_by_out_of_scope_runs": false
+   "read_by_out_of_scope_runs": true
   },
   {
    "start": "0x10f9c0",
@@ -31,7 +31,7 @@
    "referenced_by": [
     "loader call sites in other modes' code"
    ],
-   "read_by_out_of_scope_runs": false
+   "read_by_out_of_scope_runs": true
   },
   {
    "start": "0x120260",
@@ -127,7 +127,7 @@
    "referenced_by": [
     "loader call sites in other modes' code"
    ],
-   "read_by_out_of_scope_runs": false
+   "read_by_out_of_scope_runs": true
   },
   {
    "start": "0x165c50",
@@ -391,7 +391,7 @@
    "referenced_by": [
     "loader call sites in other modes' code"
    ],
-   "read_by_out_of_scope_runs": false
+   "read_by_out_of_scope_runs": true
   },
   {
    "start": "0x357d20",
@@ -708,7 +708,7 @@
     "bank table entry 8 at ROM 0x86fc0 (boot segment data, left unchanged)",
     "font 8 (bank field)"
    ],
-   "read_by_out_of_scope_runs": false
+   "read_by_out_of_scope_runs": true
   },
   {
    "start": "0x1095760",
