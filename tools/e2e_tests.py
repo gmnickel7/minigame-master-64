@@ -58,6 +58,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "tools"))
 
 import harness as H                      # noqa: E402
+from audio_trace import AudioTrace       # noqa: E402
 from builder import control_block as C   # noqa: E402
 
 CB = C.CONTROL_BLOCK_ADDR
@@ -147,7 +148,13 @@ class Session:
         self.manifest = json.loads(Path(args.manifest).read_text())
         self.sym = {k: int(v, 16) for k, v in self.manifest["symbols"].items()}
         self.s2sym = {k: int(v, 16) for k, v in self.manifest.get("s2_symbols", {}).items()}
+        self.atrace = None
+        if getattr(args, "audio", False):
+            emu_kwargs["audio"] = str(self.out / ((args.name or args.test) + ".wav"))
         self.emu = H.Emulator(args.rom, emu_dir=args.emu_dir, **emu_kwargs)
+        if getattr(args, "audio", False):
+            self.atrace = AudioTrace(self.emu, rom_path=args.rom,
+                                     manifest=None if getattr(args, "orig", False) else self.manifest)
         self.shots: list[str] = []
         self.failures: list[str] = []
         self.log_lines: list[str] = []
@@ -285,7 +292,12 @@ class Session:
         self.result["failures"] = self.failures
         self.result["pass"] = not self.failures
         (self.out / (name + ".json")).write_text(json.dumps(self.result, indent=1, default=str))
-        self.emu.close()
+        self.emu.close()               # also writes the WAV
+        if self.atrace:
+            summ = self.atrace.write(str(self.out), name)
+            print("audio: %s, calls %s, %d of %d frames silent, %d Stadium 2 reads in "
+                  "reclaimed spans" % (summ.get("wav"), summ["calls"], summ.get("silent_frames", 0),
+                                       summ.get("frames", 0), len(summ.get("s2_reads_in_reclaimed", []))))
         print("%s: %s" % (name, "PASS" if not self.failures else "FAIL: " + "; ".join(self.failures)))
         return 1 if self.failures else 0
 
@@ -410,6 +422,8 @@ class Watch:
         self.force_winner = None          # champ_full --force-tie
         emu = s.emu
         emu.clear_breakpoints()
+        if s.atrace:
+            s.atrace.install()
         emu.add_exec_breakpoint(DISPATCH, self.on_dispatch)
         emu.add_exec_breakpoint(s.sym["switcher_guest_call_entry"], self.on_call)
         emu.add_exec_breakpoint(s.sym["switcher_mark_parked"], self.on_parked)
@@ -427,6 +441,8 @@ class Watch:
         ev = {"kind": kind, "frame": self.s.emu.frame}
         ev.update(kw)
         self.events.append(ev)
+        if self.s.atrace and not (kind == "dispatch" and kw.get("next") == -1):
+            self.s.atrace.mark(kind if kind != "dispatch" else "dispatch %s" % kw.get("next"))
         if kind != "dispatch" or kw.get("next") not in (-1,):
             self.s.log("    [%d] %s %s" % (ev["frame"], kind, kw if kw else ""))
         return ev
@@ -1091,6 +1107,8 @@ def test_wtb_match(args) -> int:
     w = Watch(s)
     if orig:
         emu.clear_breakpoints()           # the payload's addresses mean nothing there
+        if s.atrace:
+            s.atrace.install()
     else:
         emu.add_exec_breakpoint(s.sym["s1_wtb_results"],
                                 lambda e, pc: (w.add("s1_results"), False)[1])
@@ -2098,6 +2116,9 @@ def main() -> int:
     ap.add_argument("--name", help="name of the log/json/sheet files")
     ap.add_argument("--no-state", action="store_true", help="do not use a cached savestate")
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--audio", action="store_true", help="capture what is played to NAME.wav, "
+                    "per-frame RMS to NAME_audio.tsv and every sound/song request of both "
+                    "engines to NAME_calls.tsv (tools/audio_trace.py)")
     ap.add_argument("--keep-going", action="store_true", help="wtb_play: do not stop after "
                     "the first Stadium 2 game")
     ap.add_argument("--picks", help="wtb_match: forced picks, e.g. s2:10,s1:7 (debug-trigger builds)")

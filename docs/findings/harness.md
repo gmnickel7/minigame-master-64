@@ -21,8 +21,12 @@ The script clones and builds:
 | Video | angrylion-rdp-plus core, software renderer | `emu-patches/vdac_headless.c` replaces the OpenGL output with an in-memory frame |
 | Fast video | `emu-patches/video_null.c` | draws nothing, completes RDP lists and raises the DP interrupt |
 | Input | `emu-patches/input_harness.c` | four pads, state set from Python |
+| Audio capture | `emu-patches/audio_capture.c` | writes what the audio interface plays to a WAV, per-frame RMS and peak; optional (`audio=`) |
 
-Audio uses the core's built-in dummy output. There is no audio capture yet.
+Without `audio=` the core's built-in dummy audio output is used.
+`tools/build_emu.sh --plugins [DIR]` rebuilds only the small plugins (input,
+null video, audio capture) into an existing emulator directory, installing by
+rename; `PLUGINS=audio_capture tools/build_emu.sh --plugins DIR` builds just one.
 
 ## Use
 
@@ -47,7 +51,49 @@ with Emulator("roms/s2.z64", emu_dir="emu") as emu:      # video=False for speed
 ```
 
 Command line: `python3 tools/harness.py rom.z64 --frames 1200 --shot-every 300
---out dir --dma-log [--no-video] [--rdram-mb 4]`.
+--out dir --dma-log [--no-video] [--rdram-mb 4] [--audio]`.
+
+## Sound (added 2026-12-12)
+
+```python
+emu = Emulator(rom, emu_dir="emu", audio="/tmp/x/run.wav")  # plugin mupen64plus-audio-capture.so
+emu.run_frames(600)
+emu.audio_rms(300, 360)            # RMS (16-bit units, both channels) of frames 300..359
+emu.audio_log[-1]                  # (frame, sample frames so far, played this frame, rms, peak)
+emu.write_audio_log("run_audio.tsv")
+emu.trace_calls(0x80027BD4, "s2_sfx", regs=("a0",), expect=0x27BDFFE8)   # any function entry
+emu.close()                        # writes the WAV (16-bit stereo, at the game's DAC rate)
+```
+
+- The plugin gets every piece of AI DMA the core's audio interface has
+  consumed (`AiLenChanged`, with the core's own AI timing), so the WAV is what
+  a console would put out, sample for sample, and the emulation is identical
+  to a run with the dummy output (same AI timing; only the plugin differs).
+  Both games set 32006 Hz (DACRATE 0x5F0). The emulator produces about 480
+  sample frames per video frame instead of 533 (its CPU-count-per-second
+  estimate for AI DMA durations): the WAV plays at the right pitch but about
+  10 % shorter than the video run. Compare within one capture, by frame
+  number, not with a stopwatch.
+- `trace_calls(addr, name, regs, expect)` logs every execution of a function
+  entry with its argument registers and `ra`. `expect` is the instruction
+  word that must be at `addr`: both engines run at the same addresses, so a
+  breakpoint for one engine also fires in the other's code there.
+- `tools/audio_trace.py` (`AudioTrace`) puts breakpoints on both engines'
+  sound and music entry points (table in `docs/findings/audio.md`), keeps a
+  call log, adds test milestones (`mark`) and writes, per run:
+  `NAME.wav`, `NAME_audio.tsv` (frame, sample offset in the WAV, samples,
+  RMS, peak), `NAME_calls.tsv` (frame, function, decoded request, ra),
+  `NAME_dma.tsv` and `NAME_summary.json` (call counts, silent frames,
+  Stadium 2 reads per audio font / sample bank / sequence, and every
+  Stadium 2 cartridge read that landed on Stadium 1 data or an unused
+  reclaimed span: must be empty).
+- `tools/e2e_tests.py --audio TEST ...` does all of that for any end-to-end
+  test.
+
+Measured: a 1,500-frame boot of Stadium 2 gives a 2.9 MB WAV (22.5 s at
+32006 Hz); a 10,664-frame `wtb_match --audio` with software video took about
+3.5 minutes (about 50 frames/s, two emulators on a shared 4-core machine). The
+cost of the breakpoints alone was not measured separately.
 
 Other options: `pause_at_start=True` returns before the first CPU instruction so
 breakpoints can catch boot code; `rdram_mb=4` removes the Expansion Pak;
@@ -114,6 +160,9 @@ One `Emulator` per process. Start a new process for each run.
   (emumode 2), where breakpoints are unavailable anyway.
 - Savestates are mupen64plus format and only load in this core build.
 - Software video output is 640 wide; 240-line modes are line-doubled in PNGs.
-- No audio capture. No Transfer Pak emulation in the input plugin.
+- Audio capture hears the emulator's RSP (cxd4, low-level) mixing; DAC
+  timing is the core's estimate. Clicks that depend on real DAC behaviour
+  (e.g. the AI being stopped mid-buffer) are not modelled. No Transfer Pak
+  emulation in the input plugin.
 - Timing is emulator timing with `RandomizeInterrupt` off, so runs are
   repeatable but not cycle-accurate. Use ares for accuracy checks.
