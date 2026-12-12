@@ -5,7 +5,7 @@ GPU and no display. It was verified against both original ROMs on 2026-12-11.
 
 ## Build
 
-```
+```text
 sudo apt-get install build-essential git nasm pkg-config libsdl2-dev libpng-dev \
      zlib1g-dev libfreetype-dev binutils-dev libiberty-dev
 tools/build_emu.sh            # builds into ./emu (ignored by git)

@@ -64,7 +64,7 @@ class PlannerTests(unittest.TestCase):
         rows = [struct.unpack_from(">3I", raw, 4 + 12 * i) for i in range(n)]
         self.assertEqual([r[0] for r in rows], sorted(r[0] for r in rows))
         self.assertIn((0x100000, 0x100200), [(r[0], r[1]) for r in rows])
-        for s, e, d in rows:
+        for s, e, _d in rows:
             self.assertLess(s, e)
 
     def test_boot_window_inside_rom(self):

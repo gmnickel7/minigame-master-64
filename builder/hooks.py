@@ -130,7 +130,7 @@ def parse_table(doc: dict, path: str = "<memory>") -> HookTable:
             )
         )
     ordered = sorted(hooks, key=lambda h: h.rom_offset)
-    for a, b in zip(ordered, ordered[1:]):
+    for a, b in zip(ordered, ordered[1:], strict=False):
         if a.rom_offset + 4 * len(a.expect) > b.rom_offset:
             raise HookError(f"{path}: hooks {a.name} and {b.name} overlap")
     return HookTable(doc["rom"], path, tuple(hooks))
@@ -216,7 +216,7 @@ def apply_table(
                 )
             )
         todo.append((hook, where, assemble(hook, symbols)))
-    for hook, where, words in todo:
+    for _hook, where, words in todo:
         struct.pack_into(">%dI" % len(words), image, where, *words)
     return [hook.name for hook, _, _ in todo]
 

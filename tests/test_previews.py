@@ -91,7 +91,7 @@ class PreviewRecords(unittest.TestCase):
             self.skipTest(str(exc))
         recs = previews.check_blob(self.s2, blob)
         shown = {}
-        for (game, alt), rec in sorted(recs.items()):
+        for (game, _alt), rec in sorted(recs.items()):
             shown.setdefault(game, ())
             shown[game] += (rec.species,)
             # shrunk into the band above the grid like the copied Stadium 2 records

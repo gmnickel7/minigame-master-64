@@ -353,7 +353,7 @@ def check(p: Plan) -> None:
     reclaimed span, S1 mapping consistent."""
     spans = sorted((s.start, s.end) for s in p.spans)
     placed = sorted((x.dst, x.dst_end, x.name) for x in p.placements if x.kind != "s1_shared")
-    for (a, b, n), (c, d, m) in zip(placed, placed[1:]):
+    for (_a, b, n), (c, _d, m) in zip(placed, placed[1:], strict=False):
         if c < b:
             raise FitError(f"{n} and {m} overlap")
     for a, b, n in placed:
@@ -363,7 +363,7 @@ def check(p: Plan) -> None:
         if x.kind.startswith("s1") and (x.dst - x.src_start) % 16:
             raise FitError(f"{x.name}: alignment not preserved")
     t = p.triples()
-    for (s, e, d), (s2, e2, d2) in zip(t, t[1:]):
+    for (_s, e, _d), (s2, _e2, _d2) in zip(t, t[1:], strict=False):
         if s2 < e:
             raise FitError("mapping entries overlap")
     if p.boot_rom_s1 + p.boot_window > p.rom_size:

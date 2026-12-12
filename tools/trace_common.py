@@ -23,7 +23,8 @@ FILL_PATTERN = b"FIT64 RECLAIMED "  # 16 bytes, written over spans under test
 
 def load_fill(path, tiers=("A",)):
     """[start, end) spans of a tables/s2_reclaim.json to overwrite in a test ROM."""
-    doc = json.load(open(path))
+    with open(path) as fh:
+        doc = json.load(fh)
     return [
         (int(r["start"], 16), int(r["end"], 16))
         for r in doc["spans"]
@@ -40,7 +41,8 @@ def patched_rom(src: str, out: str, patches, fills=()) -> str:
     """Write a scratch copy of `src` with (rom_offset, expected, new) word
     patches and a recomputed header checksum. `expected` may be None.
     `fills` are [start, end) spans overwritten with FILL_PATTERN."""
-    rom = bytearray(open(src, "rb").read())
+    with open(src, "rb") as fh:
+        rom = bytearray(fh.read())
     for a, b in fills:
         n = b - a
         rom[a:b] = (FILL_PATTERN * (n // 16 + 1))[:n]
@@ -73,7 +75,7 @@ def merge(intervals):
 def extents_from_log(dma_log, first=0, last=None):
     """DMA log entries -> merged [start, end) cart extents."""
     iv = []
-    for fr, cart, ram, ln, pc, ra, sp in dma_log[first:last]:
+    for fr, cart, _ram, ln, _pc, _ra, _sp in dma_log[first:last]:
         cart &= 0x0FFFFFFF
         if (
             cart == IPL_LOAD[0]

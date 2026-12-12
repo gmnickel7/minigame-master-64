@@ -198,7 +198,9 @@ def _unhooked(image: bytes, manifest: dict, s1, s2):
     s1v = bytearray(image)
     table = build._merge_tables(tables, "s1_v10")
     if manifest["layout"] == "dev-96mb":
-        loc = lambda o: 0x4000000 + o
+
+        def loc(o):
+            return 0x4000000 + o
     else:
         triples = [tuple(int(x, 16) for x in t) for t in manifest["fit"]["mapping"]]
 
@@ -314,7 +316,7 @@ class DevBuild(unittest.TestCase):
 
     def test_no_overlapping_regions(self):
         spans = sorted((int(r["start"], 16), int(r["end"], 16)) for r in self.manifest["regions"])
-        for (_, end), (start, _) in zip(spans, spans[1:]):
+        for (_, end), (start, _) in zip(spans, spans[1:], strict=False):
             self.assertLessEqual(end, start)
 
 
@@ -376,7 +378,10 @@ class ReleaseBuild(unittest.TestCase):
         blob = self.image[at : at + self.manifest["payloads"]["s2"]["size"]]
         self.assertEqual(blob[0x38:0x3C], s2_payload.S2_PAYLOAD_MARKER)
         sym = {k: int(v, 16) for k, v in self.manifest["s2_symbols"].items()}
-        off = lambda name: sym[name] - s2_payload.S2_PAYLOAD_BASE
+
+        def off(name):
+            return sym[name] - s2_payload.S2_PAYLOAD_BASE
+
         self.assertEqual(blob[off("s2_cfg_champion_games")], 21)
         self.assertEqual(blob[off("s2_cfg_hand_pick_games")], 21)
         code = art_assets.select_page_code()
@@ -388,7 +393,7 @@ class ReleaseBuild(unittest.TestCase):
         )
         # the archive assets, then Stadium 1's select art (builder/art_s1.py)
         self.assertEqual(len(assets) + 1, len(self.manifest["art"]))
-        for a, m in zip(assets, self.manifest["art"]):
+        for a, m in zip(assets, self.manifest["art"], strict=False):
             dst = int(m["rom"], 16)
             self.assertEqual(self.image[dst : dst + len(a.data)], a.data, a.name)
 
@@ -405,7 +410,7 @@ class ReleaseBuild(unittest.TestCase):
 
     def test_no_overlapping_regions(self):
         spans = sorted((int(r["start"], 16), int(r["end"], 16)) for r in self.manifest["regions"])
-        for (_, end), (start, _) in zip(spans, spans[1:]):
+        for (_, end), (start, _) in zip(spans, spans[1:], strict=False):
             self.assertLessEqual(end, start)
 
 

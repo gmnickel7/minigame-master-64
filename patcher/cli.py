@@ -23,7 +23,11 @@ from pathlib import Path
 class _Out:
     def __init__(self, log_path: str | None):
         self.lines: list[str] = []
-        self.fh = open(log_path, "w", encoding="utf-8") if log_path else None
+        self.fh = (
+            open(log_path, "w", encoding="utf-8")  # noqa: SIM115 - log stays open for the run
+            if log_path
+            else None
+        )
 
     def __call__(self, line: str = "") -> None:
         for part in str(line).splitlines() or [""]:

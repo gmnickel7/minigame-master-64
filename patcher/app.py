@@ -7,6 +7,7 @@ patcher/core.py on a worker thread; this file only draws and routes clicks.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import queue
@@ -834,13 +835,12 @@ class PatcherApp:
         if not self._ready() or self.state == "building":
             return
         out = self._output()
-        if out.exists():
-            if not messagebox.askyesno(
-                "Replace file?",
-                f"{out.name} already exists in\n{out.parent}\n\nReplace it with the new build?",
-                parent=self.root,
-            ):
-                return
+        if out.exists() and not messagebox.askyesno(
+            "Replace file?",
+            f"{out.name} already exists in\n{out.parent}\n\nReplace it with the new build?",
+            parent=self.root,
+        ):
+            return
         self.state = "building"
         self.progress, self.progress_target = 0.0, 0.06
         self.build_btn.show(False)
@@ -1016,10 +1016,8 @@ class PatcherApp:
 def set_window_icon(win):
     ico = core.ROOT / "patcher" / "icon.ico"
     if sys.platform == "win32" and ico.is_file():
-        try:
+        with contextlib.suppress(tk.TclError):
             win.iconbitmap(default=str(ico)) if isinstance(win, tk.Tk) else win.iconbitmap(str(ico))
-        except tk.TclError:
-            pass
 
 
 def enable_file_drop(widget, callback) -> bool:

@@ -87,7 +87,10 @@ class S2PayloadTests(unittest.TestCase):
     def test_configure_defaults_are_the_original_game(self):
         cfg = s2_payload.configure(self.blob)
         sym = cfg.symbols
-        at = lambda name: sym[name] - s2_payload.S2_PAYLOAD_BASE
+
+        def at(name):
+            return sym[name] - s2_payload.S2_PAYLOAD_BASE
+
         self.assertEqual(cfg.data[at("s2_cfg_champion_games")], 12)
         self.assertEqual(cfg.data[at("s2_cfg_hand_pick_games")], 12)
         self.assertEqual(cfg.data[at("s2_s1_game_names")], 0)

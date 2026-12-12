@@ -78,7 +78,10 @@ class PayloadConfig(unittest.TestCase):
     def test_configure_sets_symbols(self):
         _switcher, s1 = resident.build_payloads()
         out = art_s1.configure(s1, 0x1234560, 0x1A190)
-        off = lambda n: s1.symbols[n] - control_block.RESIDENT_S1_BASE
+
+        def off(n):
+            return s1.symbols[n] - control_block.RESIDENT_S1_BASE
+
         self.assertEqual(art_s1.PAYLOAD_BASE, control_block.RESIDENT_S1_BASE)
         self.assertEqual(struct.unpack_from(">I", out.data, off("s1_cfg_art_rom"))[0], 0x1234560)
         self.assertEqual(struct.unpack_from(">I", out.data, off("s1_cfg_art_size"))[0], 0x1A190)

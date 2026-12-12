@@ -83,12 +83,12 @@ make -C mupen64plus-rsp-cxd4/projects/unix -j"$(nproc)" all APIDIR="$EMU/mupen64
     sed -e 's/@GIT_BRANCH@/headless/' -e 's/@GIT_TAG@/headless/' \
         -e 's/@GIT_COMMIT_HASH@/0/' -e 's/@GIT_COMMIT_DATE@/0/' \
         $A/core/version.h.in >$A/core/version.h
-    CF="-O3 -fPIC -I$A -I$A/plugin/mupen64plus -DNDEBUG -msse4.1 -w"
-    gcc $CF -c $A/core/n64video.c -o "$O/n64video.o"
-    g++ $CF -std=c++14 -c $A/core/parallel.cpp -o "$O/parallel.o"
-    gcc $CF -c $A/plugin/mupen64plus/gfx_m64p.c -o "$O/gfx_m64p.o"
-    gcc $CF -c $A/plugin/mupen64plus/msg.c -o "$O/msg.o"
-    gcc $CF -c "$HERE/emu-patches/vdac_headless.c" -o "$O/vdac_headless.o"
+    CF=(-O3 -fPIC "-I$A" "-I$A/plugin/mupen64plus" -DNDEBUG -msse4.1 -w)
+    gcc "${CF[@]}" -c $A/core/n64video.c -o "$O/n64video.o"
+    g++ "${CF[@]}" -std=c++14 -c $A/core/parallel.cpp -o "$O/parallel.o"
+    gcc "${CF[@]}" -c $A/plugin/mupen64plus/gfx_m64p.c -o "$O/gfx_m64p.o"
+    gcc "${CF[@]}" -c $A/plugin/mupen64plus/msg.c -o "$O/msg.o"
+    gcc "${CF[@]}" -c "$HERE/emu-patches/vdac_headless.c" -o "$O/vdac_headless.o"
     g++ -shared -o "$EMU/mupen64plus-video-angrylion-headless.so.new" "$O"/*.o -lpthread
     mv -f "$EMU/mupen64plus-video-angrylion-headless.so.new" "$EMU/mupen64plus-video-angrylion-headless.so"
 )
@@ -97,7 +97,8 @@ make -C mupen64plus-rsp-cxd4/projects/unix -j"$(nproc)" all APIDIR="$EMU/mupen64
 build_plugins
 
 install_lib mupen64plus-core/projects/unix/libmupen64plus.so.2.0.0 "$EMU/libmupen64plus.so.2"
-install_lib "$(ls mupen64plus-rsp-cxd4/projects/unix/mupen64plus-rsp-cxd4*.so | head -1)" "$EMU/mupen64plus-rsp-cxd4.so"
+rsp=(mupen64plus-rsp-cxd4/projects/unix/mupen64plus-rsp-cxd4*.so)
+install_lib "${rsp[0]}" "$EMU/mupen64plus-rsp-cxd4.so"
 mkdir -p "$EMU/data" && cp -f mupen64plus-core/data/* "$EMU/data/" 2>/dev/null || true
 echo "built into $EMU:"
 ls -1 "$EMU"/*.so*
