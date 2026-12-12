@@ -481,6 +481,23 @@ def test_free(args) -> int:
     return s.finish(args.name or "free")
 
 
+def grid_walk(s: Session, target: int, read_cursor, wait: int = 30) -> int:
+    """Walk the cursor to `target` one press at a time, checking each step
+    against the grid's neighbours and repeating a press the screen did not
+    take yet (it ignores input until its slots have flown in).  Returns the
+    number of repeated presses."""
+    retries = 0
+    for _ in range(40):
+        cur = read_cursor()
+        path = grid_move(cur, target)
+        if not path:
+            break
+        s.keys(path[0], wait=wait)
+        if read_cursor() == cur:
+            retries += 1
+    return retries
+
+
 def select_cursor(s: Session) -> int:
     """Slot under the select screen's cursor (widget = menu object + 1844, +8)."""
     base = s.emu.read32(0x800CC630 + 0x6E * 8)      # loaded address of module 0x87E
@@ -1234,9 +1251,9 @@ def test_champ_full(args) -> int:
                         cur = menu_state(emu)["cursor"]
                         s.log("    human hand pick: cursor %d -> %d (%s), played %04X hi %02X"
                               % (cur, 12 + slot, S1_NAMES[slot], played, hi))
-                        s.keys(grid_move(cur, 12 + slot), wait=40)
+                        retries = grid_walk(s, 12 + slot, lambda: menu_state(emu)["cursor"])
                         s.check(menu_state(emu)["cursor"] == 12 + slot, "round %d: hand pick cursor on %d"
-                                % (len(rounds), 12 + slot))
+                                " (%d presses repeated)" % (len(rounds), 12 + slot, retries))
                         s.shot("cf_r%d_hand_cursor" % len(rounds))
                         info["hand_slot"] = slot
                     s.keys("A", wait=20)
