@@ -403,6 +403,34 @@ def glyph_from_parts(char: str, parts, glyphs: dict, source: str) -> Glyph:
     return _glyph_from_fill(char, rows_out, source)
 
 
+def glyph_tee(char: str, bar: Glyph, stem: Glyph, width: int, source: str) -> Glyph:
+    """A T from lifted lettering: the top bar of `bar` (an E: its first three
+    rows, the antialiased top, the full row and the softer lower edge, taken
+    from the arm right of the stem and spread over `width` columns with the
+    arm's own end pixel at both ends), and the stem of `stem` (an I) centred
+    under it.  The result has the lifted capitals' height and top row, so it
+    lines up with them; the outline is regenerated like every non-lifted
+    letter."""
+    bx0, by0 = bar.left, bar.top
+    sx0, sy0 = stem.left, stem.top
+    rows = []
+    for r in range(bar.height):
+        rows.append([0.0] * width)
+    for r in range(3):
+        src = bar.fill[by0 + r]
+        arm = src[bx0 + 2:bx0 + bar.width]          # right of the stem
+        inner = sum(arm[:-1]) / max(1, len(arm) - 1)
+        end = arm[-1]
+        rows[r] = [end] + [inner] * (width - 2) + [end]
+    c0 = (width - stem.width) // 2
+    for r in range(min(stem.height, bar.height)):
+        for k in range(stem.width):
+            v = stem.fill[sy0 + r][sx0 + k]
+            if r >= 1:
+                rows[r][c0 + k] = max(rows[r][c0 + k], v)
+    return _glyph_from_fill(char, rows, source)
+
+
 # -- composing a label ------------------------------------------------------------
 
 @dataclass
@@ -548,7 +576,11 @@ def build_glyphs(s2: bytes, recipe: dict):
             g.drop = b.get("drop", 0)
         glyphs[b["char"]] = g
     for a in recipe.get("assembled", []):
-        glyphs[a["char"]] = glyph_from_parts(a["char"], a["parts"], glyphs, "assembled")
+        if a.get("kind") == "tee":
+            glyphs[a["char"]] = glyph_tee(a["char"], glyphs[a["bar"]], glyphs[a["stem"]],
+                                          a["width"], "assembled")
+        else:
+            glyphs[a["char"]] = glyph_from_parts(a["char"], a["parts"], glyphs, "assembled")
         glyphs[a["char"]].drop = a.get("drop", 0)
     return glyphs, gaps, layers, bank, table, pixels
 
@@ -563,6 +595,8 @@ def build_menu_art(s2: bytes, recipe: dict | None = None) -> MenuArt:
     """
     recipe = recipe or load_recipe()
     glyphs, gaps, layers, bank, table, pixels = build_glyphs(s2, recipe)
+    # pairs that never occur in a source label: spacing chosen by eye at 8x
+    gaps.update(recipe.get("gaps", {}))
     art = MenuArt(recipe["bank"], bank, b"")
     for lab in recipe["labels"]:
         idx = lab["replaces_sprite"]
