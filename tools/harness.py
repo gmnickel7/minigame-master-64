@@ -483,7 +483,7 @@ class Emulator:
                     stop = True
             else:
                 hit = False
-                for lo, hi, fl, idx, cb in self._mem_bps:
+                for lo, hi, fl, _idx, cb in self._mem_bps:
                     if lo <= accessed.value <= hi and (fl & flags.value):
                         hit = True
                         if cb:
@@ -805,7 +805,8 @@ class Emulator:
             f.write("frame\tcart\tram\tlen\tpc\tra\tsp\n")
             for fr, cart, ram, ln, pc, ra, sp in self.dma_log[since:]:
                 f.write(
-                    f"{fr}\t{cart & 0x0FFFFFFF:#010x}\t{ram:#010x}\t{ln:#x}\t{pc:#010x}\t{ra:#010x}\t{sp:#010x}\n"
+                    f"{fr}\t{cart & 0x0FFFFFFF:#010x}\t{ram:#010x}\t{ln:#x}"
+                    f"\t{pc:#010x}\t{ra:#010x}\t{sp:#010x}\n"
                 )
 
 

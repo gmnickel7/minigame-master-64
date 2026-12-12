@@ -126,7 +126,10 @@ class Session:
     # -- state readers -----------------------------------------------------
     def cb(self) -> dict:
         d = self.emu.read(CB, C.SIZE)
-        u32 = lambda o: struct.unpack_from(">I", d, o)[0]
+
+        def u32(o):
+            return struct.unpack_from(">I", d, o)[0]
+
         return dict(
             magic=u32(0),
             role=u32(C.CB_ROLE),
@@ -148,7 +151,10 @@ class Session:
 
     def st(self) -> dict:
         d = self.emu.read(ST, 0x480)
-        u32 = lambda o: struct.unpack_from(">I", d, o)[0]
+
+        def u32(o):
+            return struct.unpack_from(">I", d, o)[0]
+
         return dict(
             installed=u32(C.ST_INSTALLED),
             cmd=u32(C.ST_DEBUG_CMD),
@@ -805,7 +811,10 @@ def _wtb_state(s) -> dict:
     d: dict = {"f2": f2, "f39": f39}
     if 0x80000000 <= f2 < 0x80400000:
         k = emu.read(f2 + 0xFA20, 0x40)
-        h = lambda o: struct.unpack_from(">h", k, o - 0xFA20)[0]
+
+        def h(o):
+            return struct.unpack_from(">h", k, o - 0xFA20)[0]
+
         d.update(
             mode=h(0xFA2A),
             humans=h(0xFA2C),
@@ -829,6 +838,7 @@ def _wtb_state(s) -> dict:
                 "back_patched",
             ),
             struct.unpack(">8i", v),
+            strict=False,
         )
     )
     return d

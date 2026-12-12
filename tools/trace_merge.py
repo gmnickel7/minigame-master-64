@@ -46,7 +46,8 @@ def h(x):
 def load_traces(folder):
     out = []
     for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
-        doc = json.load(open(path))
+        with open(path) as fh:
+            doc = json.load(fh)
         ext = [(int(s, 16), int(e, 16)) for s, e in doc["extents"]]
         out.append(
             {
@@ -212,7 +213,7 @@ def s1_policy(units, hit, loose):
     for u in units:
         if u.kind in ("archive_toc", "audio_sub4_toc", "audio_header"):
             by_group_toc.setdefault(u.group, []).append(u)
-    for u, rec in hit.items():
+    for u, _rec in hit.items():
         if u.kind == "ipl" or u.kind == "boot":
             continue
         if (
@@ -280,7 +281,8 @@ def build_s1(rom, traces, out_dir):
         "_comment": (
             "Stadium 1 v1.0 ROM spans the guest engine needs in the combined ROM, from the "
             "trace campaign (tools/trace_s1.py, tools/trace_campaign.py) merged with the static "
-            "structure of the ROM (tools/rom_units.py) by tools/trace_merge.py. Every read is padded "
+            "structure of the ROM (tools/rom_units.py) by tools/trace_merge.py. Every read is "
+            "padded "
             "to the whole unit that contains it (module, archive member, audio sub-archive or "
             "sub-archive-4 entry, asset file). Offsets and sizes only."
         ),
@@ -303,10 +305,13 @@ def build_s1(rom, traces, out_dir):
         "notes": [
             "Scenario indices in units_read refer to the scenarios list.",
             "Reads of 0x40..0x1000 are served from Stadium 2's identical bytes (identity mapping).",
-            "The switcher reads 1 MiB from the boot segment's new location; only 0x1000..0x7F980 has to "
-            "hold Stadium 1 data (the rest lands in .bss, which the entry stub clears), but the read must "
+            "The switcher reads 1 MiB from the boot segment's new location; only 0x1000..0x7F980 "
+            "has to "
+            "hold Stadium 1 data (the rest lands in .bss, which the entry stub clears), but the "
+            "read must "
             "stay inside the ROM.",
-            "Traces written before 2026-12-12 merged the IPL's 1 MiB boot copy with later reads; for those "
+            "Traces written before 2026-12-12 merged the IPL's 1 MiB boot copy with later reads; "
+            "for those "
             "the span 0x1000..0x101000 is ignored (later traces drop the IPL copy only).",
         ],
     }
@@ -324,7 +329,9 @@ def build_s2(rom, traces, out_dir):
     scope = s2_scope(recs)
     hit, loose = attribute(units, traces, scope, lambda t: False)
     hit_oos, loose_oos = attribute(units, traces, [not x for x in scope], lambda t: False)
-    used_exact = merge_iv([iv for t, ok in zip(traces, scope) if ok for iv in t["extents"]])
+    used_exact = merge_iv(
+        [iv for t, ok in zip(traces, scope, strict=False) if ok for iv in t["extents"]]
+    )
     audio = rom_units.s2_audio(rom)
     # audio closure: fonts read -> their sample banks; sequences read -> their fonts -> banks
     fonts_read = {int(u.name.split()[1]) for u in hit if u.kind == "audio_font"}
@@ -359,9 +366,12 @@ def build_s2(rom, traces, out_dir):
     doc = {
         "_comment": (
             "Stadium 2 (USA) ROM spans read in the modes the combined ROM keeps (boot to the "
-            "mini-game menu, the menus, all 12 games with human and COM players at every COM level, "
-            "Mini-Game Champion), padded to whole units (tools/rom_units.py), plus the audio closure "
-            "(sequence -> fonts -> sample banks). Out-of-scope reference runs (stock boot through the "
+            "mini-game menu, the menus, all 12 games with human and COM players at every COM "
+            "level, "
+            "Mini-Game Champion), padded to whole units (tools/rom_units.py), plus the audio "
+            "closure "
+            "(sequence -> fonts -> sample banks). Out-of-scope reference runs (stock boot through "
+            "the "
             "title, quiz modes) are listed separately and are not part of `used`. Offsets only."
         ),
         "rom": "s2",
@@ -478,9 +488,12 @@ def build_s2_reclaim(rom, used_doc, hit, hit_oos, banks_needed, out_dir):
                 "end": h(b),
                 "size": b - a,
                 "tier": "A",
-                "what": f"archive 7 members {run[0].name.split('[')[1][:-1]}..{run[-1].name.split('[')[1][:-1]}"
+                "what": f"archive 7 members {run[0].name.split('[')[1][:-1]}"
+                f"..{run[-1].name.split('[')[1][:-1]}"
                 " (uncompressed per-species Pokemon models)",
-                "why_out_of_scope": "battle and Pokedex models; mini-game mode reads only the archive header",
+                "why_out_of_scope": (
+                    "battle and Pokedex models; mini-game mode reads only the archive header"
+                ),
                 "referenced_by": [
                     f"archive 7 header at {h(a7)} (kept: mini-game mode reads it)",
                     f"file table entry 7 at {h(file_table + 4 * 7)}",
@@ -546,13 +559,14 @@ def build_s2_reclaim(rom, used_doc, hit, hit_oos, banks_needed, out_dir):
                     }
                 )
     spans.sort(key=lambda r: int(r["start"], 16))
-    for x, y in zip(spans, spans[1:]):
+    for x, y in zip(spans, spans[1:], strict=False):
         assert int(y["start"], 16) >= int(x["end"], 16), (x, y)
     tot = {t: sum(r["size"] for r in spans if r["tier"] == t) for t in ("A", "B")}
     doc = {
         "_comment": (
             "Stadium 2 (USA) ROM spans the combined ROM may overwrite. Every span is (1) outside "
-            "tables/s2_used.json, i.e. never read by any in-scope trace even after padding reads to "
+            "tables/s2_used.json, i.e. never read by any in-scope trace even after padding reads "
+            "to "
             "whole units and adding the audio closure, and (2) identified by content as data of a "
             "dropped mode. Index structures that point at a span (archive headers, bank and font "
             "tables, the file table) are never inside a span and stay unchanged; tier A is what "
@@ -580,8 +594,10 @@ def main():
     ap.add_argument("--traces", required=True, help="folder with s1/ and s2/ trace JSON files")
     ap.add_argument("--out", required=True, help="tables folder")
     args = ap.parse_args()
-    s1 = open(os.path.join(args.roms, "s1.z64"), "rb").read()
-    s2 = open(os.path.join(args.roms, "s2.z64"), "rb").read()
+    with open(os.path.join(args.roms, "s1.z64"), "rb") as fh:
+        s1 = fh.read()
+    with open(os.path.join(args.roms, "s2.z64"), "rb") as fh:
+        s2 = fh.read()
     d1 = build_s1(s1, load_traces(os.path.join(args.traces, "s1")), args.out)
     d2, hit, hit_oos, banks_needed = build_s2(
         s2, load_traces(os.path.join(args.traces, "s2")), args.out

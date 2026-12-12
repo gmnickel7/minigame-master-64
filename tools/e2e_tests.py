@@ -30,7 +30,8 @@ TEST is one of
                 session's random numbers (roulette landing)
     nopak       4 MB console: the Expansion Pak screen
     grid        the one select screen: every slot reached, every direction from
-                every slot (D-pad, stick), then 12 Stadium 2 slots + one Stadium 1 slot (--ids) launched
+                every slot (D-pad, stick), then 12 Stadium 2 slots + one Stadium 1 slot (--ids)
+                launched
 
 --film N (any test): a screenshot every --film-every (10) frames for N frames
 from power-on and from every engine boot or resume by the switcher (black
@@ -379,7 +380,10 @@ class Session:
     # -- state readers -----------------------------------------------------
     def cb(self) -> dict:
         d = self.emu.read(CB, C.SIZE)
-        u32 = lambda o: struct.unpack_from(">I", d, o)[0]
+
+        def u32(o):
+            return struct.unpack_from(">I", d, o)[0]
+
         return dict(
             magic=u32(0),
             role=u32(C.CB_ROLE),
@@ -487,7 +491,7 @@ def test_boot(args) -> int:
     emu = s.emu
     s.log("power-on")
     states = []
-    for f in range(0, 420, 30):
+    for _f in range(0, 420, 30):
         emu.run_frames(30)
         states.append(emu.read32(S2_STATE))
     s.shot("boot_top_menu")
@@ -682,7 +686,7 @@ def _play_s2_game(s: Session, w: Watch, tag: str, max_frames: int = 12000) -> bo
     # box is seen, then Down, A.
     since = len(w.events)
     menu = False
-    for i in range(40):
+    for _i in range(40):
         emu.run_frames(60)
         if _end_menu_up(s):
             menu = True
@@ -1349,11 +1353,10 @@ def test_wtb_match(args) -> int:
     champ_emu_frame = 0
     end_frame = None
     while frames < args.max_frames:
-        if picks and pi < len(picks) and emu.read32(DEBUG_CMD) == 0:
-            if len(played) >= pi:
-                emu.write32(DEBUG_CMD, FORCE_PICK | (picks[pi] + 1))
-                s.log("  force next pick: %s" % game_name(picks[pi]))
-                pi += 1
+        if picks and pi < len(picks) and emu.read32(DEBUG_CMD) == 0 and len(played) >= pi:
+            emu.write32(DEBUG_CMD, FORCE_PICK | (picks[pi] + 1))
+            s.log("  force next pick: %s" % game_name(picks[pi]))
+            pi += 1
         k = _kids(s)
         ov = struct.unpack(">i", emu.read(k + K_OVERLAY_STATE, 4))[0] if k else 0
         if not 0 <= ov <= 6:
@@ -1536,7 +1539,7 @@ def test_wtb_match(args) -> int:
     ]
     s2_played = [
         g
-        for g, fr in zip(played, pick_frames)
+        for g, fr in zip(played, pick_frames, strict=False)
         if g < 12 and (not champion or fr <= champ_emu_frame)
     ]
     s.check(emu.read32(V_ART_OK) == 1, "Stadium 2 select art read and its magic checked")
@@ -1582,7 +1585,9 @@ def test_wtb_match(args) -> int:
         )
     if hand:
         turns = sum(
-            1 for g, fr in zip(played, pick_frames) if not champion or fr <= champ_emu_frame
+            1
+            for g, fr in zip(played, pick_frames, strict=False)
+            if not champion or fr <= champ_emu_frame
         )
         if len(hand_picks) < len(hand):
             s.log(
@@ -1861,7 +1866,6 @@ def test_champ_full(args) -> int:
 
     rounds: list[dict] = []
     frames = 0
-    hand_s1_done = False
     last_screen = None
     hand_tries = 0
     board_best = 0
@@ -1916,8 +1920,8 @@ def test_champ_full(args) -> int:
 
                         def is_played(gid):
                             if gid < 15:
-                                return bool(played >> gid & 1)
-                            return bool(played & 0x8000) and bool(hi >> (gid - 15) & 1)
+                                return bool(played >> gid & 1)  # noqa: B023 - only called within this iteration
+                            return bool(played & 0x8000) and bool(hi >> (gid - 15) & 1)  # noqa: B023 - same
 
                         slot = args.hand_slot
                         for k in range(9):
@@ -2310,7 +2314,7 @@ def test_quit(args) -> int:
     for rnd in range(12):
         since = len(w.events)
         got = None
-        for i in range(400):
+        for _i in range(400):
             emu.press(H.A, after=20)
             got = next(
                 (

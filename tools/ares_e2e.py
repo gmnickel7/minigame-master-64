@@ -21,6 +21,7 @@ TEST:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import random
 import struct
 import subprocess
@@ -103,10 +104,8 @@ class Ares:
         self.cmd("reset")
 
     def close(self):
-        try:
+        with contextlib.suppress(Exception):
             self.cmd("quit")
-        except Exception:  # noqa: BLE001
-            pass
         self.p.wait(10)
 
 
@@ -130,7 +129,10 @@ class T:
 
     def cb(self) -> dict:
         d = self.emu.read(E.CB, C.SIZE)
-        u32 = lambda o: struct.unpack_from(">I", d, o)[0]
+
+        def u32(o):
+            return struct.unpack_from(">I", d, o)[0]
+
         return dict(
             magic=u32(0),
             role=u32(C.CB_ROLE),
@@ -259,7 +261,6 @@ def s1_round(t: T, slot: int, level: int) -> bool:
     calls0, sw0 = t.calls(), t.cb()["switches"]
     t.emu.press(H.A, after=10)
     seen = {}
-    s2_hash = None
     for _ in range(300):  # until Stadium 1 runs the game
         c = t.cb()
         if c["status"] == 1 and "requested" not in seen:
@@ -292,7 +293,7 @@ def s1_round(t: T, slot: int, level: int) -> bool:
     t.check(diff == level, "Stadium 1 Kids Club difficulty %s (= level %d)" % (diff, level))
     t.emu.press(H.START, after=60)
     done = None
-    for i in range(12000 // 40):
+    for _i in range(12000 // 40):
         t.mash(40)
         c = t.cb()
         if c["status"] in (3, 4, 0x80) and t.calls() != calls0:

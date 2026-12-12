@@ -1,6 +1,9 @@
 config:
   default: true
-  MD013:
+  MD013:  # line length; tables and code blocks may run long
     line_length: 100
     tables: false
     code_blocks: false
+  MD024:  # repeated headings are fine under different parents
+    siblings_only: true
+  MD060: false  # do not force aligned table columns
