@@ -75,17 +75,22 @@ def archive_entry_field(archive: int, index: int) -> int:
     return archive + 16 + 16 * index
 
 
-def repoint_entry(image: bytearray, archive: int, index: int, rom_offset: int, size: int) -> None:
+def repoint_entry(image: bytearray, archive: int, index: int, rom_offset: int, size: int,
+                  wrap: bool = False) -> None:
     """Point an archive entry at data stored elsewhere in the ROM.
 
     The engine adds the entry's offset to the archive base without checking it
     against the archive size, so the data may live anywhere after the archive
     start.  The original data is left untouched.
+
+    wrap=True also allows data before the archive start: the offset is then
+    stored modulo 2**32, and the engine's 32-bit addition wraps back to
+    `rom_offset` (docs/findings/integration.md has the emulator evidence).
     """
-    if rom_offset < archive:
+    if rom_offset < archive and not wrap:
         raise SpriteError("replacement data must be placed after the archive start")
     struct.pack_into(">2I", image, archive_entry_field(archive, index),
-                     rom_offset - archive, size)
+                     (rom_offset - archive) & 0xFFFFFFFF, size)
 
 
 def load_bank(rom: bytes, index: int, archive: int = SPRITE_ARCHIVE_ROM) -> bytes:
