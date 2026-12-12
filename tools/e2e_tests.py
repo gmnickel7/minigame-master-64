@@ -685,6 +685,7 @@ def test_wtb_play(args) -> int:
 # Who's the best? over 21 games (wtb-polish).  These two tests may use the
 # debug trigger (a --debug-trigger build) to force what the roulette or a COM
 # picker lands on; on a release build they play whatever is picked.
+V_SEL_PAGE = S1_VARS + 0x20
 V_LAST_GAME = S1_VARS + 0x38
 V_ART_OK = S1_VARS + 0x3C
 V_RESULTS_RUNS = S1_VARS + 0x44
@@ -784,8 +785,7 @@ def test_wtb_match(args) -> int:
     flow: list = []                       # per game: overlay states seen, in order
     last_ov = 0
     sel_slot, sel_seen = -1, False
-    last = SEL_NONE if orig else emu.read32(V_LAST_GAME)
-    frames, started, shots, s1_start, sel_shots = 0, set(), 0, [], 0
+    frames, started, shots, s1_start, sel_shots, flip = 0, set(), 0, [], 0, None
     champion = quit_sent = False
     end_frame = None
     while frames < args.max_frames:
@@ -836,33 +836,49 @@ def test_wtb_match(args) -> int:
             emu.press(H.START, after=20)
             for _ in range(3):
                 emu.press(H.A, after=12)
-        if orig:
-            # the unmodified game: the select module's cursor slot when it is
-            # freed is the pick (page 0 only: slot j = Stadium 1 game j)
-            fv = emu.read32(G_FRAGMENTS_S1 + F39_S1 * 8)
-            if 0x80000000 <= fv < 0x80400000:
-                sel_seen = True
-                sel_slot = struct.unpack(">h", emu.read(fv + 0xA28E, 2))[0]
-                g = last
-            elif sel_seen:
-                sel_seen = False
-                g = 12 + sel_slot if 0 <= sel_slot < 9 else last
+        # a pick = the select module freed (the same game may be picked again)
+        fv_now = emu.read32(G_FRAGMENTS_S1 + F39_S1 * 8)
+        g = None
+        if 0x80000000 <= fv_now < 0x80400000:
+            sel_seen = True
+            sel_slot = struct.unpack(">h", emu.read(fv_now + 0xA28E, 2))[0]
+        elif sel_seen:
+            sel_seen = False
+            if orig:      # the unmodified game: slot j = Stadium 1 game j
+                g = 12 + sel_slot if 0 <= sel_slot < 9 else None
             else:
-                g = last
-        else:
-            g = emu.read32(V_LAST_GAME)
-        if g != last and g < 21:
+                g = emu.read32(V_LAST_GAME)
+        if g is not None and g < 21:
             if g >= 12:
                 s1_start = [emu.frame + 300, emu.frame + 650]
             played.append(g)
             s.log("  [%d] pick %d: %s" % (emu.frame, len(played), game_name(g)))
             s.shot("m_pick_%02d" % len(played))
-        last = g
         fv = emu.read32(G_FRAGMENTS_S1 + F39_S1 * 8)
+        if not orig and not args.s1_only and flip is None and k and 0x80000000 <= fv < 0x80400000 \
+                and struct.unpack(">h", emu.read(k + 0xFA48, 2))[0] == 0 \
+                and struct.unpack(">h", emu.read(fv + 0xA26C, 2))[0] == 5:
+            # a human picker's grid: R, R, L must turn the pages 0/1/2
+            emu.run_frames(60)
+            pages = [emu.read32(V_SEL_PAGE)]
+            s.shot("m_flip_0")
+            for i, key in enumerate("rrl"):
+                s.keys(key, wait=40)
+                pages.append(emu.read32(V_SEL_PAGE))
+                s.shot("m_flip_%d" % (i + 1))
+            flip = pages
+            s.log("  human picker's pages after R, R, L: %s" % pages)
         if not in_s2 and 0x80000000 <= fv < 0x80400000 and sel_shots < 4 * (len(played) + 1) \
                 and frames % 120 == 0:
             s.shot("m_sel_%02d_%d" % (len(played) + 1, sel_shots % 4))
             sel_shots += 1
+        if args.verbose and frames % 600 == 0:
+            f39 = (struct.unpack(">hh", emu.read(fv + 0xA26C, 4)) + struct.unpack(">h", emu.read(fv + 0xA28E, 2))
+                   if 0x80000000 <= fv < 0x80400000 else None)
+            s.log("  [%d] ov %d picker %s f39(state,?,slot) %s debug_cmd %x" % (
+                emu.frame, ov, struct.unpack(">h", emu.read(k + 0xFA48, 2))[0] if k else None, f39,
+                emu.read32(DEBUG_CMD)))
+            s.shot("m_t_%06d" % emu.frame)
         if k and not in_s2:
             st = list(struct.unpack(">4h", emu.read(k + K_STARS, 8)))
             if st != stars and all(0 <= x <= 9 for x in st):
@@ -903,6 +919,10 @@ def test_wtb_match(args) -> int:
         res = next((x for x in w.events[i:] if x["kind"] == "s1_results"), None)
         s.check(res is not None, "Stadium 1's end-of-game sequence ran after Stadium 2 game %d"
                 % ev["cb"]["native"])
+    if flip is not None:
+        p0 = flip[0]
+        s.check(flip[1:] == [(p0 + 1) % 3, (p0 + 2) % 3, (p0 + 1) % 3],
+                "a human picker turns the pages with R and L: %s" % flip)
     if args.quit_after:
         cold = w.last("cold_boot")
         s.check(quit_sent, "end menu reached and Quit chosen")
