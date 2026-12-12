@@ -3,8 +3,7 @@
  *
  * Addresses are Stadium 2 (USA) facts documented in docs/findings/ui.md.
  * The page-2 layout (which slot shows which Stadium 1 game) is also used by
- * the builder (builder/sprites_select.py reads SEL_PAGE2_LAYOUT from
- * tables/art/select_page.json); keep the two in step.
+ * the builder (builder/art_assets.PAGE2_SLOTS); keep the two in step
  */
 #ifndef SELPAGE_H
 #define SELPAGE_H
@@ -56,5 +55,15 @@ typedef int            s32;
 #define ICON_S1_FIRST       12          /* bank 370: 12..20 Stadium 1 icons  */
 #define ICON_EMPTY          21          /* bank 370: empty frame             */
 #define NAME_S1_SPRITE      1           /* second sprite of a name bank      */
+
+/* Page indicator: Stadium 2's button icons (bank 30, IA8), drawn into the
+ * name plate image in the plate's colour. */
+#define BTN_BANK            30
+#define BTN_SPRITE_L        6           /* 24 x 17 "L"                       */
+#define BTN_SPRITE_R        7           /* 24 x 17 "R"                       */
+#define PLATE_ENV           0x643C00FF
+#define IND_X_LEFT          1
+#define IND_X_RIGHT         233
+#define IND_Y               3
 
 #endif

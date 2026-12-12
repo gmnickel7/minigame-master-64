@@ -9,7 +9,7 @@
     "code_rom": "0x3FEE000",
     "code_size": "0x1000",
     "code_ram": "0x807FF000",
-    "what": "The select-page code blob (payload/src/s2menu, make engine NAME=s2menu BASE=0x807FF000) padded with zeros to code_size must be stored at code_rom; the hook sel_loader copies it to code_ram. builder.sprites_select.install() does both."
+    "what": "The select-page code blob (payload/src/s2menu, make engine NAME=s2menu BASE=0x807FF000) padded with zeros to code_size must be stored at code_rom; the hook sel_loader copies it to code_ram. builder.art_assets.select_page_code() builds the padded blob; the builder stores it at code_rom."
   },
   "segments": {
     "menu": {
@@ -243,6 +243,15 @@
       "segment": "menu",
       "expect": ["0x81CF2183"],
       "replace": ["0x0C1FFC08"]
+    },
+    {
+      "name": "sel_plate_draw",
+      "what": "select page: name plate loop: each plate is drawn through sel_plate_stub (same sprite draw 0x8004D19C, then after the last plate the page indicator: bank 30 R or L button icon in the plate margin, only while a page flip is possible)",
+      "confirmed": "planned; see docs/findings/ui.md (select screen, second page)",
+      "vaddr": "0x87E06794",
+      "segment": "menu",
+      "expect": ["0x0C013467"],
+      "replace": ["0x0C1FFC0A"]
     },
     {
       "name": "sel_preview_a",
