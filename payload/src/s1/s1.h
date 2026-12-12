@@ -101,6 +101,10 @@
 #define F39_LOOP_GRID    0x4554   /* jal F39_GRID_FUNC                            */
 #define F39_HAND_FUNC    0x088C   /* places the hand cursor for the screen state  */
 #define F39_HAND_CALL    0x0C08   /* jal F39_HAND_FUNC in the hand's draw node    */
+#define F39_HAND2D_X     0x2A08   /* addiu t7,t6,165: 2D hand x = col*96 + 165     */
+#define F39_HAND2D_X_OLD 0x25CF00A5
+#define F39_HAND2D_Y     0x2A44   /* addiu t3,t9,170: 2D hand y = row*96 + 170     */
+#define F39_HAND2D_Y_OLD 0x272B00AA
 #define F39_PANEL_DRAW   0x042C   /* draw callback of one grid panel              */
 #define F39_PANEL_GEO_FN 0x871C   /* the panel geo layout's callback word         */
 #define F39_SET_STATE    0x1B18   /* object state change, passed down its chain   */

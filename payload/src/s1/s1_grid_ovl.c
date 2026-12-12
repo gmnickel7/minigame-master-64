@@ -36,8 +36,12 @@
  *   banner   the module's name banner shows the name of slot n; the payload
  *            alternates two slots, writing the coming name into the slot not
  *            shown, so the banner's own cross-fade runs between two names.
- *   hand     the module places the hand cursor at a 3 x 3 slot; the payload
- *            moves it by the difference to its 7 x 3 position.
+ *   hand     the module draws the hand cursor and the picker's badge at
+ *            slot n of its 3 x 3 grid as (n % 3) * 96 + 165, (n / 3) * 96 + 170;
+ *            the payload rewrites those two constants (two addiu words) every
+ *            frame before drawing, so the hand points at the 7 x 3 position.
+ *            The module's 3D hand object (not shown in this mode) is moved
+ *            the same way.
  *
  * The pick returns through the module's own exit with slot 0 or 1 holding
  * the game's launcher case; a Stadium 2 game's case is S1_S2_CASE_BASE + id
@@ -374,6 +378,38 @@ s32 s1_panel_draw(s32 arg0, void *node) {
     return 0;
 }
 
+/* Where the hand points for grid position pos (the module: 59 left of and
+ * 14 below a panel's centre, at its 1.2 scale; here 49 and 12). */
+static s32 hand_x(u32 pos) {
+    return (s32)(320.0f + base_x(pos)) - 49;
+}
+
+static s32 hand_y(u32 pos) {
+    return (s32)(240.0f - base_y(pos)) + 12;
+}
+
+/* The 2D hand and badge: x = slot%3 * 96 + imm, y = slot/3 * 96 + imm with
+ * the banner's slot 0 or 1; the immediates are set so they land on pos. */
+static void hand2d_place(u8 *f, u32 pos) {
+    s32 slot = K16(f, F39_SLOT);
+    u32 *wx = (u32 *)(f + F39_HAND2D_X), *wy = (u32 *)(f + F39_HAND2D_Y);
+    u32 nx, ny;
+
+    if (pos >= ALL_GAMES || slot < 0 || slot > 8) {
+        nx = F39_HAND2D_X_OLD;
+        ny = F39_HAND2D_Y_OLD;
+    } else {
+        nx = (F39_HAND2D_X_OLD & 0xFFFF0000u) | ((u32)(hand_x(pos) - slot % 3 * 96) & 0xFFFF);
+        ny = (F39_HAND2D_Y_OLD & 0xFFFF0000u) | ((u32)(hand_y(pos) - slot / 3 * 96) & 0xFFFF);
+    }
+    if (*wx != nx || *wy != ny) {
+        *wx = nx;
+        *wy = ny;
+        osWritebackDCache(wx, (u8 *)(wy + 1) - (u8 *)wx);
+        osInvalICache(wx, (u8 *)(wy + 1) - (u8 *)wx);
+    }
+}
+
 /* The hand cursor: the module places it at a 3 x 3 slot; it goes to the
  * same corner of the 7 x 3 panel. */
 void s1_hand(u8 *hand) {
@@ -382,10 +418,7 @@ void s1_hand(u8 *hand) {
 
     ((void (*)(u8 *))(f + F39_HAND_FUNC))(hand);
     if (K16(f, F39_STATE) == F39_STATE_GRID && K16(hand, H_SHOWN) != 0 && pos < ALL_GAMES) {
-        /* module: hand base (0xA5, 0xAA) + 96 per slot for panel centres
-         * (224, 156) + 96: 59 left of and 14 below a panel's centre */
-        s32 hx = (s32)(320.0f + base_x(pos)) - 49;
-        s32 hy = (s32)(240.0f - base_y(pos)) + 12;
+        s32 hx = hand_x(pos), hy = hand_y(pos);
         F32(hand, N_POS) += (float)(hx - K16(hand, H_X));
         F32(hand, N_POS + 4) -= (float)(hy - K16(hand, H_Y));
         K16(hand, H_X) = (s16)hx;
@@ -608,6 +641,7 @@ void s1_sel_update(void) {
     ((void (*)(void))(f + F39_UPDATE_FUNC))();
     if (gS1Vars->sel_init) {
         grid_follow(f);
+        hand2d_place(f, gS1Vars->sel_pos);
     }
 }
 
@@ -644,6 +678,9 @@ void s1_grid_prepare(u8 *k, u8 *f, s32 code, s32 picker_is_com) {
         if (K32(f, p->at) != want) {
             return;                       /* not the module we know: keep its nine */
         }
+    }
+    if (K32(f, F39_HAND2D_X) != F39_HAND2D_X_OLD || K32(f, F39_HAND2D_Y) != F39_HAND2D_Y_OLD) {
+        return;
     }
     for (i = 0; i < 36; i++) {
         gS1Vars->orig_images[i] = K32(f, F39_IMAGES + 4 * i);
