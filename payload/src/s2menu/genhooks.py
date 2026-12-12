@@ -94,9 +94,10 @@ SEL_NB=SEL_BASE+0x40; SEL_PV=SEL_BASE+0x70
 def hi(a): return ((a+0x8000)>>16)&0xFFFF
 def lo(a): return a-(hi(a)<<16)
 S='select page: '
-P='planned; see docs/findings/ui.md (select screen, second page)'
+P='emulator: patched scratch ROM, real presses: L/R page flip, Stadium 1 icons and names, indicator, D-pad movement, A commits ids 12..20 (seen at 0x800729B0), re-entry on page 2; page 1 matches the unmodified menu (docs/findings/ui.md)'
+PS='static: hook table relocation check and call graph (docs/findings/ui.md); not exercised in the emulator runs'
 hook('quiz_entry_off',0x87E00100,'b .+0x48\n nop',
-     S+'the quiz start (only reachable from the removed quiz buttons and the quiz flow states 5/6) now shows the top menu instead; this makes every quiz-only function dead (one of them holds the loader below)',P,
+     S+'the quiz start (only reachable from the removed quiz buttons and the quiz flow states 5/6) now shows the top menu instead; this makes every quiz-only function dead (one of them holds the loader below)',PS,
      expect=[0x3C0387E2,0x2463BA20])
 SEL_LOADER=0x87E18CD8   # dead quiz code (see ui.md), 60 words without relocation entries
 hook('sel_loader',SEL_LOADER,f"""
@@ -126,7 +127,7 @@ hook('sel_init_call',0x87E06DDC,'jal 0x%x'%SEL_LOADER,
 hook('sel_icon_index',0x87E068A4,f'jal 0x{SEL_ICON:x}',
      S+'icon loop asks sel_icon(slot) for the bank 370 sprite instead of the slot table accessor 0x87E067F0',P,expect=[0x0DF819FC])
 hook('sel_nb_com',0x87E074E8,f'lui $t7,0x{hi(SEL_NB):x}\n addiu $t7,$t7,{lo(SEL_NB)}',
-     S+'computer pick reads the neighbour table from the blob (page dependent)',P)
+     S+'computer pick reads the neighbour table from the blob (page dependent)',PS)
 hook('sel_nb_hand',0x87E076F0,f'lui $t8,0x{hi(SEL_NB):x}\n addiu $t8,$t8,{lo(SEL_NB)}',
      S+'hand pick reads the neighbour table from the blob (page dependent)',P)
 hook('sel_input',0x87E0774C,f'jal 0x{SEL_INPUT:x}\n move $a0,$v1',
