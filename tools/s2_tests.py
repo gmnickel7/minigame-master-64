@@ -18,7 +18,9 @@ Host tests drive the real menus from power-on (Play a Mini-Game or Mini-Game
 Champion, one human, COM level Normal).  Until the select screen can show
 Stadium 1 games, the test rewrites the id the menu returned (and ctx+0x2183,
 which the menu sets to the same value) to the requested foreign id at the
-launcher's dispatch.  The stand-in switcher then returns the configured
+launcher's dispatch, and puts the menu's id back in ctx+0x2183 when the
+launcher loop resumes (the unmodified select screen cannot be re-entered
+with 12..20 there).  The stand-in switcher then returns the configured
 result, or plays a native Stadium 2 game in place of the Stadium 1 game.
 
 A guest test passes when the stand-in switcher's guest-return entry is
@@ -234,6 +236,13 @@ def run_host(rom_src: str, outdir: str, mode: str, foreign: int, call: str = "fa
             if "at_call" in res and "after" not in res:
                 res["after"] = {"frame": e.frame, "cb": read_cb(e), "ctx": read_ctx(e),
                                 "next": struct.unpack(">i", e.read(e.reg("sp") + 92, 4))[0]}
+                if set_ctx_game:
+                    # The unmodified select screen cannot be entered with a
+                    # Stadium 1 id in ctx+0x2183 (free play: black screen;
+                    # Champion: the roulette never draws).  select-page's
+                    # screen must accept 12..20; until then the test puts
+                    # back the id the menu really returned.
+                    e.write8(CTX + 0x2183, res["forced"]["menu_returned"])
                 return True
             return False
 
@@ -270,7 +279,9 @@ def run_host(rom_src: str, outdir: str, mode: str, foreign: int, call: str = "fa
         res["native_winners"] = ev[0] if ev else None
         # Follow the menu for a while: coins, the next die roll, input still works.
         track = []
-        for i in range(14):
+        for i in range(24 if champion else 14):     # Champion: up to the next pick
+            if i >= 14 and res.get("later_picks"):
+                break
             emu.run_frames(90)
             c = read_ctx(emu)
             track.append({"frame": emu.frame, "flow": c["flow"], "coins": c["coins"],
