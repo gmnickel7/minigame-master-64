@@ -1,0 +1,25 @@
+diff --git a/module.c b/module.c
+index 80ea4d7..ab791fb 100644
+--- a/module.c
++++ b/module.c
+@@ -565,8 +565,11 @@ EXPORT void CALL InitiateRSP(RSP_INFO Rsp_Info, pu32 CycleCount)
+     signal(SIGILL, ISA_op_illegal);
+ #ifndef _WIN32
+     struct sigaction sa = {.sa_handler = seg_av_handler};
+-    struct sigaction prev_sa;
++    struct sigaction prev_sa, prev_bus;
+     sigaction(SIGSEGV, &sa, &prev_sa);
++    /* A read past the RDRAM block can also land in a mapping that faults
++     * with SIGBUS (a file mapped past its end): stop the probe there too. */
++    sigaction(SIGBUS, &sa, &prev_bus);
+     for (SR[ra] = 0; SR[ra] < 0x80000000ul; SR[ra] += 0x200000) {
+         int recovered_from_exception = sigsetjmp(CPU_state, 1);
+         if (recovered_from_exception)
+@@ -574,6 +577,7 @@ EXPORT void CALL InitiateRSP(RSP_INFO Rsp_Info, pu32 CycleCount)
+         SR[at] += DRAM[SR[ra]];
+     }
+     sigaction(SIGSEGV, &prev_sa, NULL);
++    sigaction(SIGBUS, &prev_bus, NULL);
+     for (SR[at] = 0; SR[at] < 31; SR[at]++) {
+         SR[ra] = (SR[ra] & ~1) >> 1;
+         if (SR[ra] == 0)

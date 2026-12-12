@@ -75,6 +75,48 @@ class HarnessError(RuntimeError):
     pass
 
 
+def _reserve_probe_guard(size: int = 4 << 20):
+    """Start-up SIGBUS (exit 135) guard.
+
+    The cxd4 RSP plugin's InitiateRSP (run by CoreAttachPlugin) sizes RDRAM by
+    reading one byte every 2 MB from RDRAM up to 2 GB and stops at the first
+    fault, catching SIGSEGV only.  RDRAM is the start of the core's 512 MB
+    block, so the probe walks on through whatever is mapped above that block
+    (shared libraries, Python's heap).  When one of those pages faults with
+    SIGBUS (a file mapped past its end, for example) the process dies.
+    tools/emu-patches/cxd4-probe-sigbus.patch fixes the plugin; this guard
+    protects unpatched builds: a PROT_NONE region reserved right before
+    CoreStartup, so that the core's block (the next large mmap, placed top
+    down) ends where the guard begins and the probe stops there with SIGSEGV.
+    Returns (address, size) or None."""
+    try:
+        libc = C.CDLL(None, use_errno=True)
+        libc.mmap.restype = C.c_void_p
+        libc.mmap.argtypes = [C.c_void_p, C.c_size_t, C.c_int, C.c_int, C.c_int, C.c_long]
+        MAP_PRIVATE, MAP_ANONYMOUS, MAP_NORESERVE = 0x02, 0x20, 0x4000
+        p = libc.mmap(None, size, 0, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0)
+        if p in (None, C.c_void_p(-1).value):
+            return None
+        return (p, size)
+    except (OSError, AttributeError):
+        return None
+
+
+def probe_guard_ok(guard) -> bool | None:
+    """True when the core's 512 MB block ends at the guard (see above)."""
+    if not guard:
+        return None
+    try:
+        with open("/proc/self/maps") as f:
+            for line in f:
+                lo, hi = (int(x, 16) for x in line.split()[0].split("-"))
+                if hi - lo >= 0x20000000 and hi == guard[0]:
+                    return True
+    except OSError:
+        return None
+    return False
+
+
 class Emulator:
     def __init__(self, rom_path: str, emu_dir: str | None = None, *, video: bool = True,
                  rdram_mb: int = 8, emumode: int = 1, save_dir: str | None = None,
@@ -126,6 +168,7 @@ class Emulator:
 
         self._cb_debug = _DebugCb(self._on_message)
         self._cb_state = _StateCb(self._on_state)
+        self._guard = _reserve_probe_guard()
         self._check(core.CoreStartup(0x020001, cfg_dir.encode(), os.path.join(emu_dir, "data").encode(),
                                      None, self._cb_debug, None, self._cb_state), "CoreStartup")
 
@@ -193,6 +236,7 @@ class Emulator:
 
         if pause_at_start and not self._debugger:
             raise HarnessError("pause_at_start needs emumode 0 or 1")
+        self.probe_guard_ok = probe_guard_ok(self._guard)
         self._rdram = None
         self._thread = threading.Thread(target=self._run_core, name="m64p-core", daemon=True)
         self._thread.start()
