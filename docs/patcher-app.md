@@ -63,6 +63,10 @@ From source: `python -m patcher` opens the window (needs Python with Tk), and
   SHA-1 list it checks at start-up. `builder.payload.use_prebuilt()` makes the
   builder load them instead of running make. The blobs are this project's own
   code linked against address tables; nothing in the bundle comes from a ROM.
+- **Antivirus:** PyInstaller's stock launcher is reused by malware, so
+  antivirus heuristics (Windows Defender, and Firefox through it) flag apps
+  built with it. CI compiles the launcher from source with `waf` instead, fails
+  if it matches the stock one, and scans the finished .exe with Defender.
 - **CI:** `.github/workflows/patcher.yml` runs on changes to the app, the
   builder, the payloads or the tables. The Windows job runs the .exe's
   self-test and uploads it as the artifact "Minigame Master 64 Patcher".
