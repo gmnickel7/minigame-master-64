@@ -12,6 +12,11 @@ Branch `w3/integrate` merges w2/switcher-s1, w2/s2-guest-host, w2/select-page
 `return_menu`/`return_reason`). The Stadium 2 stand-in switcher
 (`payload/src/s2_standin`, `tools/s2_testrom.py`) stays test-only.
 
+
+> The select screen's second page (R / L) described in the earlier sections was
+> replaced by one screen with all 21 games: see "One select screen (s2-onescreen)"
+> at the end. The older results below were taken with the two-page screen.
+
 ## Build
 
 ```
@@ -283,4 +288,46 @@ $E --rom roms/s2.z64 --name orig champ_full --orig --level 1      # unmodified S
 $E quit --where free|champ --engine s1|s2
 $E reset --phase menu|s2game|s1game|switch|wtb|after_s1 [--fix-memsize]
 tools/build_ares.sh DIR ; python3 tools/ares_e2e.py --aresh DIR/build/aresh/aresh --rom OUT/rel.z64 boot|s1_round|reset [--interpreter]
+```
+
+## One select screen (s2-onescreen)
+
+Worker s2-onescreen, branch `w5/s2-onescreen`. The two-page select screen is
+replaced by one screen with all 21 games (7 x 3 grid, slot = launcher id; design
+in ui.md). Release ROM `rel` = this branch's `build.py` output, SHA-1
+e1ee19c2eec6efb39f3075914c23ff04a06fba2e (rebuilt from the final commit: same
+SHA-1). Evidence (logs, JSON, screenshots, all looked at) under
+`/home/user/work/scratch/s2-onescreen/`. One human on port 1, real presses.
+
+| Run | Result |
+|---|---|
+| `grid` (`e2e/grid2`), PLAY A MINI-GAME, Normal | **(E)** PASS: all 21 slots reached; from every slot each of Up/Down/Left/Right gives the grid neighbour and the opposite press comes back (168 moves); the stick moves the cursor in all four directions (slots 0, 10, 20); still on the select screen afterwards. Launched from a savestate of the screen: ids 0..11 each dispatched with its own id and show their own Stadium 2 instruction screen, no switch (`launch_sheet.png`); id 20 dispatched, switcher starts Stadium 1 case 16 (Dig! Dig! Dig!), running. `e2e/grid1/grid_slots_sheet.png`: one picture per slot, right icon and name plate on all 21 |
+| `free --level 2 --s1 0,1,2,3,4,5,6,7,8` (`e2e/free_s1`) | **(E)** PASS: all nine Stadium 1 games picked on the grid one after the other in one session, each dispatched as 12..20, right Kids Club case, Hard, DONE, 0 unmapped reads, Stadium 2's 4 MB SHA-identical at park and resume, and the select screen comes back **with the cursor on the game just played** (12, 13, ..., 19 logged) |
+| `champ_full --level 3 --target 5 --hand-s1 --hand-slot 6` (`e2e/champ5`, cf5) | **(E)** PASS: whole match at Very Hard to 5 coins, 10 rounds; CPU walks to Rock Harden (19) and Dig! Dig! Dig! (20); human hand picks of Ekans' Hoop Hurl (18), Magikarp's Splash (12), Clefairy Says (13) on the grid; roulette rounds; all Stadium 1 games DONE at Hyper |
+| `champ_full --level 1 --hand-s1 --states` (`e2e/champ`, cf7), target 7 | **(E)** whole match, 16 rounds, 6 Stadium 1 games, ends with the ceremony and the top menu. Roulette stopped on Rock Harden (19), Sushi-Go-Round (17), Dig! Dig! Dig! (20); CPU walk to Ekans' Hoop Hurl (18); human hand pick Thundering Dynamo (16). The log's two FAIL lines are the tool's old hand-pick walk (one press sent before the screen took input); the tool now walks one checked press at a time (`grid_walk`, used in cf5: 0 repeats needed) |
+| roulette on the grid (`probe_pick.py` on `cf7_r12.st`, `shots/roul_sheet.png`) | **(E)** fly-in from outside, roulette steps 19, 20, 0, 1, ... over all 21 slots (cursor sampled every 8 frames: 1, 3, 5, 7, 10, 13, 17, 0, 2, 4), stops, slots fly out, preview zooms in |
+| CPU walk on the grid (`probe_pick.py` on `cf7_r4.st`, `shots/walk_sheet.png`) | **(E)** COM 2 walks 9 → 16 (down) → 17 → 18 and takes Ekans' Hoop Hurl |
+| hand pick in Champion, all four directions (`probe_hand.py` on `cf7_r2.st`) | **(E)** 8 → D 15 → R 16 → R 17 → U 10 → L 9 |
+| `quit --where free --engine s1`, `reset --phase s1game` | **(E)** PASS, PASS (regressions with the new navigation) |
+| ares `s1_round --s1 0,8 --level 2` (RAM checks only) | **(E-ares)** PASS: Magikarp's Splash and Dig! Dig! Dig! picked on the grid, DONE, resumed onto the select screen with ctx game 12 / 20 |
+| unit tests | 109 OK (`tests/test_menu_ui.py`: blob table offsets match genhooks, sym file and the hook table) |
+
+Not checked: Who's the best? (Stadium 1's grid, other worker), a 9-coin match,
+real hardware. Seen in angrylion: on some frames one icon (id 17 in these runs)
+shows horizontal stripes for a frame; its texture is allocated and valid
+(`probe_tex.py`), and the same flicker was seen on the unmodified ROM's slot 11
+(select-page notes), so it looks like a renderer effect of the menu's
+render-to-texture, not a layout fault; not checked on another renderer (ares
+here draws no pixels).
+
+Commands:
+
+```
+E="python3 tools/e2e_tests.py --rom OUT/rel.z64 --manifest OUT/rel.json --emu-dir $M64P_EMU_DIR --out DIR"
+$E --ids 0,1,2,3,4,5,6,7,8,9,10,11,20 grid
+$E --level 2 --s1 0,1,2,3,4,5,6,7,8 free
+$E --name cf5 --level 3 --target 5 --hand-s1 --hand-slot 6 --seed 11 --max-frames 250000 champ_full
+$E --name cf7 --level 1 --hand-s1 --states --max-frames 250000 champ_full
+$E quit --where free --engine s1 ; $E reset --phase s1game
+python3 tools/ares_e2e.py --aresh ARES/build/aresh/aresh --rom OUT/rel.z64 --s1 0,8 --level 2 s1_round
 ```
