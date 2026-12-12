@@ -24,7 +24,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from trace_common import extents_from_log, patched_rom, save_trace  # noqa: E402
+from trace_common import extents_from_log, fill_hits, load_fill, patched_rom, save_trace  # noqa: E402
 from harness import A, B, START, Z, Emulator, stick  # noqa: E402
 from harness import C_DOWN, C_LEFT, C_RIGHT, C_UP, D_DOWN, D_LEFT, D_RIGHT, D_UP  # noqa: E402
 
@@ -82,13 +82,14 @@ def run_game(args):
     humans = [p for p in range(4) if args.mask >> p & 1]
     tag = f"game_{NAMES[args.game]}_m{args.mask:x}_mode{args.mode}_l{args.level}_s{args.style}"
     rom = os.path.join(args.scratch, f"s2_{tag}.z64")
+    fills = load_fill(args.fill) if args.fill else []
     patched_rom(args.rom, rom, BASE + [
         (rom_off(0x80065120), 0x00002025, 0x24040001),               # launcher on the demo path
         (rom_off(0x80072908), 0x240D0004, 0x240D0000 | args.mode),   # mode
         (rom_off(0x8007290C), 0x252A0001, 0x24070000 | args.level),  # a3 = COM level (stored at 0x80072938)
         (rom_off(0x80072930), 0x858C5B00, 0x240C0000 | args.game),   # game id
         (rom_off(0x80072934), 0x240E000F, 0x240E0000 | args.mask),   # human mask
-    ])
+    ], fills)
     notes = []
     with Emulator(rom, emu_dir=args.emu_dir, video=not args.no_video) as emu:
         results = []      # launcher saw the game return (Champion: after each game; free play: only on quit)
@@ -149,8 +150,10 @@ def run_game(args):
         doc = save_trace(os.path.join(args.out, f"{tag}.json"), tag, "s2_usa", ext, emu.frame, notes,
                          {"game": args.game, "mask": args.mask, "mode": args.mode, "level": args.level,
                           "start": start_info, "plays_finished": finishes, "results": results,
-                          "highest_dma_target": f"{hi:#x}", "video": not args.no_video})
+                          "highest_dma_target": f"{hi:#x}", "video": not args.no_video,
+                          "filled": bool(fills), "fill_hits": fill_hits(ext, fills)})
     os.remove(rom)
+    print(tag, "fill_hits", doc["fill_hits"])
     print(tag, "frames", doc["frames"], "bytes", doc["bytes"], "plays", finishes, "ret", [r["ret"] for r in results], notes)
 
 
@@ -167,7 +170,8 @@ def run_flow(args):
     (then a lone A) whenever a mini-game module has been loaded."""
     tag = f"flow_{args.name}"
     rom = os.path.join(args.scratch, f"s2_{tag}.z64")
-    patched_rom(args.rom, rom, (BASE + LOOP_MENU) if not args.stock else BASE[:1])
+    fills = load_fill(args.fill) if args.fill else []
+    patched_rom(args.rom, rom, (BASE + LOOP_MENU) if not args.stock else BASE[:1], fills)
     humans = [p for p in range(4) if args.mask >> p & 1]
     notes = []
     with Emulator(rom, emu_dir=args.emu_dir, video=not args.no_video) as emu:
@@ -264,8 +268,10 @@ def run_flow(args):
                          {"script": args.script, "mask": args.mask, "style": args.style, "stock_boot": args.stock,
                           "games_loaded": [[fr, f"{m:#x}"] for fr, m in games], "plays_finished": finishes,
                           "results": results, "final": ctx_info(emu), "state": emu.read32(STATE),
-                          "highest_dma_target": f"{hi:#x}", "video": not args.no_video})
+                          "highest_dma_target": f"{hi:#x}", "video": not args.no_video,
+                          "filled": bool(fills), "fill_hits": fill_hits(ext, fills)})
     os.remove(rom)
+    print(tag, "fill_hits", doc["fill_hits"])
     print(tag, "frames", doc["frames"], "bytes", doc["bytes"], "games", [f"{m:#x}" for _, m in games],
           "finished", len(finishes), "returns", [r["ret"] for r in results], doc["final"], notes)
 
@@ -285,6 +291,7 @@ def main():
     ap.add_argument("--frames", type=int, default=6000)
     ap.add_argument("--tail", type=int, default=900, help="frames to keep running after the result")
     ap.add_argument("--no-video", action="store_true")
+    ap.add_argument("--fill", default=None, help="tables/s2_reclaim.json: overwrite its tier A spans with a pattern")
     ap.add_argument("--shot", action="store_true")
     ap.add_argument("--name", default="x")
     ap.add_argument("--script", default="")

@@ -389,6 +389,11 @@ def build_s2_reclaim(rom, used_doc, hit, hit_oos, banks_needed, out_dir):
                       "read_by_out_of_scope_runs": any((u.start, u.end) in oos_units for u in run)})
         run.clear()
 
+    # Members are picked per species at run time (the Champion board and the
+    # game-select preview load models of varying species), so one member read
+    # in scope makes the whole archive in use: no member of it is reclaimed.
+    if any((u.start, u.end) in read_units for u in members):
+        members = []
     for u in members:
         ok = (u.start, u.end) not in read_units and clear(u.start, u.end)
         if ok and run and u.start - run[-1].end <= 16 and clear(run[-1].end, u.start):
@@ -399,6 +404,8 @@ def build_s2_reclaim(rom, used_doc, hit, hit_oos, banks_needed, out_dir):
         else:
             flush()
     flush()
+    species_archives_read = {int(u.group.split()[1]) for u in hit
+                             if u.kind == "archive_member" and u.group.startswith("archive ")}
     # Tier B: never-read code modules of other modes, never-read members of per-species archives
     for u in units:
         if (u.start, u.end) in read_units or not clear(u.start, u.end):
@@ -414,7 +421,7 @@ def build_s2_reclaim(rom, used_doc, hit, hit_oos, banks_needed, out_dir):
                           "read_by_out_of_scope_runs": (u.start, u.end) in oos_units})
         elif u.kind == "archive_member":
             idx = int(u.group.split()[1])
-            if idx in S2_PER_SPECIES:
+            if idx in S2_PER_SPECIES and idx not in species_archives_read:
                 spans.append({"start": h(u.start), "end": h(u.end), "size": u.size, "tier": "B",
                               "what": f"{u.name} ({S2_PER_SPECIES[idx]})",
                               "why_out_of_scope": "per-species data never read in mini-game mode",
