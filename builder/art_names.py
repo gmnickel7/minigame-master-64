@@ -158,7 +158,7 @@ def harvest(s2: bytes, recipe: dict):
     gaps, spaces = Counter(), Counter()
     profile = [Counter() for _ in range(H)]
     margin = recipe["margin"]
-    for game, (bank, name) in enumerate(zip(banks, names)):
+    for _game, (bank, name) in enumerate(zip(banks, names, strict=False)):
         rows = plate_rows(s2, bank)
         chars = name.replace(" ", "")
         runs = fill_runs(rows)
@@ -177,7 +177,7 @@ def harvest(s2: bytes, recipe: dict):
                 space_after.add(k)
             else:
                 k += 1
-        for i, (c, (x0, x1)) in enumerate(zip(chars, runs)):
+        for i, (c, (x0, x1)) in enumerate(zip(chars, runs, strict=False)):
             lg = x0 - runs[i - 1][1] if i else 99
             rg = runs[i + 1][0] - x1 if i + 1 < len(runs) else 99
             if i + 1 < len(runs):
@@ -232,13 +232,13 @@ def synth(glyphs: dict, recipe: dict, profile) -> dict:
     out = {}
     r = recipe["synth"]
     if "K" not in glyphs:
-        I, Y, R = glyphs["I"], glyphs["Y"], glyphs["R"]
+        gi, Y, R = glyphs["I"], glyphs["Y"], glyphs["R"]
         k = r["K"]
         width = k["width"]
         pix = _blank(width)
         stem0 = k["stem_at"]  # fill column of the stem in K
         # stem: whole I, aligned on its first fill column
-        _paste(pix, I.pixels, stem0 - I.fill_x0)
+        _paste(pix, gi.pixels, stem0 - gi.fill_x0)
         # upper arm: Y's right arm, rows <= arm_rows_end, columns from Y fill + arm_from
         ya = _from(Y, k["arm_from"])
         _paste(
@@ -259,15 +259,15 @@ def synth(glyphs: dict, recipe: dict, profile) -> dict:
         )
         out["K"] = Glyph("K", pix, stem0, stem0 + k["fill_width"], "I + Y arm + R leg")
     if "!" not in glyphs:
-        I = glyphs["I"]
+        gi = glyphs["I"]
         e = r["!"]
-        w = len(I.pixels[0])
+        w = len(gi.pixels[0])
         pix = _blank(w)
-        _paste(pix, I.pixels, 0, rows=range(0, e["bar_last_row"] + 1))
+        _paste(pix, gi.pixels, 0, rows=range(0, e["bar_last_row"] + 1))
         for dst, src in e["gap_rows"]:  # [[dst_row, src_row], ...]
-            _paste(pix, I.pixels, 0, rows=[src], dy=dst - src)
-        _paste(pix, I.pixels, 0, rows=range(e["dot_first_row"], H))
-        out["!"] = Glyph("!", pix, I.fill_x0, I.fill_x1, "I cut into bar and dot")
+            _paste(pix, gi.pixels, 0, rows=[src], dy=dst - src)
+        _paste(pix, gi.pixels, 0, rows=range(e["dot_first_row"], H))
+        out["!"] = Glyph("!", pix, gi.fill_x0, gi.fill_x1, "I cut into bar and dot")
     if "," not in glyphs:
         q = glyphs["'"]
         c = r[","]

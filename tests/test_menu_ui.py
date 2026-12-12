@@ -130,7 +130,7 @@ class HelpText(unittest.TestCase):
         old = art_text.load(self.s2, recipe["entry"])
         new = art_text.parse(art_text.build_file(self.s2, recipe))
         self.assertEqual(len(old), len(new))
-        changed = {i for i, (a, b) in enumerate(zip(old, new)) if a != b}
+        changed = {i for i, (a, b) in enumerate(zip(old, new, strict=False)) if a != b}
         self.assertEqual(changed, {m["index"] for m in recipe["messages"]})
         for m in recipe["messages"]:
             body = m["text"].split("<LINE,14>")[-1]
@@ -260,7 +260,7 @@ class SelectPage(unittest.TestCase):
             all((s.width, s.height, s.fmt) == (64, 64, sprites.FMT_RGBA16) for s in sps)
         )
         orig = sprites.load_bank(self.s2, sprites_select.ICON_BANK)
-        for old, new in zip(sprites.parse_bank(orig), sps[:12]):
+        for old, new in zip(sprites.parse_bank(orig), sps[:12], strict=False):
             self.assertEqual(
                 orig[old.offset : old.offset + old.byte_size],
                 bank.raw[new.offset : new.offset + new.byte_size],
@@ -293,7 +293,7 @@ class SelectPage(unittest.TestCase):
                 "DIG! DIG! DIG!",
             ],
         )
-        for rows, data in zip(plates.rows, plates.data):
+        for rows, data in zip(plates.rows, plates.data, strict=False):
             self.assertEqual((len(rows), len(rows[0]), len(data)), (17, 240, 240 * 17))
             cols = [x for x in range(240) if any(r[x][1] for r in rows)]
             # names stay clear of the page indicator (24 px icons at x 1 and 233

@@ -159,7 +159,7 @@ def s1_units(rom):
     ]
     units += fragment_units(rom, S1_BOOT[1])
     arch = dict(S1_ARCHIVES)
-    for (start, label), (end, _) in zip(S1_FILES, S1_FILES[1:]):
+    for (start, label), (end, _) in zip(S1_FILES, S1_FILES[1:], strict=False):
         members = archive_units(rom, start, label, end) if start in arch else []
         units += members or [Unit(start, end, "file", label, "assets")]
     for start, label in S1_ARCHIVES[2:]:
@@ -266,7 +266,7 @@ def s2_audio(rom):
         f["seqs"] = []
     n = len(seqs)
     offs = struct.unpack_from(f">{n}H", rom, S2_SEQ_FONT_MAP)
-    for s, off in zip(seqs, offs):
+    for s, off in zip(seqs, offs, strict=False):
         p = S2_SEQ_FONT_MAP + off
         s["fonts"] = list(rom[p + 1 : p + 1 + rom[p]])
         for f in s["fonts"]:
@@ -334,7 +334,8 @@ def check_disjoint(units):
 
 if __name__ == "__main__":
     which, path = sys.argv[1:3]
-    rom = open(path, "rb").read()
+    with open(path, "rb") as fh:
+        rom = fh.read()
     units = (s1_units if which == "s1" else s2_units)(rom)
     for a, b in check_disjoint(units):
         print(f"OVERLAP {a.name} {a.start:#x}-{a.end:#x} / {b.name} {b.start:#x}-{b.end:#x}")

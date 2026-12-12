@@ -23,6 +23,7 @@ engine at 0x800xxxxx are left alone.
 
 from __future__ import annotations
 
+import contextlib
 import struct
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -124,10 +125,8 @@ def find_modules(buf: bytes) -> list[Fragment]:
     for off in find_all(buf):
         if off & 3:
             continue
-        try:
+        with contextlib.suppress(FragmentError):
             out.append(parse(buf, off))
-        except FragmentError:
-            pass
     return out
 
 

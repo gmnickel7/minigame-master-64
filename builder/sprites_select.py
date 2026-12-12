@@ -51,7 +51,9 @@ def s1_ui_segment(s1: bytes) -> bytes:
     try:
         block = persszp.parse(s1, S1_UI_ROM)
     except Exception as exc:  # noqa: BLE001 - re-raised with context
-        raise SelectArtError("no PERS-SZP block at Stadium 1 ROM 0x%X: %s" % (S1_UI_ROM, exc))
+        raise SelectArtError(
+            "no PERS-SZP block at Stadium 1 ROM 0x%X: %s" % (S1_UI_ROM, exc)
+        ) from exc
     if block.size != S1_UI_SIZE:
         raise SelectArtError(
             "kids_club_select_ui has size 0x%X, expected 0x%X" % (block.size, S1_UI_SIZE)

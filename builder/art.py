@@ -172,9 +172,9 @@ def extract_layers(px, region, kind: str, period: int = 10, clean=None) -> Layer
             d = [p[i] - b[i] for i in range(3)]
             uu = sum(a * a for a in u)
             vv = sum(a * a for a in v)
-            uv = sum(a * c for a, c in zip(u, v))
-            du = sum(a * c for a, c in zip(d, u))
-            dv = sum(a * c for a, c in zip(d, v))
+            uv = sum(a * c for a, c in zip(u, v, strict=False))
+            du = sum(a * c for a, c in zip(d, u, strict=False))
+            dv = sum(a * c for a, c in zip(d, v, strict=False))
             det = uu * vv - uv * uv
             if det < 1e-6:
                 continue
@@ -268,14 +268,13 @@ def glyphs_from_line(
         raise ArtError(
             "%s: line %r has %d letters but %d boxes" % (source, text, len(chars), len(boxes))
         )
-    w = len(layers.fill[0])
     lo, hi = min(b[0] for b in boxes), max(b[1] for b in boxes)
     cap_rows = [y for y in range(y0, y1) if any(layers.fill[y][x] >= FILL_T for x in range(lo, hi))]
     if not cap_rows:
         raise ArtError("%s: no lettering found for line %r" % (source, text))
     cap_top = cap_rows[0]
     out = []
-    for ch, (a, b) in zip(chars, boxes):
+    for ch, (a, b) in zip(chars, boxes, strict=False):
         for edge_col in (a, b - 1):
             if not any(layers.fill[y][edge_col] >= FILL_T for y in range(y0, y1)):
                 raise ArtError(
@@ -474,7 +473,7 @@ def compose(
     """Return the new label as rows of RGBA5551 words."""
     h, w = len(plate_rgb), len(plate_rgb[0])
     fill, edge = _zeros(w, h), _zeros(w, h)
-    for text, top in zip(spec.lines, spec.line_tops):
+    for text, top in zip(spec.lines, spec.line_tops, strict=False):
         width = measure(text, glyphs, gaps, default_gap, space)
         if spec.left + width > spec.max_right:
             raise ArtError(
@@ -492,11 +491,11 @@ def compose(
             if prev is not None:
                 x += gaps.get(prev + ch, default_gap)
             ox, oy = x - g.left, top + g.drop - g.top
-            for gy, (frow, erow) in enumerate(zip(g.fill, g.edge)):
+            for gy, (frow, erow) in enumerate(zip(g.fill, g.edge, strict=False)):
                 y = oy + gy
                 if not 0 <= y < h:
                     continue
-                for gx, (f, e) in enumerate(zip(frow, erow)):
+                for gx, (f, e) in enumerate(zip(frow, erow, strict=False)):
                     xx = ox + gx
                     if 0 <= xx < w:
                         if f > fill[y][xx]:

@@ -7,6 +7,7 @@ command-line build of the same commit.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -294,10 +295,8 @@ def run_build(s1: RomCheck, s2: RomCheck, out: Path, log=print) -> BuildResult:
         raise BuildFailed(f"couldn't write {out}: {exc.strerror or exc}") from exc
     finally:
         if tmp.exists():
-            try:
+            with contextlib.suppress(OSError):
                 tmp.unlink()
-            except OSError:
-                pass
     seconds = time.monotonic() - start
     log(f"Done in {seconds:.1f} s. SHA-1 {manifest['sha1']}")
     return BuildResult(

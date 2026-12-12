@@ -100,7 +100,7 @@ def model(s2: bytes, species: int) -> Model:
     data = persszp.parse(s2, off).decode(s2)
     frag = fragment.parse(data)
     words = struct.unpack_from(">7I", data, 0x20)
-    for got, (want, mask) in zip(words, ACCESSOR):
+    for got, (want, mask) in zip(words, ACCESSOR, strict=False):
         if (got & mask if mask else got) != want:
             raise PreviewError("species %d: model header accessor not as expected" % species)
     hi, lo = words[3] & 0xFFFF, words[4] & 0xFFFF
