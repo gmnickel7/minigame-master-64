@@ -2586,7 +2586,8 @@ QUIZ_INFO = 0x8012B3E8  # Stadium 2 QuizInfo: u16 mode (4 Quiz for All), u8 +2 d
 
 
 def test_quiz(args) -> int:
-    """Top page -> QUIZ FOR ALL (down from PLAY A MINI-GAME) -> two humans ->
+    """Top page -> QUIZ FOR ALL (down from PLAY A MINI-GAME) -> question set
+    (--quiz-set: STADIUM 2 QUIZ default, GEN 1 QUIZ) -> two humans ->
     Ready -> difficulty (--level 0 Easy, 1 Normal, 2 Hard) -> the quiz played
     to its end by the COM players -> back on the top page with
     QUIZ FOR ALL highlighted.  Records which question file the module loaded."""
@@ -2618,16 +2619,44 @@ def test_quiz(args) -> int:
     s.keys("D", wait=90)
     s.shot("quiz_top_highlight")
     st = menu_state(emu)
-    s.check(st is not None and st["screen"] == 0, "top page shown (screen %s)" % (st or {}).get("screen"))
+    s.check(
+        st is not None and st["screen"] == 0,
+        "top page shown (screen %s)" % (st or {}).get("screen"),
+    )
     s.keys("A", wait=240)
+    s.shot("quiz_sets")
+    s.check(s.ctx()["mode"] == 6, "question-set page shown (mode %d)" % s.ctx()["mode"])
+    wid = emu.read32(emu.read32(0x800CC630 + 0x6E * 8) + 0x1BA20) + 0x28
+    s.check(
+        emu.read32(wid + 4) == 5,
+        "STADIUM 2 QUIZ highlighted by default (sel %d)" % emu.read32(wid + 4),
+    )
+    s.keys("B", wait=240)
+    s.shot("quiz_sets_back")
+    s.check(
+        s.ctx()["mode"] == 3 and emu.read32(wid + 4) == 4,
+        "B goes back to the top page with QUIZ FOR ALL highlighted (mode %d, sel %d)"
+        % (s.ctx()["mode"], emu.read32(wid + 4)),
+    )
+    s.keys("A", wait=240)
+    s.check(s.ctx()["mode"] == 6, "question-set page shown again (mode %d)" % s.ctx()["mode"])
+    if args.quiz_set == "gen1":
+        s.keys("D", wait=90)
+        s.check(emu.read32(wid + 4) == 7, "GEN 1 QUIZ highlighted (sel %d)" % emu.read32(wid + 4))
+    s.shot("quiz_set_pick")
+    s.keys("A", wait=480)
     s.shot("quiz_players")
     s.check(s.ctx()["mode"] == 3, "mode byte 3 (Stadium 2's Quiz for All) after the press")
+    bank_sym = s.s2sym.get("s2_quiz_bank")
+    if bank_sym is not None:
+        got = emu.read(bank_sym, 1)[0]
+        s.check(got == (args.quiz_set == "gen1"), "question set stored (s2_quiz_bank %d)" % got)
     # The entry screen ignores presses while a join or the Ready plate animates:
     # press until the human mask shows both players.
     # Quiz for All needs two humans.  They never answer: the COM players do,
     # so the quiz reaches its end without the driver knowing the answers.
     for port in (0, 1):
-        for _ in range(6):
+        for _ in range(10):
             if s.ctx()["mask"] & (1 << port):
                 break
             emu.press(H.A, port=port, hold=6, after=150)
@@ -2671,18 +2700,21 @@ def test_quiz(args) -> int:
     quit_used = False
     if not back:
         quit_used = True
-        # That's it! / Play again / Change level / Quit (cursor on Play again)
-        emu.press(H.START, hold=6, after=120)
-        emu.press(H.D_DOWN, hold=6, after=30)
-        emu.press(H.D_DOWN, hold=6, after=30)
-        s.shot("quiz_quit")
-        emu.press(H.A, hold=6, after=300)
-        for i in range(8):
-            if at_top():
-                back = True
+        # That's it! / Play again / Change level / Quit (cursor on Play again).
+        # START is ignored while a question's text or a penalty animates: retry.
+        for attempt in range(5):
+            emu.press(H.START, hold=6, after=120)
+            emu.press(H.D_DOWN, hold=6, after=30)
+            emu.press(H.D_DOWN, hold=6, after=30)
+            s.shot("quiz_quit_%d" % attempt)
+            emu.press(H.A, hold=6, after=300)
+            for _ in range(6):
+                if at_top():
+                    back = True
+                    break
+                emu.press(H.B, hold=6, after=200)
+            if back:
                 break
-            s.shot("quiz_quit_%d" % i)
-            emu.press(H.B, hold=6, after=200)
     s.result["quit_with_start"] = quit_used
     emu.run_frames(120)
     s.shot("quiz_back")
@@ -2730,6 +2762,7 @@ def main() -> int:
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--ids", help="grid: launcher ids to launch, comma separated (default all 21)")
     ap.add_argument("--max-frames", type=int, default=60000)
+    ap.add_argument("--quiz-set", choices=("s2", "gen1"), default="s2")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--name", help="name of the log/json/sheet files")
     ap.add_argument("--no-state", action="store_true", help="do not use a cached savestate")

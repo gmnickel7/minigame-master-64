@@ -74,11 +74,11 @@ s2_payload_table:
     j       s2_quiz_file             /* +0xC0  hook quiz_file (module 0x8AB)    */
      nop
     .org    0xC8
-/* Help box per top-menu button id 0..4: speaker, message, expression
+/* Help box per top-menu button id 0..7: speaker, message, expression
  * (s2_menu.c; read by the fragment through hook menu_help_table_ptr).
- * Messages 0..3 are strings 38..41 of message file 50.  WHO'S THE BEST?
- * and QUIZ FOR ALL share message 3; s2_menu_restore points it at the
- * page's own text (help_text_for_page). */
+ * Messages 0..3 are strings 38..41 of message file 50.  WHO'S THE BEST?,
+ * QUIZ FOR ALL and the question sets share message 3; s2_menu.c points it
+ * at the highlighted button's own text (help_text_for). */
     .globl s2_menu_help
 s2_menu_help:                         /* +0xC8 */
     .word   0, 0, 0                   /* PLAY A MINI-GAME                    */
@@ -86,6 +86,9 @@ s2_menu_help:                         /* +0xC8 */
     .word   0, 2, 0                   /* MINIGAME MASTER                     */
     .word   0, 3, 0                   /* WHO'S THE BEST? (see above)         */
     .word   1, 3, 3                   /* QUIZ FOR ALL: Stadium 2's own entry */
+    .word   1, 3, 3                   /* STADIUM 2 QUIZ (string 41)          */
+    .word   0, 0, 0                   /* (no button 6)                       */
+    .word   1, 3, 3                   /* GEN 1 QUIZ (string 49)              */
 
     .text
 
@@ -315,8 +318,9 @@ s2_capture_hook:
  * Hook "s2_quiz_file" (tables/s2_quiz_hooks.json): the quiz module 0x8AB's
  * call that reads its question file, func_8000484C(start, end, 1, 1) at
  * +0x56B8, comes here with the original arguments.  Quiz for All (QuizInfo
- * mode 4) reads the Gen 1 file the builder stored instead; everything else
- * (the Champion tie-break quiz) keeps Stadium 2's own file.  Then on to the
+ * mode 4) with the Gen 1 question set picked on the menu (s2_quiz_bank)
+ * reads the Gen 1 file the builder stored instead; everything else (Stadium
+ * 2's set, the Champion tie-break quiz) keeps Stadium 2's own file.  Then on to the
  * original reader, which returns to the module.
  * ---------------------------------------------------------------------- */
 #define QUIZ_INFO     0x8012B3E8 /* u16 mode: 4 Quiz for All (menu flow 4), 6 single-player, 8 tie-break; u8 +2 difficulty 1..3 */
@@ -327,6 +331,9 @@ s2_quiz_file:
     lhu     $t1, %lo(QUIZ_INFO)($t0)
     li      $t2, QUIZ_MODE_ALL
     bne     $t1, $t2, 1f
+     lui    $t0, %hi(s2_quiz_bank)
+    lbu     $t1, %lo(s2_quiz_bank)($t0)
+    beqz    $t1, 1f
      lui    $t0, %hi(s2_quiz_gen1_rom)
     lw      $t1, %lo(s2_quiz_gen1_rom)($t0)
     beqz    $t1, 1f
