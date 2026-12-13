@@ -180,3 +180,16 @@ def configure(
         table = b"".join(n.ljust(S1_NAME_SIZE, b"\0") for n in s1_game_names(s1_z64))
         put("s2_s1_game_names", table)
     return payload.Payload(blob.name, bytes(data), dict(blob.symbols))
+
+
+def set_quiz_file(blob: payload.Payload, start: int, end: int) -> payload.Payload:
+    """Return the blob with the cartridge range of the Gen 1 question file
+    (s2_quiz_gen1_rom = {start, end}) filled in.  The quiz file hook reads it
+    when Quiz for All runs with GEN 1 QUIZ picked; {0, 0} keeps Stadium 2's
+    own file (docs/findings/quiz.md)."""
+    if not 0 < start < end <= 0x4000000 or start % 2:
+        raise payload.PayloadError("bad question file range 0x%X..0x%X" % (start, end))
+    data = bytearray(blob.data)
+    at = blob.symbols["s2_quiz_gen1_rom"] - S2_PAYLOAD_BASE
+    data[at : at + 8] = start.to_bytes(4, "big") + end.to_bytes(4, "big")
+    return payload.Payload(blob.name, bytes(data), dict(blob.symbols))

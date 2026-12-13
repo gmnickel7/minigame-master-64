@@ -21,12 +21,12 @@
   "hooks": [
     {
       "name": "menu_show_first_index",
-      "what": "top menu: start the button loop at the page number (widget+644: 0 top page, 1 Minigame Master page) instead of 0",
+      "what": "top menu: start the button loop at the page's first id (widget+647, a padding byte the payload fills: 0 top page, 1 Minigame Master page, 5 question-set page) instead of 0",
       "confirmed": "emulator: two-button pages shown and navigated on a patched scratch ROM (docs/findings/ui.md)",
       "vaddr": "0x87E01BD0",
       "segment": "menu",
       "expect": ["0x0000A025"],
-      "replace": ["0x83D40284"]
+      "replace": ["0x83D40287"]
     },
     {
       "name": "menu_show_set_index",
@@ -48,26 +48,26 @@
     },
     {
       "name": "menu_show_step_b",
-      "what": "top menu: button loop steps by two and ends at index >= 5 (page 0: ids 0, 2, 4; page 1: ids 1, 3)",
+      "what": "top menu: button loop steps by two and ends at the page's limit (widget+646, a padding byte the payload fills; page 0: ids 0, 2, 4; page 1: ids 1, 3; page 2: ids 5, 7). The branch goes back to the loop's lw a1,124(sp) (0x87E01BD4) because its delay slot is now the epilogue's lw ra (harmless while looping)",
       "confirmed": "emulator: two-button pages shown and navigated on a patched scratch ROM (docs/findings/ui.md)",
       "vaddr": "0x87E01D60",
       "segment": "menu",
-      "expect": ["0x26940001", "0x24010004", "0x5681FF9B"],
-      "replace": ["0x26940002", "0x2A810005", "0x5420FF9B"]
+      "expect": ["0x26940001", "0x24010004", "0x5681FF9B", "0x8FA5007C"],
+      "replace": ["0x26940002", "0x83C10286", "0x0281082A", "0x1420FF99"]
     },
     {
       "name": "menu_input_back",
-      "what": "top menu: B does nothing on the top page (stock Stadium 2 left for the main menu, which is gone); on the Minigame Master page it returns 2 (change page) and plays the B sound. 0x87e13688 only uses t6 and v0, so t2 (the page) survives the call",
+      "what": "top menu: B does nothing on the top page (stock Stadium 2 left for the main menu, which is gone); on the Minigame Master and question-set pages it returns 2 (change page) and plays the B sound: the page's first id (widget+647: 0, 1, 5) has bit 0 set on those pages only. 0x87e13688 only uses t6 and v0, so t2 (the page) survives the call",
       "confirmed": "emulator: B on the top page leaves the screen as it is; B on the Minigame Master page goes back to the top page (docs/findings/ui.md)",
       "vaddr": "0x87E02358",
       "segment": "menu",
       "expect": ["0x00000000", "0x0DF84DA2", "0x00000000", "0x10400028", "0x24090004", "0xAFA90034", "0x0C0089B0", "0x24040003", "0x10000023", "0x00000000"],
-      "replace": ["0x820A0284", "keep", "0x24090002", "0x004A1024", "0x10400027", "0x24040003", "keep", "0xAFA90034", "keep", "keep"]
+      "replace": ["0x920A0287", "keep", "0x24090002", "0x004A1024", "0x10400027", "0x24040003", "keep", "0xAFA90034", "keep", "keep"]
     },
     {
       "name": "menu_show_positions",
       "what": "top menu: the show loop asks the payload for the button's fly-in start (s3) and resting position (s6) by id 0..4 instead of indexing the four-entry tables 0x87E1973C/0x87E1976C; the delay slot and the next four words (the old table address arithmetic, now unused) stay",
-      "confirmed": "emulator: three-button top page and two-button Minigame Master page shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
+      "confirmed": "emulator: three-button top page, two-button Minigame Master and question-set pages shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
       "vaddr": "0x87E01BF4",
       "segment": "menu",
       "expect": ["0x00541023"],
@@ -76,7 +76,7 @@
     {
       "name": "menu_show_positions_use",
       "what": "top menu: the two adds that set s3 and s6 from the old tables are dropped",
-      "confirmed": "emulator: three-button top page and two-button Minigame Master page shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
+      "confirmed": "emulator: three-button top page, two-button Minigame Master and question-set pages shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
       "vaddr": "0x87E01C0C",
       "segment": "menu",
       "expect": ["0x004E9821", "0x004FB021"],
@@ -85,7 +85,7 @@
     {
       "name": "menu_restore",
       "what": "top menu: selection and page from the context mode byte (0 PLAY, 1 CHAMPION, 2 MASTER, 3 QUIZ FOR ALL, 5 WHO'S THE BEST?) come from the payload (s2_menu_restore, a0 = widget)",
-      "confirmed": "emulator: three-button top page and two-button Minigame Master page shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
+      "confirmed": "emulator: three-button top page, two-button Minigame Master and question-set pages shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
       "vaddr": "0x87E01E24",
       "segment": "menu",
       "expect": ["0x8C8E0280", "0x24030001"],
@@ -94,7 +94,7 @@
     {
       "name": "menu_input_dpad",
       "what": "top menu: the D-pad moves the selection through the payload (s2_menu_nav: page 0 left/right between PLAY and MASTER, up/down to and from QUIZ FOR ALL; page 1 any direction toggles); then the original cursor sound (0x87E02308) as before",
-      "confirmed": "emulator: three-button top page and two-button Minigame Master page shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
+      "confirmed": "emulator: three-button top page, two-button Minigame Master and question-set pages shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
       "vaddr": "0x87E0226C",
       "segment": "menu",
       "expect": ["0x82080284", "0x0009502A", "0x306C0800", "0x000C682A", "0x010A5821", "0x820F0285", "0x016D7023", "0xA20E0284", "0x30780100", "0x82020284"],
@@ -103,7 +103,7 @@
     {
       "name": "menu_input_confirm",
       "what": "top menu: when the pressed button's animation ends, the payload stores the button in the mode byte and returns its id as the choice (the original switch handled ids 0..3 only)",
-      "confirmed": "emulator: three-button top page and two-button Minigame Master page shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
+      "confirmed": "emulator: three-button top page, two-button Minigame Master and question-set pages shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
       "vaddr": "0x87E02388",
       "segment": "menu",
       "expect": ["0x8E030004", "0x5060000A", "0x8E0C0280", "0x5064000C"],
@@ -112,7 +112,7 @@
     {
       "name": "menu_dispatch",
       "what": "top menu: choices go to the payload (s2_menu_choice: 0/1 player entry as before, 2 change page, 3 WHO'S THE BEST? hand-off (next = 191), 4 QUIZ FOR ALL = Stadium 2's own quiz start 0x87E000D4 + 0x87E00100(2)) instead of the five-entry jump table",
-      "confirmed": "emulator: three-button top page and two-button Minigame Master page shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
+      "confirmed": "emulator: three-button top page, two-button Minigame Master and question-set pages shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
       "vaddr": "0x87E00CAC",
       "segment": "menu",
       "expect": ["0x2C610005", "0x10200024", "0x00037080"],
@@ -121,7 +121,7 @@
     {
       "name": "menu_dispatch_return",
       "what": "top menu: after the payload's choice handler, return (0x87E00D44); the HI16/LO16 pair of the old jump table address on either side stays as it was (harmless loads)",
-      "confirmed": "emulator: three-button top page and two-button Minigame Master page shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
+      "confirmed": "emulator: three-button top page, two-button Minigame Master and question-set pages shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
       "vaddr": "0x87E00CBC",
       "segment": "menu",
       "expect": ["0x002E0821"],
@@ -129,8 +129,8 @@
     },
     {
       "name": "menu_help_table_ptr",
-      "what": "top menu: the help box reads {speaker, message, expression} per button id from the payload (5 entries; QUIZ FOR ALL keeps Stadium 2's quiz host and message 3) (HI16)",
-      "confirmed": "emulator: three-button top page and two-button Minigame Master page shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
+      "what": "top menu: the help box reads {speaker, message, expression} per button id from the payload (8 entries; the quiz buttons keep Stadium 2's quiz host and message 3) (HI16)",
+      "confirmed": "emulator: three-button top page, two-button Minigame Master and question-set pages shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
       "vaddr": "0x87E02160",
       "segment": "menu",
       "expect": ["0x3C1887E2"],
@@ -139,7 +139,7 @@
     {
       "name": "menu_help_table_ptr_lo",
       "what": "top menu: help table address in the payload (LO16)",
-      "confirmed": "emulator: three-button top page and two-button Minigame Master page shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
+      "confirmed": "emulator: three-button top page, two-button Minigame Master and question-set pages shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
       "vaddr": "0x87E02170",
       "segment": "menu",
       "expect": ["0x2718979C"],
@@ -147,17 +147,17 @@
     },
     {
       "name": "menu_label_quiz",
-      "what": "top menu button render: id 3 (WHO'S THE BEST?) keeps label sprite 4 of bank 424 and id 4 (QUIZ FOR ALL) gets sprite 9 (Stadium 2's own QUIZ FOR ALL label, added to the rebuilt bank); both use the case-3 code (animated sprite bank 421)",
-      "confirmed": "emulator: three-button top page and two-button Minigame Master page shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
+      "what": "top menu button render: id 3 (WHO'S THE BEST?) keeps label sprite 4 of bank 424 and ids 4, 5, 7 get sprite id + 5 (9 Stadium 2's own QUIZ FOR ALL label, 10 STADIUM 2 QUIZ, 12 GEN 1 QUIZ, all added to the rebuilt bank by builder/art.py); all use the case-3 code (animated sprite bank 421)",
+      "confirmed": "emulator: three-button top page, two-button Minigame Master and question-set pages shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
       "vaddr": "0x87E0266C",
       "segment": "menu",
       "expect": ["0x240401A8", "0x1000001D", "0x00002025"],
-      "replace": ["0x24190004", "0x10000016", "0x24190009"]
+      "replace": ["0x24190004", "0x10000016", "0x24F90005"]
     },
     {
       "name": "menu_label_quiz_use",
       "what": "top menu button render: the case-3 label call takes its sprite index from t9",
-      "confirmed": "emulator: three-button top page and two-button Minigame Master page shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
+      "confirmed": "emulator: three-button top page, two-button Minigame Master and question-set pages shown, navigated and entered on the release ROM (docs/findings/quiz.md)",
       "vaddr": "0x87E026D0",
       "segment": "menu",
       "expect": ["0x24050004"],

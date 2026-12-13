@@ -205,7 +205,7 @@ python3 tools/e2e_tests.py --rom out.z64 --manifest out.json --out /tmp/e2e boot
 ```
 
 Other end-to-end tests: `free`, `champion`, `champ_full`, `wtb`, `wtb_play`,
-`wtb_match`, `quit`, `reset`, `nopak` (see `docs/findings/integration.md`).
+`wtb_match`, `quit`, `reset`, `nopak`, `quiz` (see `docs/findings/integration.md`).
 
 ## Decisions taken for this version
 
@@ -214,8 +214,10 @@ These follow the project plan's defaults and can be changed:
 - **Expansion Pak:** required. It is what lets both games run unmodified.
 - **Unlocks:** Very Hard and Hyper are unlocked from the start, and Stadium 1
   never writes its save.
-- **Quiz modes:** removed from the menu, since only the two mini-game modes
-  were asked for.
+- **Quiz for All:** the third button on the top page. It opens a choice of
+  question set: Stadium 2's own (the default) or a Gen 1 set. The Champion
+  tie-break quiz keeps Stadium 2's questions. The single-player quiz is not
+  offered (see `docs/findings/quiz.md`).
 - **Game order:** Stadium 2's twelve in their original order, then Stadium 1's
   nine in theirs: Magikarp's Splash, Clefairy Says, Run Rattata Run, Snore War,
   Thundering Dynamo, Sushi-Go-Round, Ekans' Hoop Hurl, Rock Harden, Dig! Dig!
