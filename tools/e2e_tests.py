@@ -2596,7 +2596,7 @@ def test_quiz(args) -> int:
     s.to_top_menu()
     w = Watch(s, hash_ram=False)
     loads = []
-    slot = s.s2sym.get("s2_quiz_file")
+    slot = s.s2sym.get("s2_quiz_file_read", s.s2sym.get("s2_quiz_file"))
 
     def on_file(e, pc):
         info = e.read(QUIZ_INFO, 16)
@@ -2723,6 +2723,13 @@ def test_quiz(args) -> int:
     if loads:
         s.check(loads[0]["mode"] == 4, "QuizInfo mode 4 (Quiz for All)")
         s.check(loads[0]["level"] == lvl + 1, "QuizInfo difficulty %d" % (lvl + 1))
+        gen1 = s.s2sym.get("s2_quiz_gen1_rom")
+        gen1_rom = emu.read32(gen1) if gen1 is not None else 0
+        want = gen1_rom if args.quiz_set == "gen1" and gen1_rom else 0x47D310
+        s.check(
+            int(loads[0]["a0"], 16) == want,
+            "question file read from 0x%X (%s set)" % (want, args.quiz_set),
+        )
     s.check(
         back,
         "back on the top menu after the quiz (%d frames%s)"
