@@ -378,6 +378,15 @@
       "segment": "menu",
       "expect": ["0x3C1587E2", "0x26B59F64"],
       "replace": ["0x3C158080", "0x26B5F098"]
+    },
+    {
+      "name": "champion_parade_guard",
+      "what": "Champion ceremony: the lookup that picks the next Pokemon the champion won with (cycling through the 18 species slots for one whose won flag is set) loops forever when there is none, e.g. a champion who won only Stadium 1 games (they credit no Stadium 2 Pokemon) and got the last tokens on the board. Stop after one full cycle and fall into the function's own no-match path (0x87E14648): the pedestal stays empty and the ceremony goes on",
+      "confirmed": "emulator: the test 9 Champion ceremony that hung (seed 17611) goes on to 'Please play again!' and the players screen with this patch",
+      "vaddr": "0x87E14638",
+      "segment": "menu",
+      "expect": ["0x50A0FFD9", "0x8C8E0008", "0x54A0000B", "0x8C8D0008"],
+      "replace": ["0x14A0000C", "keep", "0x15C3FFD7", "nop"]
     }
   ]
 }
