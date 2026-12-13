@@ -63,7 +63,9 @@ typedef float f32;
 #define W_CTX    0x170
 
 /* Context (0x801291E0) fields. */
-#define CTX_GAME 0x2183
+#define CTX_LEVEL  0x2181 /* s8: COM level, 0 Easy .. 3 Very Hard */
+#define CTX_HUMANS 0x2182 /* u8: bit i = port i is a human     */
+#define CTX_GAME   0x2183
 
 /* Bank 370 (select icons): 0..11 Stadium 2 (through the slot table),
  * 12..20 the Stadium 1 icons composed by the builder. */

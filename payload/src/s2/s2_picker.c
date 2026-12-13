@@ -138,6 +138,10 @@ void s2_champ_record_hook(u8 *obj) {
     s32 id = cursor_id(obj);
     int n = games();
 
+    /* Four humans play at the top level (see s2_host_run_foreign). */
+    if ((ctx[CTX_HUMAN_MASK] & 0xF) == 0xF) {
+        ctx[CTX_COM_LEVEL] = CB_DIFF_TOP;
+    }
     if (id < 0 || id >= n) {
         return;
     }

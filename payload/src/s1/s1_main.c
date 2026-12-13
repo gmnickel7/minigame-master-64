@@ -271,6 +271,21 @@ void s1_wtb_back(void) {
     gControlBlock->return_reason = CB_EXIT_BACK;
 }
 
+/* With four humans the Kids Club skips its COM level screen and leaves the
+ * level where it was (Normal); this ROM uses the top level (Hyper) then, in
+ * every mode. Set when a game has been picked (the select module also runs
+ * the player screen); a Stadium 2 guest game gets it as its COM level. */
+static void s1_four_humans_top_level(u8 *k) {
+    u32 i;
+
+    for (i = 0; i < 4; i++) {
+        if (K16(k, K_IS_COM + 2 * i) != 0) {
+            return;
+        }
+    }
+    K16(k, K_DIFFICULTY) = CB_DIFF_TOP;
+}
+
 /* Load the game-select module, patch it for the mode, run it, free it: what
  * the launcher's load-and-call does, with the patches in between. */
 static s32 s1_run_game_select(u8 *k, s32 id, u32 rom_start, u32 rom_end, s32 code, s32 last) {
@@ -404,6 +419,7 @@ static s32 s1_wtb_selector(s32 id, u32 rom_start, u32 rom_end, s32 code, s32 las
         if (picked == 0) {
             return 0; /* backed out: leave the mode */
         }
+        s1_four_humans_top_level(k); /* the players are known now */
         g = s1_game_of_case(picked);
         if (g >= 0) {
             gS1Vars->played21 |= 1u << g;
