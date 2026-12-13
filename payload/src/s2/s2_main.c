@@ -146,11 +146,22 @@ void s2_launcher_hook(void) {
  * THE BEST? highlighted (ctx mode 3: page = mode & 1), and consume the
  * request. */
 extern void func_80072774(u8 *ctx);
+extern void s2_fill_line(u16 rgba5551);
+
+/* Loads show a one-line frame buffer filled with one colour; a new scene
+ * takes the line's colour as its own, and the in-game fades keep it. In
+ * Stadium 2 the title-to-menu fade leaves it white, so every load from
+ * the mini-game menu on (menu to instructions, game back to the menu) holds
+ * white. Our boot skips the title and would hold black instead. */
+#define S2_HOLD_WHITE 0xFFFF
 
 void s2_return_menu_hook(u8 *ctx) {
     volatile ControlBlock *cb = gControlBlock;
 
     func_80072774(ctx);
+    if (s2_role == S2_ROLE_HOST) {
+        s2_fill_line(S2_HOLD_WHITE);
+    }
     if (s2_role != S2_ROLE_HOST || cb->magic != CB_MAGIC || cb->role != CB_ROLE_HOST_BOOT ||
         cb->return_menu != CB_RETURN_MINIGAME_MASTER) {
         return;
