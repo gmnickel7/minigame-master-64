@@ -370,7 +370,7 @@ class ReleaseBuild(unittest.TestCase):
         self.assertEqual(self.manifest["build_flags"], 0)
 
     def test_payloads_and_art_in_place(self):
-        from builder import art_assets, s2_payload
+        from builder import art_assets, quiz, s2_payload
 
         cbm = control_block
         res = int(self.manifest["resident"]["rom"], 16)
@@ -388,11 +388,22 @@ class ReleaseBuild(unittest.TestCase):
         self.assertEqual(
             self.image[art_assets.SELECT_CODE_ROM : art_assets.SELECT_CODE_ROM + len(code)], code
         )
-        assets = art_assets.menu_assets(self.s2.data) + art_assets.select_page_assets(
-            self.s1.data, self.s2.data
+        qz = quiz.gen1_assets(self.s2.data)
+        assets = (
+            art_assets.menu_assets(self.s2.data)
+            + art_assets.select_page_assets(self.s1.data, self.s2.data)
+            + [qz.text]
         )
-        # the archive assets, then Stadium 1's select art (builder/art_s1.py)
-        self.assertEqual(len(assets) + 1, len(self.manifest["art"]))
+        # the archive assets, Stadium 1's select art (builder/art_s1.py), then
+        # the Gen 1 question archive, whose range the S2 payload holds
+        self.assertEqual(len(assets) + 2, len(self.manifest["art"]))
+        q = self.manifest["art"][-1]
+        start = int(q["rom"], 16)
+        self.assertEqual(self.image[start : start + len(qz.archive)], qz.archive)
+        rng = blob[off("s2_quiz_gen1_rom") : off("s2_quiz_gen1_rom") + 8]
+        self.assertEqual(
+            rng, start.to_bytes(4, "big") + (start + len(qz.archive)).to_bytes(4, "big")
+        )
         for a, m in zip(assets, self.manifest["art"], strict=False):
             dst = int(m["rom"], 16)
             self.assertEqual(self.image[dst : dst + len(a.data)], a.data, a.name)

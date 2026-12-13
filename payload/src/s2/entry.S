@@ -340,6 +340,8 @@ s2_quiz_file:
      nop
     move    $a0, $t1
     lw      $a1, %lo(s2_quiz_gen1_rom + 4)($t0)
+    .globl s2_quiz_file_read             /* e2e quiz test: arguments as read */
+s2_quiz_file_read:
 1:  j       s2_archive_read
      nop
 
