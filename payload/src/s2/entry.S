@@ -89,6 +89,9 @@ s2_menu_help:                         /* +0xC8 */
     .word   1, 3, 3                   /* STADIUM 2 QUIZ (string 41)          */
     .word   0, 0, 0                   /* (no button 6)                       */
     .word   1, 3, 3                   /* GEN 1 QUIZ (string 49)              */
+    .org    0x128
+    j       s2_cer_lookup            /* +0x128 hook s2_cer_lookup           */
+     nop
 
     .text
 
@@ -228,14 +231,15 @@ s2_post_game_hook:
  * (0x80072600).  The original credits the winner's Pokemon for the game in
  * ctx+0x2183 through a table that only has entries for games 0..11; for any
  * other id it would follow a pointer that is not there.  A Stadium 1 game
- * has no Stadium 2 Pokemon to credit, so skip it.
+ * has no Stadium 2 Pokemon to credit: count its win for the ceremony
+ * instead (s2_credit_s1, s2_ceremony.c).
  * ---------------------------------------------------------------------- */
     .globl s2_award_guard
 s2_award_guard:
     lui     $t0, %hi(gMiniCtx + CTX_GAME)
     lbu     $t0, %lo(gMiniCtx + CTX_GAME)($t0)
     sltiu   $t0, $t0, S2_NATIVE_GAMES
-    beqz    $t0, 1f
+    beqz    $t0, 2f
      lui    $t0, %hi(s2_foreign_active)
     lbu     $t0, %lo(s2_foreign_active)($t0)
     bnez    $t0, 1f
@@ -243,6 +247,8 @@ s2_award_guard:
     j       func_800723C4
      nop
 1:  jr      $ra
+     nop
+2:  j       s2_credit_s1
      nop
 
 /* ------------------------------------------------------------------------

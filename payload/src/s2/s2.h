@@ -86,6 +86,9 @@ extern u8 s2_foreign_active;
 extern void s2_minigame_launcher(s32 arg);
 extern void s2_minigame_post_game(s32 ret, s32 *next);
 extern u8 gMiniCtx[];
+void s2_cer_new_match(u8 *ctx);
+void s2_credit_s1(void);
+s32 s2_cer_lookup(u8 *st, s32 *out1, s32 *out2);
 extern s32 osAiSetFrequency(u32 hz);
 extern volatile u8 __osContLastCmd;     /* libultra: format of the PIF command block */
 extern volatile u16 s2_audio_frequency; /* rate the audio driver last asked for      */
