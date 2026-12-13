@@ -59,17 +59,21 @@ class Labels(unittest.TestCase):
     def test_only_the_two_quiz_labels_change(self):
         old = sprites.load_bank(self.s2, 424)
         new = self.art.bank
-        self.assertEqual(len(old), len(new))
         table = sprites.parse_bank(old)
-        self.assertEqual(sprites.parse_bank(new), table)
+        new_table = sprites.parse_bank(new)
+        self.assertEqual(len(new_table), len(table) + 1)
         replaced = {lab["replaces_sprite"] for lab in self.recipe["labels"]}
         self.assertEqual(replaced, {0, 4})
-        for idx, sp in enumerate(table):
+        for idx, (sp, nsp) in enumerate(zip(table, new_table, strict=False)):
+            self.assertEqual((sp.width, sp.height, sp.fmt), (nsp.width, nsp.height, nsp.fmt))
             same = (
                 old[sp.offset : sp.offset + sp.byte_size]
-                == new[sp.offset : sp.offset + sp.byte_size]
+                == new[nsp.offset : nsp.offset + nsp.byte_size]
             )
             self.assertEqual(same, idx not in replaced, "sprite %d" % idx)
+        # Stadium 2's own QUIZ FOR ALL label is kept as sprite 9 for the top page
+        q, nq = table[art.QUIZ_LABEL_SPRITE], new_table[art.QUIZ_LABEL_NEW_INDEX]
+        self.assertEqual(old[q.offset : q.offset + q.byte_size], new[nq.offset : nq.offset + nq.byte_size])
 
     def test_frame_and_right_side_untouched(self):
         old = sprites.load_bank(self.s2, 424)
@@ -138,8 +142,11 @@ class HelpText(unittest.TestCase):
             self.assertLessEqual(len(lines), 4)
             self.assertLessEqual(max(len(line) for line in lines), 34)
         # a message and its shadow carry the same words
-        for a, b in ((38, 98), (40, 100), (41, 101)):
+        for a, b in ((38, 98), (40, 100), (48, 108)):
             self.assertTrue(new[b].endswith(new[a]))
+        # QUIZ FOR ALL (menu message 3) keeps Stadium 2's own text
+        for i in (41, 101):
+            self.assertEqual(new[i], old[i])
 
     def test_refuses_unknown_text(self):
         recipe = art_text.load_recipe()
@@ -163,7 +170,19 @@ class Assets(unittest.TestCase):
         for archive, entry in ((sprites.SPRITE_ARCHIVE_ROM, 424), (art_text.TEXT_ARCHIVE_ROM, 50)):
             off, size = sprites.archive_entry(s2, archive, entry)
             self.assertEqual(image[off : off + size], s2[off : off + size])
-        self.assertEqual(sprites.load_bank(image, 424)[:48], sprites.load_bank(s2, 424)[:48])
+        # bank 424: sprites 0..8 in place (0 and 4 relabelled), Stadium 2's QUIZ FOR ALL as 9
+        got, orig = sprites.load_bank(image, 424), sprites.load_bank(s2, 424)
+        gs, os_ = sprites.parse_bank(got), sprites.parse_bank(orig)
+        self.assertEqual(len(gs), 10)
+
+        def px(bank, sp):
+            return bank[sp.offset : sp.offset + sp.byte_size]
+
+        for i in range(9):
+            self.assertEqual((gs[i].width, gs[i].height, gs[i].fmt), (os_[i].width, os_[i].height, os_[i].fmt))
+            if i not in (0, 4):
+                self.assertEqual(px(got, gs[i]), px(orig, os_[i]))
+        self.assertEqual(px(got, gs[9]), px(orig, os_[4]))
 
 
 class MenuHooks(unittest.TestCase):

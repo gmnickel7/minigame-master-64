@@ -1,0 +1,19 @@
+{
+ "note": "Stadium 2 (USA) quiz module 0x8AB (ROM 0x225180, linked at 0x8AB00000): Quiz for All reads the Gen 1 question file that the builder stores (builder/quiz.py); the Champion tie-break quiz keeps Stadium 2's own. The target is a slot of the Stadium 2 payload's fixed jump table (payload/src/s2/entry.S). See docs/findings/quiz.md.",
+ "rom": "s2",
+ "hooks": [
+  {
+   "name": "s2_quiz_file",
+   "what": "quiz module 0x8AB + 0x56B8 (ROM 0x22A838): the call that reads the question file, func_8000484C(0x47D310, 0x48B920, 1, 1), goes through payload slot 24 (s2_quiz_file), which passes the Gen 1 file's range instead when QuizInfo mode (0x8012B3E8) is 4 (Quiz for All: the launcher's set-up 0x80072650 writes 4 for menu flow 4) and the builder stored one. The four argument words before it carry HI16/LO16 entries and stay untouched; this word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: Quiz for All from the top page loads the Gen 1 file (e2e quiz); the tie-break quiz after a tied Champion game loads Stadium 2's (e2e champ_full --force-tie)",
+   "rom_offset": "0x22A838",
+   "expect": [
+    "0x0C001213"
+   ],
+   "replace": [
+    "jal 0x807F50C0"
+   ],
+   "enabled": true
+  }
+ ]
+}

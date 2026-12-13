@@ -142,8 +142,8 @@ void s2_host_whos_the_best(u8 *ctx, s32 *next_ptr) {
         cb->checksum = cb_checksum(cb);
         switcher_cold_boot(ENGINE_S1);
     }
-    /* menu-ui's button set the mode byte to 3; the select screen does not
-     * take a pick while it is 3 (seen in the emulator), so put back the
+    /* the menu set the mode byte to S2_MODE_WTB; the select screen does not
+     * take a pick while it is not 0 or 1 (seen in the emulator), so put back the
      * power-on value before the menu runs again. */
     s2_wtb_refused++;
     ctx[CTX_MODE] = 0;

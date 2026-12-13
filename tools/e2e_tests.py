@@ -29,6 +29,8 @@ TEST is one of
                 --humans 0,1,2,3 joins more players; --rng-wait N varies the
                 session's random numbers (roulette landing)
     nopak       4 MB console: the Expansion Pak screen
+    quiz        QUIZ FOR ALL from the top page, two humans, --level 0..2, played with
+                random answers to the end; back on the top page
     grid        the one select screen: every slot reached, every direction from
                 every slot (D-pad, stick), then 12 Stadium 2 slots + one Stadium 1 slot (--ids)
                 launched
@@ -507,7 +509,7 @@ def test_boot(args) -> int:
     x = s.ctx()
     s.result["ctx_top"] = x
     s.log("  ctx", x)
-    s.keys("D", wait=110)
+    s.keys("R", wait=110)  # MINIGAME MASTER is right of PLAY A MINI-GAME
     s.shot("boot_cursor_master")
     s.keys("A", wait=140)
     s.shot("boot_master_page")
@@ -907,7 +909,7 @@ def test_wtb(args) -> int:
     emu = s.emu
     s.to_top_menu()
     w = Watch(s, hash_ram=False)
-    s.keys("D", wait=110)
+    s.keys("R", wait=110)  # MINIGAME MASTER is right of PLAY A MINI-GAME
     s.keys("A", wait=140)  # MINIGAME MASTER page
     s.shot("wtb_master_page")
     s.keys("A", wait=10)  # WHO'S THE BEST? (top button)
@@ -971,7 +973,7 @@ def test_wtb_play(args) -> int:
     emu = s.emu
     s.to_top_menu()
     w = Watch(s)
-    s.keys("D", wait=110)
+    s.keys("R", wait=110)  # MINIGAME MASTER is right of PLAY A MINI-GAME
     s.keys("A", wait=140)
     s.keys("A", wait=10)  # WHO'S THE BEST?
     emu.run_frames(600)
@@ -1169,7 +1171,7 @@ def _wtb_setup(
         s.to_top_menu()
         if rng_wait:
             s.emu.run_frames(rng_wait)
-        s.keys("D", wait=110)
+        s.keys("R", wait=110)  # MINIGAME MASTER is right of PLAY A MINI-GAME
         s.keys("A", wait=140)
         s.keys("A", wait=10)  # WHO'S THE BEST?
     s.emu.run_frames(600)
@@ -1626,7 +1628,7 @@ def test_champion(args) -> int:
     emu = s.emu
     s.to_top_menu()
     w = Watch(s)
-    s.keys("D", wait=110)
+    s.keys("R", wait=110)  # MINIGAME MASTER is right of PLAY A MINI-GAME
     s.keys("A", wait=140)  # MINIGAME MASTER page
     s.keys("D", wait=60)
     s.keys("A", wait=120)  # MINI-GAME CHAMPION
@@ -1833,7 +1835,7 @@ def test_champ_full(args) -> int:
         s.keys("D", wait=60)  # MINI-GAME CHAMPION is below PLAY A MINI-GAME
         s.keys("A", wait=120)
     else:
-        s.keys("D", wait=110)
+        s.keys("R", wait=110)  # MINIGAME MASTER is right of PLAY A MINI-GAME
         s.keys("A", wait=140)  # MINIGAME MASTER page
         s.keys("D", wait=60)
         s.keys("A", wait=120)  # MINI-GAME CHAMPION: player entry
@@ -2300,7 +2302,7 @@ def test_quit(args) -> int:
             s.keys(grid_move(select_cursor(s), 12 + args.hand_slot % 9), wait=40)
         emu.press(H.A, after=10)
     else:
-        s.keys("D", wait=110)
+        s.keys("R", wait=110)  # MINIGAME MASTER is right of PLAY A MINI-GAME
         s.keys("A", wait=140)
         s.keys("D", wait=60)
         s.keys("A", wait=120)
@@ -2404,7 +2406,7 @@ def test_reset(args) -> int:
     w = Watch(s, hash_ram=False)
     ph = args.phase
     if ph == "wtb":
-        s.keys("D", wait=110)
+        s.keys("R", wait=110)  # MINIGAME MASTER is right of PLAY A MINI-GAME
         s.keys("A", wait=140)
         s.keys("A", wait=700)  # WHO'S THE BEST? -> Stadium 1 player screen
         s.keys("A", wait=120)
@@ -2563,7 +2565,7 @@ def test_topback(args) -> int:
         "same menu screen after B (%s -> %s)" % (m0 and m0["screen"], m1 and m1["screen"]),
     )
     s.check(emu.read32(S2_STATE) == 10, "Stadium 2 still in its mini-game menu")
-    s.keys("D", wait=110)
+    s.keys("R", wait=110)  # MINIGAME MASTER is right of PLAY A MINI-GAME
     s.keys("A", wait=140)  # MINIGAME MASTER page
     xm = s.ctx()
     s.shot("topback_master")
@@ -2580,6 +2582,125 @@ def test_topback(args) -> int:
     return s.finish("topback")
 
 
+QUIZ_INFO = 0x8012B3E8  # Stadium 2 QuizInfo: u16 mode (4 Quiz for All), u8 +2 difficulty 1..3
+
+
+def test_quiz(args) -> int:
+    """Top page -> QUIZ FOR ALL (down from PLAY A MINI-GAME) -> two humans ->
+    Ready -> difficulty (--level 0 Easy, 1 Normal, 2 Hard) -> the quiz played
+    to its end by the COM players -> back on the top page with
+    QUIZ FOR ALL highlighted.  Records which question file the module loaded."""
+    s = Session(args)
+    emu = s.emu
+    s.to_top_menu()
+    w = Watch(s, hash_ram=False)
+    loads = []
+    slot = s.s2sym.get("s2_quiz_file")
+
+    def on_file(e, pc):
+        info = e.read(QUIZ_INFO, 16)
+        base = e.read32(0x800CC630 + 0x9B * 8)  # quiz module 0x8AB
+        ptr = e.read32(base + 0x11D0C) if 0x80000000 <= base < 0x80400000 else 0
+        loads.append(
+            {
+                "frame": e.frame,
+                "mode": info[0] << 8 | info[1],
+                "level": info[2],
+                "raw": info.hex(),
+                "module_info_ptr": "0x%08X" % ptr,
+                "a0": "0x%X" % e.reg("a0"),
+                "a1": "0x%X" % e.reg("a1"),
+            }
+        )
+
+    if slot is not None:
+        emu.add_exec_breakpoint(slot, on_file)
+    s.keys("D", wait=90)
+    s.shot("quiz_top_highlight")
+    st = menu_state(emu)
+    s.check(st is not None and st["screen"] == 0, "top page shown (screen %s)" % (st or {}).get("screen"))
+    s.keys("A", wait=240)
+    s.shot("quiz_players")
+    s.check(s.ctx()["mode"] == 3, "mode byte 3 (Stadium 2's Quiz for All) after the press")
+    # The entry screen ignores presses while a join or the Ready plate animates:
+    # press until the human mask shows both players.
+    # Quiz for All needs two humans.  They never answer: the COM players do,
+    # so the quiz reaches its end without the driver knowing the answers.
+    for port in (0, 1):
+        for _ in range(6):
+            if s.ctx()["mask"] & (1 << port):
+                break
+            emu.press(H.A, port=port, hold=6, after=150)
+    s.check(s.ctx()["mask"] & 3 == 3, "two humans joined (mask %d)" % s.ctx()["mask"])
+    emu.run_frames(120)
+    emu.press(H.D_DOWN, hold=6, after=150)
+    s.shot("quiz_ready")
+    emu.press(H.A, hold=6, after=300)
+    s.shot("quiz_difficulty")
+    # Hard / Normal / Easy, cursor on Normal
+    lvl = min(args.level, 2)
+    if lvl != 1:
+        emu.press(H.D_DOWN if lvl == 0 else H.D_UP, hold=6, after=150)
+    s.shot("quiz_difficulty_pick")
+    emu.press(H.A, hold=6, after=300)
+    s.shot("quiz_start")
+    frame0 = emu.frame
+    shots = 0
+    back = False
+
+    def at_top():
+        st = menu_state(emu)
+        return st is not None and st["screen"] == 0 and emu.frame - frame0 > 600
+
+    # Random C-button answers (a wrong one costs that player a turn) until
+    # someone wins or --max-frames; then START on 1P's pad quits the quiz.
+    while emu.frame - frame0 < args.max_frames:
+        for p in (0, 1):
+            emu.set_keys(p, s.rnd.choice([H.C_UP, H.C_DOWN, H.C_LEFT, H.C_RIGHT, H.A, 0]))
+        emu.run_frames(4)
+        for p in (0, 1):
+            emu.set_keys(p, 0)
+        emu.run_frames(26)
+        if (emu.frame - frame0) // 600 > shots:
+            shots += 1
+            if shots <= 12:
+                s.shot("quiz_play_%02d" % shots)
+        if at_top():
+            back = True
+            break
+    quit_used = False
+    if not back:
+        quit_used = True
+        # That's it! / Play again / Change level / Quit (cursor on Play again)
+        emu.press(H.START, hold=6, after=120)
+        emu.press(H.D_DOWN, hold=6, after=30)
+        emu.press(H.D_DOWN, hold=6, after=30)
+        s.shot("quiz_quit")
+        emu.press(H.A, hold=6, after=300)
+        for i in range(8):
+            if at_top():
+                back = True
+                break
+            s.shot("quiz_quit_%d" % i)
+            emu.press(H.B, hold=6, after=200)
+    s.result["quit_with_start"] = quit_used
+    emu.run_frames(120)
+    s.shot("quiz_back")
+    s.result["file_loads"] = loads
+    s.check(bool(loads), "the quiz module loaded its question file (%s)" % loads)
+    if loads:
+        s.check(loads[0]["mode"] == 4, "QuizInfo mode 4 (Quiz for All)")
+        s.check(loads[0]["level"] == lvl + 1, "QuizInfo difficulty %d" % (lvl + 1))
+    s.check(
+        back,
+        "back on the top menu after the quiz (%d frames%s)"
+        % (emu.frame - frame0, ", quit with START" if quit_used else ""),
+    )
+    s.check(s.ctx()["mode"] == 3, "QUIZ FOR ALL still remembered (mode %d)" % s.ctx()["mode"])
+    s.check(not [e for e in w.events if e["kind"] == "panic"], "no switcher panic")
+    return s.finish("quiz")
+
+
 TESTS = {
     "boot": test_boot,
     "free": test_free,
@@ -2593,6 +2714,7 @@ TESTS = {
     "nopak": test_nopak,
     "grid": test_grid,
     "topback": test_topback,
+    "quiz": test_quiz,
 }
 
 

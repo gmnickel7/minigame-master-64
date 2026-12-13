@@ -138,3 +138,5 @@ PROVIDE(s2_audio_reset = 0x80011E7C);
 PROVIDE(s2_bgm_play = 0x80021ED8);       /* background music by the game's music id (sequence = table[id] + 39) */
 PROVIDE(s2_audio_flush = 0x800187AC);    /* send the queued audio commands to the audio thread (osSendMesg, no block) */
 PROVIDE(s2_sound_play = 0x80027EE0);     /* play-sound wrapper; ids 0xFFD/0xFFE/0xFFF restart/stop/start the SFX sequence (docs/findings/audio.md) */
+PROVIDE(s2_obj_find_record = 0x8005049C);  /* (object, tag) -> record with that tag, or 0 */
+PROVIDE(s2_archive_read = 0x8000484C);  /* (rom start, rom end, 1, 1) -> archive in RAM (the quiz module reads its question file with it) */
