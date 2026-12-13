@@ -100,6 +100,8 @@ def build_file(rom: bytes, recipe: dict) -> bytes:
                 "message %d does not start with %r; refusing to replace it"
                 % (idx, item["expect_start"])
             )
+        if item.get("expect_empty") and old:
+            raise TextError("message %d is not empty; refusing to replace it" % idx)
         strings[idx] = encode(item["text"])
     return serialise(strings)
 
