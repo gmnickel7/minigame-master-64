@@ -106,7 +106,9 @@ screen is Stadium 1's own nine (graceful fallback):
   then all 21 panels show the landing game. Each of the 21 is equally likely.
 - **COM picker**: evenly among the games of all 21 not picked yet this
   session (Stadium 1's own rule over its 9, extended; all 21 again once each was
-  picked); the hand walks there one step every 15 frames, columns first.
+  picked), drawn with the Kids Club's own rand(n) like Stadium 1's
+  func_825060E0 (a bare `guRandom() % n` cycles in its low bits); the hand
+  walks there one step every 15 game frames, columns first.
 - **Pictures**: each Stadium 2 select icon (sprite bank 370) restyled into
   Stadium 1's panel frame at build time: the frame is the 1071 pixels that are
   equal in all nine Stadium 1 first frames; Stadium 2 frame pixels outside it

@@ -309,10 +309,17 @@ Screenshots (not committed): `/home/user/work/scratch/s2-onescreen/e2e/grid1/gri
 - Icons 36 units (scale 0.5625) on a 40-unit pitch: x = −120..120, rows at y = −4,
   −44, −84. The name plate stays where it was. The preview model is kept, at 0.55 of
   its size and 30 units higher, in the band between the plate and the grid.
+  The copied preview records live outside the blob at `SEL_RECORDS` (0x807FBA00,
+  the end of the Stadium 2 payload span). The top row's centre slot leaves (and
+  returns) through the top of the picture during the pick zoom instead of sitting
+  in the middle of it in front of the preview.
 - **Navigation:** Up/Down move within the column and wrap top ↔ bottom; Left/Right
-  step through the ids in order (the end of a row continues on the next row, 20 → 0,
-  0 → 20). With this numbering the CPU walk always gets closer (each step reduces
-  |target − id| by at least 1), like on the original U. The stick moves the cursor
+  wrap within the row for the players (hand table `SEL_NB_HAND`, 0x807FBF00, hook
+  `sel_nb_hand`). The computer picker keeps its own table (`sel_nb`, hook
+  `sel_nb_com`) where Left/Right step through the ids in order (the end of a row
+  continues on the next row, 20 → 0): its walk steps to the neighbour whose id is
+  closest to its target, which always gets closer with that numbering and would
+  go back and forth at a row end with a row wrap. The stick moves the cursor
   as the D-pad (the menu's own handling).
 - Everything 12-sized is raised to 21 by hooks (all in `tables/s2_menu_hooks.json`
   with expected words; `payload/src/s2menu/genhooks.py`): node pool 22 × 396 bytes,
@@ -433,8 +440,8 @@ See integration.md, "One select screen (s2-onescreen)".
   Stadium 1's animated icon, in
   Stadium 2's frame. K, ! and the comma on Stadium 1 name plates are approximations
   (see above).
-- Left/Right crossing to the next row is our choice (needed by the CPU walk); the
-  original U had no rows.
+- Players' Left/Right wrap within the row (playtest request); the computer's walk
+  still crosses to the next row (needed by its walk); the original U had no rows.
 - Icon stripes (slot 17 on every frame, slots 11 and 18..20 now and then) were a
   render-order hazard, fixed; see "Striped icon (slot 17)" below.
 

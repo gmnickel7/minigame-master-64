@@ -31,17 +31,22 @@
 #include "selpage.h"
 
 /* ---- Layout -------------------------------------------------------------- */
-#define COLS         7
-#define ROWS         3
-#define PITCH_X      40 /* units: 1 unit ~ 1 pixel at z = 0  */
-#define PITCH_Y      40
-#define ROW0_Y       (-4) /* centre of the top row             */
+#define COLS           7
+#define ROWS           3
+#define PITCH_X        40 /* units: 1 unit ~ 1 pixel at z = 0  */
+#define PITCH_Y        40
+#define ROW0_Y         (-4) /* centre of the top row             */
 /* Fly-in start / exit positions: the menu's own rule (start = rest * 2.36,
  * pushed outwards, at z = 200), measured from its 12-slot tables. */
-#define START_GAIN   2.3636f
-#define START_PUSH_X 10.0f
-#define START_PUSH_Y 18.0f
-#define START_Z      200.0f
+#define START_GAIN     2.3636f
+#define START_PUSH_X   10.0f
+#define START_PUSH_Y   18.0f
+#define START_Z        200.0f
+/* The pick zoom and the return fly every slot out to (or in from) its start
+ * position.  The rule above leaves the top row's centre slot (x = 0, y = -4)
+ * right in the middle of the picture at z = 200, in front of the preview
+ * model, so that slot leaves upwards, off the top of the picture, instead. */
+#define START_CENTRE_Y 200.0f
 
 /* Preview model: scale and placement in the band above the grid. */
 #define PV_SCALE 0.55f
@@ -49,6 +54,7 @@
 
 /* At fixed addresses (entry.S): the menu fragment reads them directly. */
 extern u8 sel_nb[GAMES][4];
+#define hand_nb ((u8(*)[4])SEL_NB_HAND)
 extern void *sel_preview[GAMES][2];
 extern f32 sel_rest[GAMES][3];
 extern f32 sel_start[GAMES][3];
@@ -62,7 +68,9 @@ static const u16 name_bank[S2_GAMES] = {395, 400, 396, 405, 374, 408, 383, 411, 
  * an array of padded pairs, and the blob is nearly full). */
 static void *name_spr[GAMES];
 static u8 name_alpha[GAMES];
-static u8 records[F_PREVIEW - F_PREVIEW_RECORDS];
+/* Outside the 4 KiB blob (selpage.h SEL_RECORDS): 0x3B8 bytes. */
+#define records      ((u8 *)SEL_RECORDS)
+#define RECORDS_SIZE (F_PREVIEW - F_PREVIEW_RECORDS)
 
 /* ---- Preview records for the Stadium 1 games ------------------------------
  * Same 0x44-byte layout as the menu's own records (docs/findings/ui.md,
@@ -162,12 +170,23 @@ static void build_layout(void) {
         sel_nb[k][1] = (u8)(row < ROWS - 1 ? k + COLS : k - COLS * (ROWS - 1));
         sel_nb[k][2] = (u8)(k > 0 ? k - 1 : GAMES - 1);
         sel_nb[k][3] = (u8)(k < GAMES - 1 ? k + 1 : 0);
+        /* The hand (players): left/right wrap within the row.  The computer
+         * keeps sel_nb, whose left/right run through the ids in order: its
+         * walk steps to the neighbour with the id closest to its target,
+         * which a row wrap would send back and forth at the row ends. */
+        hand_nb[k][0] = sel_nb[k][0];
+        hand_nb[k][1] = sel_nb[k][1];
+        hand_nb[k][2] = (u8)(col > 0 ? k - 1 : k + COLS - 1);
+        hand_nb[k][3] = (u8)(col < COLS - 1 ? k + 1 : k - (COLS - 1));
         sel_rest[k][0] = x;
         sel_rest[k][1] = y;
         sel_rest[k][2] = 0.0f;
         sel_start[k][0] = x * START_GAIN + (x < 0 ? -START_PUSH_X : x > 0 ? START_PUSH_X : 0.0f);
         sel_start[k][1] = y * START_GAIN + START_PUSH_Y;
         sel_start[k][2] = START_Z;
+        if (col == COLS / 2 && row == 0) {
+            sel_start[k][1] = START_CENTRE_Y;
+        }
     }
 }
 
@@ -179,8 +198,8 @@ static void build_previews(u32 base) {
     void **orig = (void **)(base + F_PREVIEW);
     s32 k, i;
 
-    copy_bytes(records, (void *)first, sizeof(records));
-    for (i = 0; i + PREVIEW_RECORD <= (s32)sizeof(records); i += PREVIEW_RECORD) {
+    copy_bytes(records, (void *)first, RECORDS_SIZE);
+    for (i = 0; i + PREVIEW_RECORD <= (s32)RECORDS_SIZE; i += PREVIEW_RECORD) {
         f32 *scale = (f32 *)(records + i + PR_SCALE);
         f32 *pos = (f32 *)(records + i + PR_POS);
         *scale *= PV_SCALE;
@@ -192,7 +211,7 @@ static void build_previews(u32 base) {
         for (i = 0; i < 2; i++) {
             u32 p = (u32)orig[2 * k + i];
             sel_preview[k][i] =
-                (p >= first && p < first + sizeof(records)) ? (void *)(records + (p - first)) : 0;
+                (p >= first && p < first + RECORDS_SIZE) ? (void *)(records + (p - first)) : 0;
         }
     }
 }

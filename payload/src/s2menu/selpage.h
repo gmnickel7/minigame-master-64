@@ -23,6 +23,11 @@
 #define OFF_REST       0x140 /* f32[21][3]: resting positions    */
 #define OFF_START      0x23C /* f32[21][3]: fly-in / exit        */
 #define OFF_TABLES_END 0x338
+/* Outside the 4 KiB blob, at the end of the Stadium 2 payload span
+ * (control_block.h SEL_SCRATCH; the Stadium 2 payload stays below it):
+ * the copied preview records and the hand neighbours u8[21][4]. */
+#define SEL_RECORDS    0x807FBA00
+#define SEL_NB_HAND    0x807FBF00
 
 /* Preview records (0x44 bytes, the menu's own layout).  Our own records for
  * the Stadium 1 games (selpage.c s1_preview): launcher id 12 + k shows record

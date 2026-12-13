@@ -100,6 +100,14 @@ half, otherwise it forces a bad state. That ROM word must stay where it is.
   (`s2_skip_intro`), state 1 becomes 10 (`s2_boot_to_minigames`), and on a boot
   by the switcher the logo is replaced by its lasting work (`s2_boot_logo`, see
   "N64 logo" below).
+- Loading holds: while a scene loads, the screen shows a one-line frame
+  buffer filled with one RGBA5551 colour (`s2_fill_line`, 0x80001E18). A new
+  scene takes the line's first pixel as its own hold colour (descriptor
+  +0x14). Stock Stadium 2 leaves it white on the title-to-menu fade, so every
+  load from the mini-game menu on holds white. With the title skipped it stayed
+  black, so the payload fills it white once the launcher starts as host
+  (`s2_return_menu` hook). **(E)** mupen: menu to Pichu's Power Plant holds
+  white for 60 frames like the original.
 - State 1: title and attract loop.
 - State 10: `func_800354B4(6,0,0); func_800727D4(0); set_state(3); func_800355D4()`
   – the whole mini-game mode is one call.
