@@ -40,6 +40,20 @@
       "expect_start": "",
       "expect_empty": true,
       "text": "<COL1,PUSH,0,0,0,100><LINE,14>Who's the Best? from POKéMON\nStadium! Win the set number of\nMini-Games before anyone else\nto prove you are the best."
+    },
+    {
+      "index": 49,
+      "what": "GEN 1 QUIZ question set (empty in Stadium 2; message 3's record points here while GEN 1 QUIZ is highlighted, payload s2_menu.c help_text_for)",
+      "expect_start": "",
+      "expect_empty": true,
+      "text": "<LINE,14>A POKéMON Quiz on the first\n151 POKéMON only! Get ten\nquestions right to win. Who\nknows Kanto best?"
+    },
+    {
+      "index": 109,
+      "what": "GEN 1 QUIZ (shadow)",
+      "expect_start": "",
+      "expect_empty": true,
+      "text": "<COL1,PUSH,0,0,0,70><LINE,14>A POKéMON Quiz on the first\n151 POKéMON only! Get ten\nquestions right to win. Who\nknows Kanto best?"
     }
   ]
 }

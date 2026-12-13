@@ -61,8 +61,11 @@ class Labels(unittest.TestCase):
         new = self.art.bank
         table = sprites.parse_bank(old)
         new_table = sprites.parse_bank(new)
-        self.assertEqual(len(new_table), len(table) + 1)
-        replaced = {lab["replaces_sprite"] for lab in self.recipe["labels"]}
+        # + QUIZ FOR ALL (9), STADIUM 2 QUIZ (10), a copy of it (11), GEN 1 QUIZ (12)
+        self.assertEqual(len(new_table), len(table) + 4)
+        replaced = {
+            lab["replaces_sprite"] for lab in self.recipe["labels"] if "replaces_sprite" in lab
+        }
         self.assertEqual(replaced, {0, 4})
         for idx, (sp, nsp) in enumerate(zip(table, new_table, strict=False)):
             self.assertEqual((sp.width, sp.height, sp.fmt), (nsp.width, nsp.height, nsp.fmt))
@@ -73,13 +76,24 @@ class Labels(unittest.TestCase):
             self.assertEqual(same, idx not in replaced, "sprite %d" % idx)
         # Stadium 2's own QUIZ FOR ALL label is kept as sprite 9 for the top page
         q, nq = table[art.QUIZ_LABEL_SPRITE], new_table[art.QUIZ_LABEL_NEW_INDEX]
-        self.assertEqual(old[q.offset : q.offset + q.byte_size], new[nq.offset : nq.offset + nq.byte_size])
+        self.assertEqual(
+            old[q.offset : q.offset + q.byte_size], new[nq.offset : nq.offset + nq.byte_size]
+        )
+        # the question-set labels sit at button id + 5 (hook menu_label_quiz)
+        for lab in self.recipe["labels"]:
+            if "new_sprite" in lab:
+                sp = new_table[lab["new_sprite"]]
+                self.assertEqual(
+                    new[sp.offset : sp.offset + sp.byte_size],
+                    sprites.encode_rgba16(self.art.labels[lab["name"]]),
+                )
+        self.assertEqual({lab.get("new_sprite") for lab in self.recipe["labels"]}, {None, 10, 12})
 
     def test_frame_and_right_side_untouched(self):
         old = sprites.load_bank(self.s2, 424)
         table = sprites.parse_bank(old)
         for lab in self.recipe["labels"]:
-            before = sprites.decode_rgba16(old, table[lab["replaces_sprite"]])
+            before = sprites.decode_rgba16(old, table[lab.get("replaces_sprite", lab.get("plate"))])
             after = self.art.labels[lab["name"]]
             x0, y0, x1, y1 = lab["area"]
             for y in range(51):
@@ -97,7 +111,8 @@ class Labels(unittest.TestCase):
                 for x, v in enumerate(row)
                 if min(sprites.split5551(v)[:3]) >= 24 and 3 < x < 118 and 3 < y < 47
             ]
-            self.assertGreater(len(bright), 250)
+            letters = sum(len(line.replace(" ", "")) for line in lab["lines"])
+            self.assertGreater(len(bright), 20 * letters, lab["name"])
             self.assertLessEqual(max(x for x, _ in bright), lab["max_right"])
 
     def test_every_character_has_a_source(self):
@@ -170,16 +185,19 @@ class Assets(unittest.TestCase):
         for archive, entry in ((sprites.SPRITE_ARCHIVE_ROM, 424), (art_text.TEXT_ARCHIVE_ROM, 50)):
             off, size = sprites.archive_entry(s2, archive, entry)
             self.assertEqual(image[off : off + size], s2[off : off + size])
-        # bank 424: sprites 0..8 in place (0 and 4 relabelled), Stadium 2's QUIZ FOR ALL as 9
+        # bank 424: sprites 0..8 in place (0 and 4 relabelled), Stadium 2's QUIZ FOR ALL as 9,
+        # then STADIUM 2 QUIZ, its copy and GEN 1 QUIZ (10..12)
         got, orig = sprites.load_bank(image, 424), sprites.load_bank(s2, 424)
         gs, os_ = sprites.parse_bank(got), sprites.parse_bank(orig)
-        self.assertEqual(len(gs), 10)
+        self.assertEqual(len(gs), 13)
 
         def px(bank, sp):
             return bank[sp.offset : sp.offset + sp.byte_size]
 
         for i in range(9):
-            self.assertEqual((gs[i].width, gs[i].height, gs[i].fmt), (os_[i].width, os_[i].height, os_[i].fmt))
+            self.assertEqual(
+                (gs[i].width, gs[i].height, gs[i].fmt), (os_[i].width, os_[i].height, os_[i].fmt)
+            )
             if i not in (0, 4):
                 self.assertEqual(px(got, gs[i]), px(orig, os_[i]))
         self.assertEqual(px(got, gs[9]), px(orig, os_[4]))
