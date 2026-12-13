@@ -551,15 +551,38 @@ champion award scenes and the quiz modes will read more.
   guest round trip has since run on ares too (integration.md, "Second
   emulator"); nothing on Project64 or hardware.
 
-## Champion ceremony with no Stadium 2 wins
+## Champion ceremony: the champion's Pokémon, also for Stadium 1 games
 
-At the end of a Champion match the ceremony cycles through the 18 Pokémon the
-champion won games with (per-player counts at ctx+0x2194, credited by
-0x87F097B0 after each Stadium 2 game). The lookup at 0x87E14578 loops forever
-when the champion has none: it only leaves its search when a slot matches.
-Stadium 1 games credit no Stadium 2 Pokémon (`s2_award_guard`), so a champion
-who won only Stadium 1 games hung on "You're the champion!" **(E, test 9,
-seed 17611: the last tokens came from the board's coin steal)**. Hook
-`champion_parade_guard` (0x87E14638) stops after one full cycle and takes the
-function's own no-match path: the pedestal stays empty and the ceremony goes
-on to "Please play again!" and the players screen **(E, same state, patched)**.
+At the end of a Champion match the stand shows a Pokémon the champion won a
+game with. Stadium 2 credits each winner per stand species (counts at
+ctx+0x2194, by 0x87F097B0 after each Stadium 2 game); the menu builds an
+18-slot stand list (list+0x88, 12 bytes a slot: Pokémon record pointer,
+word 2 bit 30 = won with it, bit 31 = second animation pair) and its lookup
+0x87E14578 picks the next won slot after st+8 and returns its 52-byte table
+entry (0x87E1ADC0: species, animations, scale +0x1C, rotation +0x20,
+position +0x28; y is up). 0x87E146DC (called with force = 1 when the
+ceremony is set up and again as the stand appears: two calls in a whole
+ceremony) loads the model from the slot's record and copies scale, rotation
+and position from the entry **(E)**.
+
+The original lookup loops forever when the champion has no credit, which a
+Stadium 1 game never gives: a champion who won only Stadium 1 games hung on
+"You're the champion!" **(E, test 9, seed 17611)**.
+
+`s2_cer_lookup` (hook at 0x87E14578, payload slot +0x128, s2_ceremony.c)
+replaces the lookup. `s2_award_guard` now counts Stadium 1 wins per player
+and game (`s2_credit_s1`, cleared when a match starts). The lookup cycles
+through the won Stadium 2 slots as before, then through the Stadium 1 games
+the champion (most tokens) won; for those it lends a stand slot the champion
+did not win with: copies the slot's Pokémon record, sets its species byte to
+the game's Pokémon (the select screen's preview species: Magikarp, Clefairy,
+Rattata, Drowzee, Pikachu, Lickitung, Ekans, Kakuna, Sandshrew) and returns
+its own entry (preview scale × 3.0/3.4, the Pikachu stand/preview ratio;
+Magikarp raised 18 units because its model's origin is mid-body).
+
+Forced checks (states made on the Champion board just before the last
+award, 1P the champion by a Magikarp's Splash win): no Stadium 2 credit →
+Magikarp on the stand; plus one Stadium 2 credit → the second candidate as
+in the original cycle (Magikarp); both go on to "Please play again!" and the
+top menu **(E)**. All nine Stadium 1 species were placed on the stand with
+their entries and pictured **(E)**.
