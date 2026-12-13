@@ -143,7 +143,7 @@ void s2_launcher_hook(void) {
  * ends a whole mode of the other engine that was started from the Minigame
  * Master page (Stadium 1's "Who's the best?", cb->return_menu ==
  * CB_RETURN_MINIGAME_MASTER), open the top menu on that page, with WHO'S
- * THE BEST? highlighted (ctx mode 3: page = mode & 1), and consume the
+ * THE BEST? highlighted (ctx mode S2_MODE_WTB, s2_menu.c), and consume the
  * request. */
 extern void func_80072774(u8 *ctx);
 extern void s2_fill_line(u16 rgba5551);
@@ -166,7 +166,7 @@ void s2_return_menu_hook(u8 *ctx) {
         cb->return_menu != CB_RETURN_MINIGAME_MASTER) {
         return;
     }
-    ctx[CTX_MODE] = 3;
+    ctx[CTX_MODE] = S2_MODE_WTB;
     cb->return_menu = CB_RETURN_TITLE;
     cb->checksum = cb_checksum(cb);
 }

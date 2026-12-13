@@ -35,6 +35,7 @@ from builder import (
     hooks,
     payload,
     previews,
+    quiz,
     resident,
     rom,
     s2_payload,
@@ -190,6 +191,11 @@ def build(
 
     # Menu and select-page art, composed from the user's ROMs.
     assets = art_assets.menu_assets(s2.data) + art_assets.select_page_assets(s1.data, s2.data)
+    # Quiz for All's Gen 1 question set: its message file is stored like the
+    # menu art; the question archive is read by cartridge address (payload
+    # variable s2_quiz_gen1_rom, docs/findings/quiz.md).
+    quiz_assets = quiz.gen1_assets(s2.data)
+    assets.append(quiz_assets.text)
 
     size = DEV_SIZE if dev else RELEASE_SIZE
     layout = Layout(size)
@@ -202,10 +208,18 @@ def build(
     if blobs["s1"].symbols.get("overlay_start") != art_s1.S1_OVL_RAM:
         raise BuildError("Stadium 1 select screen code is not linked where the art blob puts it")
 
-    extras = [(a.name, len(a.data), 16) for a in assets] + [(art_s1.ASSET_NAME, len(s1_art), 16)]
+    extras = (
+        [(a.name, len(a.data), 16) for a in assets]
+        + [(art_s1.ASSET_NAME, len(s1_art), 16)]
+        + [(quiz.GEN1_ARCHIVE_NAME, len(quiz_assets.archive), 16)]
+    )
     plan = fit.plan_from_tables(TABLES, extras=extras)
     s1_art_rom = plan.extra(art_s1.ASSET_NAME).dst
     blobs["s1"] = art_s1.configure(blobs["s1"], s1_art_rom, len(s1_art))
+    quiz_rom = plan.extra(quiz.GEN1_ARCHIVE_NAME).dst
+    blobs["s2"] = s2_payload.set_quiz_file(
+        blobs["s2"], quiz_rom, quiz_rom + len(quiz_assets.archive)
+    )
     if dev:
         # Stadium 1 whole at 0x4000000; the reclaimed spans only take the art.
         layout.place(DEV_S1_BASE, bytes(s1_hooked), "s1", "s1", 0)
@@ -272,6 +286,9 @@ def build(
         art.append({"name": a.name, "rom": "0x%X" % dst, "size": len(a.data)})
     layout.place(s1_art_rom, s1_art, "art: " + art_s1.ASSET_NAME)
     art.append({"name": art_s1.ASSET_NAME, "rom": "0x%X" % s1_art_rom, "size": len(s1_art)})
+    start, end = quiz.install_archive(layout.image, quiz_assets.archive, quiz_rom)
+    layout.place(start, quiz_assets.archive, "quiz: " + quiz.GEN1_ARCHIVE_NAME)
+    art.append({"name": quiz.GEN1_ARCHIVE_NAME, "rom": "0x%X" % start, "size": end - start})
 
     rom.set_internal_name(layout.image, INTERNAL_NAME)
     rom.set_internal_name(expect_s2, INTERNAL_NAME)

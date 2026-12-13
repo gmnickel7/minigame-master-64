@@ -1,5 +1,5 @@
 {
-  "comment": "Recipe for the two new top-menu button labels. Coordinates and text only; every pixel comes from the user's Stadium 2 ROM at build time (builder/art.py, docs/findings/ui.md).",
+  "comment": "Recipe for the new top-menu button labels. Coordinates and text only; every pixel comes from the user's Stadium 2 ROM at build time (builder/art.py, docs/findings/ui.md).",
   "bank": 424,
   "width": 124,
   "height": 51,
@@ -38,7 +38,11 @@
     {"char": "?", "bank": 416, "sprite": 5, "what": "? of 'Who is correct ?', scaled down",
      "box": [139, 2, 149, 18], "cap_ref": [17, 2, 32, 18]},
     {"char": "'", "bank": 416, "sprite": 18, "what": "apostrophe of \"Let's count ...\", scaled down",
-     "box": [51, 2, 57, 10], "cap_ref": [10, 2, 21, 22], "align": "top", "drop": 1}
+     "box": [51, 2, 57, 10], "cap_ref": [10, 2, 21, 22], "align": "top", "drop": 1},
+    {"char": "D", "bank": 95, "sprite": 0, "what": "D of DRAW, scaled down",
+     "box": [11, 7, 54, 54], "cap_ref": [11, 7, 54, 54]},
+    {"char": "2", "bank": 102, "sprite": 1, "what": "2 of the small battle-number digits, slant removed (shear), scaled down",
+     "box": [1, 1, 13, 18], "cap_ref": [1, 1, 13, 18], "shear": 0.25}
   ],
   "assembled": [
     {"char": "T", "kind": "tee", "bar": "E", "stem": "I", "width": 8, "drop": 1,
@@ -50,6 +54,10 @@
     {"name": "minigame_master", "replaces_sprite": 0, "lines": ["MINIGAME", "MASTER"],
      "line_tops": [13, 28], "left": 7, "max_right": 84, "area": [3, 3, 100, 47]},
     {"name": "whos_the_best", "replaces_sprite": 4, "lines": ["WHO'S THE", "BEST?"],
+     "line_tops": [13, 28], "left": 7, "max_right": 84, "area": [3, 3, 100, 47]},
+    {"name": "stadium2_quiz", "new_sprite": 10, "plate": 4, "lines": ["STADIUM 2", "QUIZ"],
+     "line_tops": [13, 28], "left": 7, "max_right": 84, "area": [3, 3, 100, 47]},
+    {"name": "gen1_quiz", "new_sprite": 12, "plate": 0, "lines": ["GEN 1", "QUIZ"],
      "line_tops": [13, 28], "left": 7, "max_right": 84, "area": [3, 3, 100, 47]}
   ]
 }

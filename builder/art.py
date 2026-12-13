@@ -299,6 +299,23 @@ def glyphs_from_line(
     return out
 
 
+def _unslant(src: Map, k: float, base: int) -> Map:
+    """Undo an italic slant: row y moves left by k * (base - y) pixels
+    (linear interpolation), so a letter leaning right stands upright."""
+    h, w = len(src), len(src[0])
+    out = _zeros(w, h)
+    for y in range(h):
+        d = k * (base - y)
+        for x in range(w):
+            sx = x + d
+            i = int(sx // 1)
+            f = sx - i
+            a = src[y][i] if 0 <= i < w else 0.0
+            b = src[y][i + 1] if 0 <= i + 1 < w else 0.0
+            out[y][x] = a * (1 - f) + b * f
+    return out
+
+
 def ia8_fill(rows_ia) -> Map:
     """Fill coverage of a white-on-black-outline IA8 text sprite."""
     return [[(i / 15.0) * (a / 15.0) for i, a in row] for row in rows_ia]
@@ -612,6 +629,8 @@ def build_glyphs(s2: bytes, recipe: dict):
     cache: dict = {}
     for b in recipe.get("borrowed", []):
         fill = _source_fill(s2, b["bank"], b["sprite"], cache)
+        if b.get("shear"):
+            fill = _unslant(fill, b["shear"], b["box"][3])
         rx0, ry0, rx1, ry1 = b["cap_ref"]
         scale = cap / flat_height(fill, rx0, rx1, ry0, ry1)
         g = glyph_from_scaled(
@@ -653,8 +672,10 @@ def build_menu_art(s2: bytes, recipe: dict | None = None) -> MenuArt:
     # pairs that never occur in a source label: spacing chosen by eye at 8x
     gaps.update(recipe.get("gaps", {}))
     art = MenuArt(recipe["bank"], bank, b"")
+    extra: dict[int, list] = {}
     for lab in recipe["labels"]:
-        idx = lab["replaces_sprite"]
+        new = lab.get("new_sprite")
+        idx = lab["plate"] if new is not None else lab["replaces_sprite"]
         lay = layers[idx]
         spec = LabelSpec(
             lab["name"], idx, lab["lines"], lab["line_tops"], lab["left"], lab["max_right"]
@@ -676,9 +697,43 @@ def build_menu_art(s2: bytes, recipe: dict | None = None) -> MenuArt:
         for y in range(y0, y1):
             final[y][x0:x1] = rows[y][x0:x1]
         art.labels[lab["name"]] = final
-        art.bank = sprites.replace_pixels(art.bank, table[idx], sprites.encode_rgba16(final))
+        if new is not None:
+            extra[new] = final
+        else:
+            art.bank = sprites.replace_pixels(art.bank, table[idx], sprites.encode_rgba16(final))
+    art.bank = with_quiz_label(art.bank, bank, extra)
     art.packed = sprites.pack_persszp(art.bank)
     return art
+
+
+QUIZ_LABEL_SPRITE = 4  # QUIZ FOR ALL in Stadium 2's bank 424 (replaced by WHO'S THE BEST?)
+QUIZ_LABEL_NEW_INDEX = 9  # where the rebuilt bank keeps a copy (hook menu_label_quiz)
+
+
+def with_quiz_label(rebuilt: bytes, original: bytes, extra: dict | None = None) -> bytes:
+    """The rebuilt bank with Stadium 2's own QUIZ FOR ALL label appended as
+    sprite 9, so the top page can show it next to WHO'S THE BEST? (sprite 4),
+    then the new labels of `extra` (sprite index -> RGBA5551 rows, indices
+    10 and up; a gap repeats the sprite before it, as the menu shows label
+    id + 5 and the question-set ids are 5 and 7).  Sprites 0..8 keep their
+    index and pixels."""
+    have = sprites.parse_bank(rebuilt)
+    if len(have) != QUIZ_LABEL_NEW_INDEX:
+        raise ArtError("bank %d: expected %d sprites" % (424, QUIZ_LABEL_NEW_INDEX))
+    src = sprites.parse_bank(original)[QUIZ_LABEL_SPRITE]
+    parts = [
+        (sp.width, sp.height, sp.fmt, rebuilt[sp.offset : sp.offset + sp.byte_size]) for sp in have
+    ]
+    parts.append(
+        (src.width, src.height, src.fmt, original[src.offset : src.offset + src.byte_size])
+    )
+    extra = extra or {}
+    for i in range(QUIZ_LABEL_NEW_INDEX + 1, max(extra, default=QUIZ_LABEL_NEW_INDEX) + 1):
+        if i in extra:
+            parts.append((src.width, src.height, src.fmt, sprites.encode_rgba16(extra[i])))
+        else:
+            parts.append(parts[-1])
+    return sprites.build_bank(parts)
 
 
 def install(
