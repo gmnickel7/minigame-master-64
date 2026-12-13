@@ -33,12 +33,6 @@ void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr) {
     int i, humans = 0;
     s32 rc;
 
-    /* With four humans the menu skips the COM level screen and leaves the
-     * level where it was; this ROM uses the top level (Very Hard) then, in
-     * every mode, for Stadium 2's own games and for Stadium 1 guests. */
-    if ((ctx[CTX_HUMAN_MASK] & 0xF) == 0xF) {
-        ctx[CTX_COM_LEVEL] = CB_DIFF_TOP;
-    }
     if (next < FOREIGN_FIRST || next >= FOREIGN_FIRST + FOREIGN_COUNT) {
         return; /* original behaviour: do nothing */
     }

@@ -102,6 +102,21 @@
 #define CB_DIFF_HARD   2
 #define CB_DIFF_TOP    3
 
+/* Four humans: neither game asks for a COM level then, so each new game is
+ * played at Normal, Hard or the top level, equally likely (a hash of the CPU
+ * count, which depends on when the players pressed their buttons). */
+#ifndef __ASSEMBLER__
+static inline unsigned int cb_four_humans_level(void) {
+    unsigned int c;
+
+    __asm__ volatile("mfc0 %0, $9" : "=r"(c));
+    c ^= c >> 15;
+    c *= 0x2C1B3C6Du;
+    c ^= c >> 12;
+    return CB_DIFF_NORMAL + (c >> 8) % 3;
+}
+#endif
+
 /* return_menu (with role CB_ROLE_HOST_BOOT) */
 #define CB_RETURN_TITLE           0 /* normal start (power-on behaviour)         */
 /* Stadium 2: open the "Minigame Master" submenu (WHO'S THE BEST? / MINI-GAME CHAMPION) instead
