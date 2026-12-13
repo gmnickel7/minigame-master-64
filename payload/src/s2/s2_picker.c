@@ -138,6 +138,14 @@ void s2_champ_record_hook(u8 *obj) {
     s32 id = cursor_id(obj);
     int n = games();
 
+    /* The first pick of a match: nothing played, no tokens anywhere. */
+    if (*(u16 *)(ctx + CTX_PLAYED) == 0) {
+        s2_cer_new_match(ctx);
+    }
+    /* Four humans: a random level for each Champion game. */
+    if ((ctx[CTX_HUMAN_MASK] & 0xF) == 0xF) {
+        ctx[CTX_COM_LEVEL] = (u8)cb_four_humans_level();
+    }
     if (id < 0 || id >= n) {
         return;
     }

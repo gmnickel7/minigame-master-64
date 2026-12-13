@@ -268,3 +268,13 @@ shows two names overlapping (e.g. "RAMPAGE ROLLOUT" over another). That is
 the banner's own 5-frame cross-fade between its two slot/width pairs
 (+0x0C..+0x12; decomp func_825057A8 / func_82505C10), which the one-screen
 grid now uses on purpose. **(S)** from the decomp, overlap seen **(E)**.
+
+## Four humans
+
+With four humans Stadium 1's player screen skips the COM LEVEL screen and
+leaves `K_DIFFICULTY` (0xFA38) where it was (fragment39 +0x31FC goes straight
+to the win target). This ROM picks 1, 2 or 3 (Normal, Hard, Hyper) at random,
+equally likely, once each game has been picked (`s1_four_humans_level` in
+`s1_main.c`, `cb_four_humans_level` in `control_block.h`), so Stadium 2 guests
+get that level too. **(E)** 4 humans, three forced Stadium 2 picks: guest
+call difficulties 1, 3, 1; 1 human: the chosen level.
