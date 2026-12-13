@@ -28,6 +28,7 @@
  *             game (s1_preview below; two for Rock Harden)
  *   Champion  sel_cursor_id() and sel_goto() for the Stadium 2 payload
  */
+#include "control_block.h"
 #include "selpage.h"
 
 /* ---- Layout -------------------------------------------------------------- */
@@ -317,10 +318,10 @@ s32 sel_reset(u8 *w) {
     s32 id = (s8)ctx[CTX_GAME];
 
     /* Four humans: the menu skipped the COM level screen and left the level
-     * where it was; this ROM plays that case at the top level (Very Hard),
-     * in free play and in Champion. */
+     * where it was; this ROM picks Normal, Hard or Very Hard at random for
+     * each game (control_block.h), here for free play. */
     if ((ctx[CTX_HUMANS] & 0xF) == 0xF)
-        ctx[CTX_LEVEL] = 3;
+        ctx[CTX_LEVEL] = (u8)cb_four_humans_level();
     g_widget = w;
     return id >= 0 && id < GAMES ? id : 0;
 }

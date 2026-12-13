@@ -272,10 +272,10 @@ void s1_wtb_back(void) {
 }
 
 /* With four humans the Kids Club skips its COM level screen and leaves the
- * level where it was (Normal); this ROM uses the top level (Hyper) then, in
- * every mode. Set when a game has been picked (the select module also runs
- * the player screen); a Stadium 2 guest game gets it as its COM level. */
-static void s1_four_humans_top_level(u8 *k) {
+ * level where it was (Normal); this ROM picks Normal, Hard or Hyper at random
+ * for each game then. Set when a game has been picked (the select module also
+ * runs the player screen); a Stadium 2 guest game gets it as its COM level. */
+static void s1_four_humans_level(u8 *k) {
     u32 i;
 
     for (i = 0; i < 4; i++) {
@@ -283,7 +283,7 @@ static void s1_four_humans_top_level(u8 *k) {
             return;
         }
     }
-    K16(k, K_DIFFICULTY) = CB_DIFF_TOP;
+    K16(k, K_DIFFICULTY) = (s16)cb_four_humans_level();
 }
 
 /* Load the game-select module, patch it for the mode, run it, free it: what
@@ -419,7 +419,7 @@ static s32 s1_wtb_selector(s32 id, u32 rom_start, u32 rom_end, s32 code, s32 las
         if (picked == 0) {
             return 0; /* backed out: leave the mode */
         }
-        s1_four_humans_top_level(k); /* the players are known now */
+        s1_four_humans_level(k); /* the players are known now */
         g = s1_game_of_case(picked);
         if (g >= 0) {
             gS1Vars->played21 |= 1u << g;

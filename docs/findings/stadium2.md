@@ -154,7 +154,7 @@ Every game entry is called as `entry(0, ctx)`.
 |---|---|---|---|
 | +0x0000 | 4 × 1728 bytes | per-player blocks (18 Pokémon × 92 bytes at +48) | medium |
 | +0x2180 | u8 | mode: 0 Play a Mini-Game, 1 Champion, 2 1P Quiz, 3 Quiz for All, 4 attract demo | high |
-| +0x2181 | s8 | COM level: 0 Easy, 1 Normal, 2 Hard, 3 Very Hard (COM level screen buttons top to bottom = 3, 2, 1, 0; written at 0x87E050AC..0x87E050EC); with four humans the screen is skipped and the level left as it was, so this ROM sets 3 then: `sel_reset` (select page), `s2_champ_record_hook` (Champion picks), `s2_host_run_foreign`) | high (E, all four) |
+| +0x2181 | s8 | COM level: 0 Easy, 1 Normal, 2 Hard, 3 Very Hard (COM level screen buttons top to bottom = 3, 2, 1, 0; written at 0x87E050AC..0x87E050EC); with four humans the screen is skipped and the level left as it was, so this ROM picks 1, 2 or 3 at random for each game then (`cb_four_humans_level` in control_block.h; set by `sel_reset` for free play and `s2_champ_record_hook` for Champion picks) | high (E, all four) |
 | +0x2182 | u8 | human bitmask, bit i = port i | high |
 | +0x2183 | s8 | game id chosen on the select screen (default 5); the launcher's `next` is set to the same value. The unmodified select screen cannot be entered with 12..20 here (free play: black screen; Champion: the roulette never draws) | high |
 | +0x2184 | s32 | flow state: 0 top menu, 1 single play, 2 champion, 3–6 results flow | high for 0–2 |
