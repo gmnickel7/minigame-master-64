@@ -221,5 +221,6 @@ const f32 s2_menu_rest[5][3] = {
     {-0.5f, 12.0f, -50.0f},
     {68.5f, 68.0f, -50.0f},
     {-0.5f, 68.0f, -50.0f},
-    {-0.5f, 12.0f, -50.0f},
+    {-0.5f, 0.0f, -50.0f}, /* low enough that the hand on its top-left corner
+                              clears PLAY A MINI-GAME */
 };
