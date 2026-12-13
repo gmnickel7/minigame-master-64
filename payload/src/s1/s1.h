@@ -105,6 +105,13 @@
 #define F39_HAND2D_X_OLD 0x25CF00A5
 #define F39_HAND2D_Y     0x2A44 /* addiu t3,t9,170: 2D hand y = row*96 + 170     */
 #define F39_HAND2D_Y_OLD 0x272B00AA
+/* The compiler's divide checks after `div v0,3` for x and for y (9 words
+ * each, dead: the divisor is the constant 3).  The grid reuses them to load
+ * the 2D hand's x and y from S1Vars, so the code is patched once per
+ * select screen and never while it runs. */
+#define F39_HAND2D_XCHK  0x29E0
+#define F39_HAND2D_YCHK  0x2A18
+#define F39_HAND2D_CHK_N 9
 #define F39_PANEL_DRAW   0x042C /* draw callback of one grid panel              */
 #define F39_PANEL_GEO_FN 0x871C /* the panel geo layout's callback word         */
 #define F39_SET_STATE    0x1B18 /* object state change, passed down its chain   */
@@ -225,15 +232,17 @@ typedef struct S1Vars {
     s32 last_s2_result; /* what the last guest call returned          */
     u32 back_patched;   /* 1 = the player-screen "B" patch was applied */
     /* 21-game grid (s1_wtb.c) */
-    u32 sel_pos;         /* grid position (0..20) under the cursor              */
-    u32 sel_target;      /* position a computer picker walks to, SEL_NONE = none */
-    u32 sel_hl;          /* game (combined id) whose panel animates             */
-    u32 sel_roul_game;   /* game the roulette shows now                          */
-    u32 sel_patched;     /* 1 = the module's calls go through the payload       */
-    u32 sel_init;        /* 1 = the 21 panels exist for this select screen      */
-    u32 last_game;       /* combined id of the last pick, SEL_NONE = none        */
-    u32 art_ok;          /* 1 = the art blob was read and its magic checked      */
-    u32 moves;           /* cursor moves (stats)                                 */
+    u32 sel_pos;       /* grid position (0..20) under the cursor              */
+    u32 sel_target;    /* position a computer picker walks to, SEL_NONE = none */
+    u32 sel_hl;        /* game (combined id) whose panel animates             */
+    u32 sel_roul_game; /* game the roulette shows now                          */
+    u32 sel_patched;   /* 1 = the module's calls go through the payload       */
+    u32 sel_init;      /* 1 = the 21 panels exist for this select screen      */
+    u32 last_game;     /* combined id of the last pick, SEL_NONE = none        */
+    u32 art_ok;        /* 1 = the art blob was read and its magic checked      */
+    u32 moves;         /* cursor moves (stats)                                 */
+    s16 hand2d_x;      /* where the module draws the 2D hand and badge         */
+    s16 hand2d_y;
     u32 results_runs;    /* end-of-game sequences run after Stadium 2 games      */
     s32 results_code;    /* what the last one returned (1 next, 4 set-up, 0 quit) */
     u32 orig_images[36]; /* the module's own picture table (Stadium 1's games)   */

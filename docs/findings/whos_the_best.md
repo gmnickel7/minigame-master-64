@@ -79,7 +79,7 @@ screen is Stadium 1's own nine (graceful fallback):
 | +0x4554 | `jal +0x416C` (state 5: cursor, COM, roulette) | `jal s1_grid_step`: the same over 7 x 3 / 21 |
 | +0x0C08 | `jal +0x088C` (3D hand placement) | `jal s1_hand` (moves it to the 7 x 3 position; that object is not shown in this mode) |
 | +0x871C | `+0x042C` (panel geo layout's draw callback) | `s1_panel_draw` |
-| +0x2A08 / +0x2A44 | `addiu t7,t6,165` / `addiu t3,t9,170` (2D hand and badge) | immediates rewritten each frame so the hand points at the 7 x 3 position |
+| +0x29E0, +0x2A08 / +0x2A18, +0x2A44 | the dead divide-by-3 checks and `addiu t7,t6,165` / `addiu t3,t9,170` (2D hand and badge) | patched once per select screen to `lui at` + `lh t7` / `lh t3` from S1Vars `hand2d_x/y`, which the grid sets on every move. Rewriting the immediates on every move (test 6 and before) left Project64's recompiler drawing the hand at an old place, so a COM's hand seemed to bounce between two icons or point past the row end |
 
 - **Panels**: 21 payload panel objects (RAM `S1_GRID_RAM` 0x807BE000) built like
   the module's (same graph and draw code), centre panel created last so it is
