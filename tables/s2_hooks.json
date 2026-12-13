@@ -371,6 +371,21 @@
    "enabled": true
   },
   {
+   "name": "s2_cer_lookup",
+   "what": "Mini-Game Champion ceremony (0x87E + 0x14578, ROM 0x317EE8): the lookup that picks the next Pokemon the champion won with for the stand jumps to payload slot +0x128 (s2_ceremony.c). It cycles through the stand species the champion won Stadium 2 games with, as the original does, and through the Pokemon of the Stadium 1 games the champion won (counted by s2_award_guard), shown with Stadium 2 models. The original loops forever when the champion has no Stadium 2 credit. No relocation entry",
+   "confirmed": "E: forced ceremony states (champion with only a Stadium 1 win; with one Stadium 2 win) end on the top menu; the stand shows the Stadium 1 game's Pokemon resp. the Stadium 2 one (docs/findings/stadium2.md)",
+   "rom_offset": "0x317EE8",
+   "expect": [
+    "0xAFA50004",
+    "0xAFA60008"
+   ],
+   "replace": [
+    "j 0x807F5128",
+    "nop"
+   ],
+   "enabled": true
+  },
+  {
    "name": "s2_champ_roulette_step",
    "what": "Mini-Game Champion roulette (0x87E + 0x73CC, ROM 0x30AD3C): the step to the next id (original wraps at 12) calls payload slot 10, which wraps at s2_cfg_champion_games. No relocation entries",
    "confirmed": "E with the default 12 games: s2_tests.py champ21 --games 12 (8 rounds: every pick 0..11, played mask consistent, same as a reference run without these hooks). With 21 games: random pick returned 20 and the roulette stepped from 11 to 12, then the unmodified select screen stops (needs select-page's screen). Integrated ROM (select page, s2_champ_com_walk): tools/e2e_tests.py champion, roulette landed on 12, 17, 19, 20 and the Stadium 1 games ran as guests (docs/findings/integration.md)",

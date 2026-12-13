@@ -552,24 +552,6 @@ hook(
     P,
     expect=[0x3C1587E2, 0x26B59F64],
 )
-
-hook(
-    "champion_parade_guard",
-    0x87E14638,
-    "bnez $a1,.+0x34\n lw $t6,8($a0)\n bne $t6,$v1,.-0xa0\n nop",
-    (
-        "Champion ceremony: the lookup that picks the next Pokemon the champion won with "
-        "(cycling through the 18 species slots for one whose won flag is set) loops forever "
-        "when there is none, e.g. a champion who won only Stadium 1 games (they credit no "
-        "Stadium 2 Pokemon) and got the last tokens on the board. Stop after one full cycle "
-        "and fall into the function's own no-match path (0x87E14648): the pedestal stays "
-        "empty and the ceremony goes on"
-    ),
-    "emulator: the test 9 Champion ceremony that hung (seed 17611) goes on to 'Please play "
-    "again!' and the players screen with this patch",
-    expect=[0x50A0FFD9, 0x8C8E0008, 0x54A0000B, 0x8C8D0008],
-)
-
 doc = dict(
     rom="s2",
     comment=(
