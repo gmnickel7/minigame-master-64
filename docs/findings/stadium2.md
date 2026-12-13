@@ -154,7 +154,7 @@ Every game entry is called as `entry(0, ctx)`.
 |---|---|---|---|
 | +0x0000 | 4 × 1728 bytes | per-player blocks (18 Pokémon × 92 bytes at +48) | medium |
 | +0x2180 | u8 | mode: 0 Play a Mini-Game, 1 Champion, 2 1P Quiz, 3 Quiz for All, 4 attract demo | high |
-| +0x2181 | s8 | COM level: 0 Easy, 1 Normal, 2 Hard, 3 Very Hard (COM level screen buttons top to bottom = 3, 2, 1, 0; written at 0x87E050AC..0x87E050EC) | high (E, all four) |
+| +0x2181 | s8 | COM level: 0 Easy, 1 Normal, 2 Hard, 3 Very Hard (COM level screen buttons top to bottom = 3, 2, 1, 0; written at 0x87E050AC..0x87E050EC); with four humans the screen is skipped and the level left as it was, so this ROM picks 1, 2 or 3 at random for each game then (`cb_four_humans_level` in control_block.h; set by `sel_reset` for free play and `s2_champ_record_hook` for Champion picks) | high (E, all four) |
 | +0x2182 | u8 | human bitmask, bit i = port i | high |
 | +0x2183 | s8 | game id chosen on the select screen (default 5); the launcher's `next` is set to the same value. The unmodified select screen cannot be entered with 12..20 here (free play: black screen; Champion: the roulette never draws) | high |
 | +0x2184 | s32 | flow state: 0 top menu, 1 single play, 2 champion, 3–6 results flow | high for 0–2 |
@@ -550,3 +550,39 @@ champion award scenes and the quiz modes will read more.
 - The tests above ran on the mupen64plus core only. The release ROM's Stadium 1
   guest round trip has since run on ares too (integration.md, "Second
   emulator"); nothing on Project64 or hardware.
+
+## Champion ceremony: the champion's Pokémon, also for Stadium 1 games
+
+At the end of a Champion match the stand shows a Pokémon the champion won a
+game with. Stadium 2 credits each winner per stand species (counts at
+ctx+0x2194, by 0x87F097B0 after each Stadium 2 game); the menu builds an
+18-slot stand list (list+0x88, 12 bytes a slot: Pokémon record pointer,
+word 2 bit 30 = won with it, bit 31 = second animation pair) and its lookup
+0x87E14578 picks the next won slot after st+8 and returns its 52-byte table
+entry (0x87E1ADC0: species, animations, scale +0x1C, rotation +0x20,
+position +0x28; y is up). 0x87E146DC (called with force = 1 when the
+ceremony is set up and again as the stand appears: two calls in a whole
+ceremony) loads the model from the slot's record and copies scale, rotation
+and position from the entry **(E)**.
+
+The original lookup loops forever when the champion has no credit, which a
+Stadium 1 game never gives: a champion who won only Stadium 1 games hung on
+"You're the champion!" **(E, test 9, seed 17611)**.
+
+`s2_cer_lookup` (hook at 0x87E14578, payload slot +0x128, s2_ceremony.c)
+replaces the lookup. `s2_award_guard` now counts Stadium 1 wins per player
+and game (`s2_credit_s1`, cleared when a match starts). The lookup cycles
+through the won Stadium 2 slots as before, then through the Stadium 1 games
+the champion (most tokens) won; for those it lends a stand slot the champion
+did not win with: copies the slot's Pokémon record, sets its species byte to
+the game's Pokémon (the select screen's preview species: Magikarp, Clefairy,
+Rattata, Drowzee, Pikachu, Lickitung, Ekans, Kakuna, Sandshrew) and returns
+its own entry (preview scale × 3.0/3.4, the Pikachu stand/preview ratio;
+Magikarp raised 18 units because its model's origin is mid-body).
+
+Forced checks (states made on the Champion board just before the last
+award, 1P the champion by a Magikarp's Splash win): no Stadium 2 credit →
+Magikarp on the stand; plus one Stadium 2 credit → the second candidate as
+in the original cycle (Magikarp); both go on to "Please play again!" and the
+top menu **(E)**. All nine Stadium 1 species were placed on the stand with
+their entries and pictured **(E)**.
