@@ -59,8 +59,80 @@ s2_payload_table:
     j       s2_guest_bgm             /* +0x88  hooks s2_guest_bgm_after_banner_1..2
                                                 (tables/s2_audio_hooks.json) */
      nop
+    j       s2_menu_pos              /* +0x90  hook menu_show_positions         */
+     nop
+    j       s2_menu_nav              /* +0x98  hook menu_input_dpad             */
+     nop
+    j       s2_menu_confirm          /* +0xA0  hook menu_input_confirm          */
+     nop
+    j       s2_menu_choice           /* +0xA8  hook menu_dispatch               */
+     nop
+    j       s2_menu_restore          /* +0xB0  hook menu_restore                */
+     nop
+    j       s2_sel_loader            /* +0xB8  hook sel_init_call               */
+     nop
+    j       s2_quiz_file             /* +0xC0  hook quiz_file (module 0x8AB)    */
+     nop
+    .org    0xC8
+/* Help box per top-menu button id 0..4: speaker, message, expression
+ * (s2_menu.c; read by the fragment through hook menu_help_table_ptr).
+ * Messages 0..3 are strings 38..41 of message file 50.  WHO'S THE BEST?
+ * and QUIZ FOR ALL share message 3; s2_menu_restore points it at the
+ * page's own text (help_text_for_page). */
+    .globl s2_menu_help
+s2_menu_help:                         /* +0xC8 */
+    .word   0, 0, 0                   /* PLAY A MINI-GAME                    */
+    .word   0, 1, 0                   /* MINI-GAME CHAMPION                  */
+    .word   0, 2, 0                   /* MINIGAME MASTER                     */
+    .word   0, 3, 0                   /* WHO'S THE BEST? (see above)         */
+    .word   1, 3, 3                   /* QUIZ FOR ALL: Stadium 2's own entry */
 
     .text
+
+/* ------------------------------------------------------------------------
+ * Hook "menu_show_positions": the top menu's show loop (0x87E01BF4) calls
+ * here instead of indexing the fragment's four-entry position tables.
+ * s4 = button id 0..4.  Sets s3 = fly-in start, s6 = resting position
+ * (3 floats each).
+ * ---------------------------------------------------------------------- */
+    .globl s2_menu_pos
+s2_menu_pos:
+    sll     $t0, $s4, 3
+    sll     $t1, $s4, 2
+    addu    $t0, $t0, $t1                 /* 12 * id */
+    la      $t1, s2_menu_start
+    addu    $s3, $t1, $t0
+    la      $t1, s2_menu_rest
+    jr      $ra
+     addu   $s6, $t1, $t0
+
+/* ------------------------------------------------------------------------
+ * Hook "sel_init_call": the select widget's set-up calls here (a0 = widget).
+ * Read the select-page blob from the cartridge to its RAM, invalidate the
+ * I-cache over it and run its set-up.  (Was in dead quiz code of the menu
+ * fragment; the quiz is back, so it lives here now.)
+ * ---------------------------------------------------------------------- */
+#define SEL_BASE 0x807FF000
+#define SEL_ROM  0x3FEE000
+#define SEL_SIZE 0x1000
+    .globl s2_sel_loader
+s2_sel_loader:
+    addiu   $sp, $sp, -24
+    sw      $ra, 20($sp)
+    sw      $a0, 24($sp)
+    li      $a0, SEL_BASE
+    li      $a1, SEL_ROM
+    li      $a2, SEL_ROM + SEL_SIZE
+    jal     s2_rom_read
+     move   $a3, $zero
+    li      $a0, SEL_BASE
+    jal     osInvalICache
+     li     $a1, SEL_SIZE
+    jal     SEL_BASE
+     lw     $a0, 24($sp)
+    lw      $ra, 20($sp)
+    jr      $ra
+     addiu  $sp, $sp, 24
 
 s2_payload_start:
     la      $t0, payload_load_end
@@ -238,3 +310,36 @@ s2_capture_hook:
     addiu   $sp, $sp, -128             /* displaced */
     jr      $v0
      sw     $ra, 28($sp)               /* displaced */
+
+/* ------------------------------------------------------------------------
+ * Hook "s2_quiz_file" (tables/s2_quiz_hooks.json): the quiz module 0x8AB's
+ * call that reads its question file, func_8000484C(start, end, 1, 1) at
+ * +0x56B8, comes here with the original arguments.  Quiz for All (QuizInfo
+ * mode 4) reads the Gen 1 file the builder stored instead; everything else
+ * (the Champion tie-break quiz) keeps Stadium 2's own file.  Then on to the
+ * original reader, which returns to the module.
+ * ---------------------------------------------------------------------- */
+#define QUIZ_INFO     0x8012B3E8 /* u16 mode: 4 Quiz for All (menu flow 4), 6 single-player, 8 tie-break; u8 +2 difficulty 1..3 */
+#define QUIZ_MODE_ALL 4
+    .globl s2_quiz_file
+s2_quiz_file:
+    lui     $t0, %hi(QUIZ_INFO)
+    lhu     $t1, %lo(QUIZ_INFO)($t0)
+    li      $t2, QUIZ_MODE_ALL
+    bne     $t1, $t2, 1f
+     lui    $t0, %hi(s2_quiz_gen1_rom)
+    lw      $t1, %lo(s2_quiz_gen1_rom)($t0)
+    beqz    $t1, 1f
+     nop
+    move    $a0, $t1
+    lw      $a1, %lo(s2_quiz_gen1_rom + 4)($t0)
+1:  j       s2_archive_read
+     nop
+
+    .data
+    .balign 4
+/* Cartridge range of the Gen 1 question file: {start, end}, written by the
+ * builder (builder/quiz.py); {0, 0} = none, use Stadium 2's file. */
+    .globl s2_quiz_gen1_rom
+s2_quiz_gen1_rom:
+    .word   0, 0

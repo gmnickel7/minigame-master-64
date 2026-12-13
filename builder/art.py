@@ -677,8 +677,26 @@ def build_menu_art(s2: bytes, recipe: dict | None = None) -> MenuArt:
             final[y][x0:x1] = rows[y][x0:x1]
         art.labels[lab["name"]] = final
         art.bank = sprites.replace_pixels(art.bank, table[idx], sprites.encode_rgba16(final))
+    art.bank = with_quiz_label(art.bank, bank)
     art.packed = sprites.pack_persszp(art.bank)
     return art
+
+
+QUIZ_LABEL_SPRITE = 4  # QUIZ FOR ALL in Stadium 2's bank 424 (replaced by WHO'S THE BEST?)
+QUIZ_LABEL_NEW_INDEX = 9  # where the rebuilt bank keeps a copy (hook menu_label_quiz)
+
+
+def with_quiz_label(rebuilt: bytes, original: bytes) -> bytes:
+    """The rebuilt bank with Stadium 2's own QUIZ FOR ALL label appended as
+    sprite 9, so the top page can show it next to WHO'S THE BEST? (sprite 4).
+    Sprites 0..8 keep their index and pixels."""
+    have = sprites.parse_bank(rebuilt)
+    if len(have) != QUIZ_LABEL_NEW_INDEX:
+        raise ArtError("bank %d: expected %d sprites" % (424, QUIZ_LABEL_NEW_INDEX))
+    src = sprites.parse_bank(original)[QUIZ_LABEL_SPRITE]
+    parts = [(sp.width, sp.height, sp.fmt, rebuilt[sp.offset : sp.offset + sp.byte_size]) for sp in have]
+    parts.append((src.width, src.height, src.fmt, original[src.offset : src.offset + src.byte_size]))
+    return sprites.build_bank(parts)
 
 
 def install(

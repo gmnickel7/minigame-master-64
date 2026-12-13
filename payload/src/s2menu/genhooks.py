@@ -119,42 +119,11 @@ hook(
 hook(
     "menu_show_step_b",
     0x87E01D60,
-    "addiu $s4,$s4,2\n slti $at,$s4,4\n bnezl $at,.-0x190",
-    "top menu: button loop steps by two and ends at index >= 4",
+    "addiu $s4,$s4,2\n slti $at,$s4,5\n bnezl $at,.-0x190",
+    "top menu: button loop steps by two and ends at index >= 5 (page 0: ids 0, 2, 4; page 1: "
+    "ids 1, 3)",
     E,
     expect=[0x26940001, 0x24010004, 0x5681FF9B],
-)
-hook(
-    "menu_input_no_row",
-    0x87E02268,
-    "andi $t1,$v1,0",
-    "top menu: the page number (widget+644) no longer changes with D-pad down",
-    E,
-    expect=[0x30690400],
-)
-hook(
-    "menu_input_no_row2",
-    0x87E02274,
-    "andi $t4,$v1,0",
-    "top menu: the page number no longer changes with D-pad up",
-    E,
-    expect=[0x306C0800],
-)
-hook(
-    "menu_input_next",
-    0x87E0228C,
-    "andi $t8,$v1,0x500",
-    "top menu: D-pad right or down moves to the other button",
-    E,
-    expect=[0x30780100],
-)
-hook(
-    "menu_input_prev",
-    0x87E02298,
-    "andi $t0,$v1,0xa00",
-    "top menu: D-pad left or up moves to the other button",
-    E,
-    expect=[0x30680200],
 )
 hook(
     "menu_input_back",
@@ -170,84 +139,134 @@ hook(
     "emulator: B on the top page leaves the screen as it is; B on the Minigame Master page "
     "goes back to the top page (docs/findings/ui.md)",
 )
+
+
+# ---- Three buttons on the top page (PLAY A MINI-GAME, MINIGAME MASTER, QUIZ FOR ALL) and two on
+# the Minigame Master page (WHO'S THE BEST?, MINI-GAME CHAMPION).  Button ids: 0 PLAY, 1 CHAMPION,
+# 2 MASTER, 3 WHO'S THE BEST?, 4 QUIZ FOR ALL.  The logic is in the Stadium 2 payload
+# (payload/src/s2/s2_menu.c), reached through its fixed jump table.
+S2P = 0x807F5000  # RESIDENT_S2_BASE; slots of s2_payload_table (payload/src/s2/entry.S)
+S2_MENU_POS, S2_MENU_NAV, S2_MENU_CONFIRM, S2_MENU_CHOICE, S2_MENU_RESTORE, S2_SEL_LOADER = (
+    S2P + o for o in (0x90, 0x98, 0xA0, 0xA8, 0xB0, 0xB8)
+)
+S2_MENU_HELP = S2P + 0xC8  # 5 x {speaker, message, expression}
+
+
+def hi(a):
+    return ((a + 0x8000) >> 16) & 0xFFFF
+
+
+def lo(a):
+    return a - (hi(a) << 16)
+
+
+Q = "emulator: three-button top page and two-button Minigame Master page shown, navigated and "
+Q += "entered on the release ROM (docs/findings/quiz.md)"
 hook(
-    "menu_exit_code",
-    0x87E00330,
-    "addiu $t6,$t6,-1",
-    (
-        "menu exit helper takes its return code from the caller (t6 - 1) instead of the constant "
-        "255; its only caller is the patched dispatch below"
-    ),
-    "static: single jal to 0x87E00320 in the fragment; " + E,
-    expect=[0x240E00FF],
+    "menu_show_positions",
+    0x87E01BF4,
+    f"jal 0x{S2_MENU_POS:x}",
+    "top menu: the show loop asks the payload for the button's fly-in start (s3) and resting "
+    "position (s6) by id 0..4 instead of indexing the four-entry tables 0x87E1973C/0x87E1976C; "
+    "the delay slot and the next four words (the old table address arithmetic, now unused) stay",
+    Q,
+    expect=[0x00541023],
+)
+hook(
+    "menu_show_positions_use",
+    0x87E01C0C,
+    "nop\n nop",
+    "top menu: the two adds that set s3 and s6 from the old tables are dropped",
+    Q,
+    expect=[0x004E9821, 0x004FB021],
+)
+hook(
+    "menu_restore",
+    0x87E01E24,
+    f"j 0x{S2_MENU_RESTORE:x}\n nop",
+    "top menu: selection and page from the context mode byte (0 PLAY, 1 CHAMPION, 2 MASTER, "
+    "3 QUIZ FOR ALL, 5 WHO'S THE BEST?) come from the payload (s2_menu_restore, a0 = widget)",
+    Q,
+    expect=[0x8C8E0280, 0x24030001],
+)
+hook(
+    "menu_input_dpad",
+    0x87E0226C,
+    f"""
+ move $a0,$s0
+ jal 0x{S2_MENU_NAV:x}
+ move $a1,$v1
+ lhu $v1,46($sp)
+ lhu $a1,46($sp)
+ andi $t8,$v1,0xf00
+ beqz $t8,.+0x90
+ ori $a0,$zero,0xcf01
+ b .+0x7c
+ nop
+""",
+    "top menu: the D-pad moves the selection through the payload (s2_menu_nav: page 0 left/right "
+    "between PLAY and MASTER, up/down to and from QUIZ FOR ALL; page 1 any direction toggles); "
+    "then the original cursor sound (0x87E02308) as before",
+    Q,
+)
+hook(
+    "menu_input_confirm",
+    0x87E02388,
+    f"jal 0x{S2_MENU_CONFIRM:x}\n move $a0,$s0\n b .+0x78\n sw $v0,52($sp)",
+    "top menu: when the pressed button's animation ends, the payload stores the button in the "
+    "mode byte and returns its id as the choice (the original switch handled ids 0..3 only)",
+    Q,
 )
 hook(
     "menu_dispatch",
-    0x87E00D0C,
-    """
- nop
- lb $t6,644($a0)
- li $t7,3
- lw $t8,640($a0)
- subu $t7,$t7,$t6
- nop
- jal 0x87e00148
- sb $t7,8576($t8)
- nop
- b .+0x18
- lw $ra,20($sp)
- sll $t6,$v1,6
-""",
-    (
-        "top menu choices 2 and 3 (were the quiz modes): 2 = change page (mode byte = 3 - page, "
-        "redraw the top menu); 3 and 4 share one exit that returns choice*64-1 (191 = WHO'S THE "
-        "BEST? hand-off, 255 = leave)"
-    ),
-    E,
+    0x87E00CAC,
+    f"move $a0,$v1\n jal 0x{S2_MENU_CHOICE:x}\n lw $a1,32($sp)",
+    "top menu: choices go to the payload (s2_menu_choice: 0/1 player entry as before, 2 change "
+    "page, 3 WHO'S THE BEST? hand-off (next = 191), 4 QUIZ FOR ALL = Stadium 2's own quiz start "
+    "0x87E000D4 + 0x87E00100(2)) instead of the five-entry jump table",
+    Q,
 )
 hook(
-    "menu_dispatch_table",
-    0x87E1B4C0,
-    [0x87E00D10, 0x87E00D38, 0x87E00D38],
-    "jump table entries for choices 2, 3 and 4 point at the rewritten handlers",
-    E,
-    expect=[0x87E00D0C, 0x87E00D24, 0x87E00D3C],
-)
-
-
-def f(x):
-    return struct.unpack(">I", struct.pack(">f", x))[0]
-
-
-start = [(-284, 171, 0), (284, -171, 0), (284, -171, 0), (-284, 171, 0)]
-final = [(-0.5, 68, -50), (-0.5, 12, -50), (-0.5, 12, -50), (-0.5, 68, -50)]
-hook(
-    "menu_button_start_positions",
-    0x87E1973C,
-    [f(v) for p in start for v in p],
-    (
-        "fly-in start positions of buttons 0..3: upper buttons (0 and 3) from the top left, lower "
-        "buttons (1 and 2) from the bottom right"
-    ),
-    E,
+    "menu_dispatch_return",
+    0x87E00CBC,
+    "b .+0x88",
+    "top menu: after the payload's choice handler, return (0x87E00D44); the HI16/LO16 pair of the "
+    "old jump table address on either side stays as it was (harmless loads)",
+    Q,
 )
 hook(
-    "menu_button_positions",
-    0x87E1976C,
-    [f(v) for p in final for v in p],
-    "resting positions of buttons 0..3: one centred column, buttons 0 and 3 above, 1 and 2 below",
-    E,
+    "menu_help_table_ptr",
+    0x87E02160,
+    f"lui $t8,0x{hi(S2_MENU_HELP):x}",
+    "top menu: the help box reads {speaker, message, expression} per button id from the payload "
+    "(5 entries; QUIZ FOR ALL keeps Stadium 2's quiz host and message 3) (HI16)",
+    Q,
+    expect=[0x3C1887E2],
 )
 hook(
-    "menu_help_table",
-    0x87E197B4,
-    [0, 2, 0, 0, 3, 0],
-    (
-        "help box for buttons 2 and 3: speaker 0 (the same as the mini-game buttons) with "
-        "messages 2 and 3, expression 0; was speaker 1 (quiz host), expression 3"
-    ),
-    E,
-    expect=[1, 2, 3, 1, 3, 3],
+    "menu_help_table_ptr_lo",
+    0x87E02170,
+    f"addiu $t8,$t8,{lo(S2_MENU_HELP)}",
+    "top menu: help table address in the payload (LO16)",
+    Q,
+)
+hook(
+    "menu_label_quiz",
+    0x87E0266C,
+    "li $t9,4\n b .+0x5c\n li $t9,9",
+    "top menu button render: id 3 (WHO'S THE BEST?) keeps label sprite 4 of bank 424 and id 4 "
+    "(QUIZ FOR ALL) gets sprite 9 (Stadium 2's own QUIZ FOR ALL label, added to the rebuilt bank); "
+    "both use the case-3 code (animated sprite bank 421)",
+    Q,
+    expect=[0x240401A8, 0x1000001D, 0x00002025],
+)
+hook(
+    "menu_label_quiz_use",
+    0x87E026D0,
+    "move $a1,$t9",
+    "top menu button render: the case-3 label call takes its sprite index from t9",
+    Q,
+    expect=[0x24050004],
 )
 
 # ---- Select screen with all 21 games (Stadium 2 and Stadium 1) on one screen.  Code blob:
@@ -269,14 +288,6 @@ GAMES = 21
 SLOT_SCALE = 0x3F10  # f32 0.5625 (was 0.625): 36-unit icons on a 40-unit grid
 
 
-def hi(a):
-    return ((a + 0x8000) >> 16) & 0xFFFF
-
-
-def lo(a):
-    return a - (hi(a) << 16)
-
-
 S = "select screen (21 games): "
 P = (
     "emulator: release ROM, real presses: all 21 slots shown, reached and launched "
@@ -287,60 +298,14 @@ PS = (
     "not exercised in the emulator runs"
 )
 hook(
-    "quiz_entry_off",
-    0x87E00100,
-    "b .+0x48\n nop",
-    S
-    + (
-        "the quiz start (only reachable from the removed quiz buttons and the quiz flow states "
-        "5/6) now shows the top menu instead; this makes every quiz-only function dead (one of "
-        "them holds the loader below)"
-    ),
-    PS,
-    expect=[0x3C0387E2, 0x2463BA20],
-)
-SEL_LOADER = 0x87E18CD8  # dead quiz code (see ui.md), 60 words without relocation entries
-hook(
-    "sel_loader",
-    SEL_LOADER,
-    f"""
- addiu $sp,$sp,-24
- sw $ra,20($sp)
- sw $a0,24($sp)
- lui $a0,0x{SEL_BASE >> 16:x}
- ori $a0,$a0,0x{SEL_BASE & 0xFFFF:x}
- lui $a1,0x{SEL_ROM >> 16:x}
- ori $a1,$a1,0x{SEL_ROM & 0xFFFF:x}
- lui $a2,0x{(SEL_ROM + SEL_SIZE) >> 16:x}
- ori $a2,$a2,0x{(SEL_ROM + SEL_SIZE) & 0xFFFF:x}
- jal 0x80003f74
- move $a3,$zero
- lui $a0,0x{SEL_BASE >> 16:x}
- ori $a0,$a0,0x{SEL_BASE & 0xFFFF:x}
- jal 0x8007c1e0
- li $a1,0x{SEL_SIZE:x}
- jal 0x{SEL_INIT:x}
- lw $a0,24($sp)
- lw $ra,20($sp)
- jr $ra
- addiu $sp,$sp,24
-""",
-    S
-    + (
-        "loader in dead quiz code: read the select blob (ROM 0x%X, 0x%X bytes) to 0x%08X with the "
-        "engine ROM reader 0x80003F74, invalidate the I-cache, call sel_init(widget)"
-    )
-    % (SEL_ROM, SEL_SIZE, SEL_BASE),
-    P,
-)
-hook(
     "sel_init_call",
     0x87E06DDC,
-    "jal 0x%x" % SEL_LOADER,
+    "jal 0x%x" % S2_SEL_LOADER,
     S
     + (
-        "select widget set-up calls the loader where it called an empty function (0x87E06D84), a0 "
-        "= widget"
+        "select widget set-up calls the loader in the Stadium 2 payload (s2_sel_loader: read the "
+        "select blob to 0x807FF000, invalidate the I-cache, call sel_init) where it called an empty "
+        "function (0x87E06D84), a0 = widget"
     ),
     P,
     expect=[0x0DF81B61],

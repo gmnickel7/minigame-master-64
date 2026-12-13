@@ -22,6 +22,14 @@
 
 /* Mini-game context (gMiniCtx) field offsets used here. */
 #define CTX_MODE       0x2180 /* u8: 0 free play, 1 champion, 4 demo       */
+/* Top-menu button remembered in CTX_MODE (s2_menu.c); 3 is Stadium 2's own
+ * Quiz for All value, which the quiz's player entry screen reads. */
+#define S2_MODE_PLAY     0
+#define S2_MODE_CHAMPION 1
+#define S2_MODE_MASTER   2
+#define S2_MODE_QUIZ     3
+#define S2_MODE_WTB      5
+#define S2_QUIZ_FOR_ALL  2 /* argument of the menu's quiz start: Quiz for All */
 #define CTX_COM_LEVEL  0x2181 /* s8: 0 easy, 1 normal, 2 hard, 3 very hard */
 #define CTX_HUMAN_MASK 0x2182 /* u8: bit i = port i is a human             */
 #define CTX_GAME       0x2183 /* s8: game picked on the select screen      */

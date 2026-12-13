@@ -1,5 +1,5 @@
 {
-  "comment": "New help text for the mini-game top menu. These strings are this project's own words; the builder stores a changed copy of Stadium 2 message file 50 and repoints the archive entry (builder/art_text.py). Message m of the menu is string 38+m; 98+m is its drop shadow.",
+  "comment": "New help text for the mini-game top menu. These strings are this project's own words; the builder stores a changed copy of Stadium 2 message file 50 and repoints the archive entry (builder/art_text.py). Message m of the menu is string 38+m; 98+m is its drop shadow. The help table (payload/src/s2/entry.S s2_menu_help) picks m per button.",
   "entry": 50,
   "count": 889,
   "messages": [
@@ -28,15 +28,17 @@
       "text": "<COL1,PUSH,0,0,0,100><LINE,14>Become the Minigame Master!\nChoose Who's the Best? or\nMini-Game Champion. Both draw\nfrom all twenty-one Mini-Games."
     },
     {
-      "index": 41,
-      "what": "WHO'S THE BEST? (was QUIZ FOR ALL)",
-      "expect_start": "<LINE,14>Multi-player",
+      "index": 48,
+      "what": "WHO'S THE BEST? (empty in Stadium 2; message 3's record points here on page 1, payload s2_menu.c help_text_for_page; QUIZ FOR ALL keeps message 3)",
+      "expect_start": "",
+      "expect_empty": true,
       "text": "<LINE,14>Who's the Best? from POKéMON\nStadium! Win the set number of\nMini-Games before anyone else\nto prove you are the best."
     },
     {
-      "index": 101,
+      "index": 108,
       "what": "WHO'S THE BEST? (shadow)",
-      "expect_start": "<COL1,PUSH,0,0,0,70><LINE,14>Multi-player",
+      "expect_start": "",
+      "expect_empty": true,
       "text": "<COL1,PUSH,0,0,0,100><LINE,14>Who's the Best? from POKéMON\nStadium! Win the set number of\nMini-Games before anyone else\nto prove you are the best."
     }
   ]
