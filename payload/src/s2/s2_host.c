@@ -29,13 +29,14 @@ static void s2_after_resume(void) {
 void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr) {
     volatile ControlBlock *cb = gControlBlock;
     int champion = ctx[CTX_MODE] == 1;
-    s8 level = (s8)ctx[CTX_COM_LEVEL];
+    s8 level;
     int i, humans = 0;
     s32 rc;
 
     if (next < FOREIGN_FIRST || next >= FOREIGN_FIRST + FOREIGN_COUNT) {
         return; /* original behaviour: do nothing */
     }
+    level = (s8)ctx[CTX_COM_LEVEL];
 
     /* Request. */
     cb->role = CB_ROLE_GUEST_CALL;
