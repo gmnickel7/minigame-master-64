@@ -313,8 +313,14 @@ void sel_names_draw(void) {
 /* Entry +0x20 (through sel_reset_stub): starting slot on (re)entry = the
  * context's game id, 0 if it is not a game. */
 s32 sel_reset(u8 *w) {
-    s32 id = (s8)(*(u8 **)(w + W_CTX))[CTX_GAME];
+    u8 *ctx = *(u8 **)(w + W_CTX);
+    s32 id = (s8)ctx[CTX_GAME];
 
+    /* Four humans: the menu skipped the COM level screen and left the level
+     * where it was; this ROM plays that case at the top level (Very Hard),
+     * in free play and in Champion. */
+    if ((ctx[CTX_HUMANS] & 0xF) == 0xF)
+        ctx[CTX_LEVEL] = 3;
     g_widget = w;
     return id >= 0 && id < GAMES ? id : 0;
 }
