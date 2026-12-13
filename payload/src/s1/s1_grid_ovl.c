@@ -386,26 +386,58 @@ static s32 hand_y(u32 pos) {
     return (s32)(240.0f - base_y(pos)) + 12;
 }
 
-/* The 2D hand and badge: x = slot%3 * 96 + imm, y = slot/3 * 96 + imm with
- * the banner's slot 0 or 1; the immediates are set so they land on pos. */
+/* The 2D hand and badge: the module draws them at (hand2d_x, hand2d_y),
+ * read by the code s1_grid_prepare patched (hand2d_patch). */
 static void hand2d_place(u8 *f, u32 pos) {
-    s32 slot = K16(f, F39_SLOT);
-    u32 *wx = (u32 *)(f + F39_HAND2D_X), *wy = (u32 *)(f + F39_HAND2D_Y);
-    u32 nx, ny;
+    (void)f;
+    if (pos < ALL_GAMES) {
+        gS1Vars->hand2d_x = (s16)hand_x(pos);
+        gS1Vars->hand2d_y = (s16)hand_y(pos);
+    }
+}
 
-    if (pos >= ALL_GAMES || slot < 0 || slot > 8) {
-        nx = F39_HAND2D_X_OLD;
-        ny = F39_HAND2D_Y_OLD;
-    } else {
-        nx = (F39_HAND2D_X_OLD & 0xFFFF0000u) | ((u32)(hand_x(pos) - slot % 3 * 96) & 0xFFFF);
-        ny = (F39_HAND2D_Y_OLD & 0xFFFF0000u) | ((u32)(hand_y(pos) - slot / 3 * 96) & 0xFFFF);
+/* The divide checks the compiler put after the module's two `div v0,3`. */
+static const u32 div3_checks[F39_HAND2D_CHK_N] = {
+    0x14600002, 0x00000000, 0x0007000D, 0x2401FFFF, 0x14610004,
+    0x3C018000, 0x14410002, 0x00000000, 0x0006000D,
+};
+
+static int hand2d_patchable(u8 *f) {
+    u32 i;
+
+    if (K32(f, F39_HAND2D_X) != F39_HAND2D_X_OLD || K32(f, F39_HAND2D_Y) != F39_HAND2D_Y_OLD) {
+        return 0;
     }
-    if (*wx != nx || *wy != ny) {
-        *wx = nx;
-        *wy = ny;
-        osWritebackDCache(wx, (u8 *)(wy + 1) - (u8 *)wx);
-        osInvalICache(wx, (u8 *)(wy + 1) - (u8 *)wx);
+    for (i = 0; i < F39_HAND2D_CHK_N; i++) {
+        if (K32(f, F39_HAND2D_XCHK + 4 * i) != div3_checks[i] ||
+            K32(f, F39_HAND2D_YCHK + 4 * i) != div3_checks[i]) {
+            return 0;
+        }
     }
+    return 1;
+}
+
+/* Once per select screen, before the module runs: `lui at, hi` where the x
+ * checks were (nothing in between writes at), `lh t7, lo(at)` for x and
+ * `lh t3, lo+2(at)` for y in place of the two `addiu`.  The hand used to be
+ * placed by rewriting those immediates on every move; Project64's
+ * recompiler can keep running the old code, so the hand stayed behind or
+ * jumped between two places while the cursor moved. */
+static void hand2d_patch(u8 *f) {
+    u32 a = (u32)&gS1Vars->hand2d_x;
+    u32 hi = (a + 0x8000) >> 16;
+    u32 lo = (a - (hi << 16)) & 0xFFFF;
+    u32 i;
+
+    for (i = 0; i < F39_HAND2D_CHK_N; i++) {
+        K32(f, F39_HAND2D_XCHK + 4 * i) = 0;
+        K32(f, F39_HAND2D_YCHK + 4 * i) = 0;
+    }
+    K32(f, F39_HAND2D_XCHK) = 0x3C010000u | hi;               /* lui at, hi        */
+    K32(f, F39_HAND2D_X) = 0x842F0000u | lo;                  /* lh t7, lo(at)     */
+    K32(f, F39_HAND2D_Y) = 0x842B0000u | ((lo + 2) & 0xFFFF); /* lh t3, lo+2(at)   */
+    osWritebackDCache(f + F39_HAND2D_XCHK, F39_HAND2D_Y + 4 - F39_HAND2D_XCHK);
+    osInvalICache(f + F39_HAND2D_XCHK, F39_HAND2D_Y + 4 - F39_HAND2D_XCHK);
 }
 
 /* The hand cursor: the module places it at a 3 x 3 slot; it goes to the
@@ -681,7 +713,7 @@ void s1_grid_prepare(u8 *k, u8 *f, s32 code, s32 picker_is_com) {
             return; /* not the module we know: keep its nine */
         }
     }
-    if (K32(f, F39_HAND2D_X) != F39_HAND2D_X_OLD || K32(f, F39_HAND2D_Y) != F39_HAND2D_Y_OLD) {
+    if (!hand2d_patchable(f)) {
         return;
     }
     for (i = 0; i < 36; i++) {
@@ -691,6 +723,9 @@ void s1_grid_prepare(u8 *k, u8 *f, s32 code, s32 picker_is_com) {
         const struct Patch *p = &patches[i];
         put_word((u32 *)(f + p->at), p->jal ? jal_to(p->to) : (u32)p->to);
     }
+    gS1Vars->hand2d_x = (s16)hand_x(0);
+    gS1Vars->hand2d_y = (s16)hand_y(0);
+    hand2d_patch(f);
     gS1Vars->sel_patched = 1;
     if (code == S1_CODE_NEXT_GAME && picker_is_com) {
         gS1Vars->sel_target = pos_of(computer_choice());
