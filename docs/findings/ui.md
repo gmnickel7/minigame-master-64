@@ -27,7 +27,7 @@ Tags as in `stadium2.md`: **R** read from the ROM, **E** run in the emulator
 |---|---|
 | Sprite bank / label / message file formats decoded, re-encoded | E (repointed bank 424 and message file 50 are displayed by the game) |
 | MINIGAME MASTER and WHO'S THE BEST? labels built from the user's ROM | E (shown on the buttons); letters S T B W ? ' are approximations, see below |
-| Two-button top page, two-button Minigame Master page, quiz buttons gone | E |
+| Two-button top page, two-button Minigame Master page, quiz buttons gone (superseded: three-button top page and a question-set page, see quiz.md) | E |
 | WHO'S THE BEST? returns a distinct value (`next` = 191) | E (breakpoint); here with a test-only stand-in host stub, on the release ROM with the real one (Stadium 1 starts Who's the best?, integration.md `wtb`) |
 | MINI-GAME CHAMPION and PLAY A MINI-GAME flows unchanged, CPU level screen unchanged | E |
 | Help text for all four buttons | E |
