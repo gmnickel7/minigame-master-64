@@ -90,10 +90,10 @@ E = "emulator: two-button pages shown and navigated on a patched scratch ROM (do
 hook(
     "menu_show_first_index",
     0x87E01BD0,
-    "lb $s4,644($s8)",
+    "lb $s4,647($s8)",
     (
-        "top menu: start the button loop at the page number (widget+644: 0 top page, 1 Minigame "
-        "Master page) instead of 0"
+        "top menu: start the button loop at the page's first id (widget+647, a padding byte the "
+        "payload fills: 0 top page, 1 Minigame Master page, 5 question-set page) instead of 0"
     ),
     E,
     expect=[0x0000A025],
@@ -119,21 +119,24 @@ hook(
 hook(
     "menu_show_step_b",
     0x87E01D60,
-    "addiu $s4,$s4,2\n slti $at,$s4,5\n bnezl $at,.-0x190",
-    "top menu: button loop steps by two and ends at index >= 5 (page 0: ids 0, 2, 4; page 1: "
-    "ids 1, 3)",
+    "addiu $s4,$s4,2\n lb $at,646($s8)\n slt $at,$s4,$at\n bnez $at,.-0x198",
+    "top menu: button loop steps by two and ends at the page's limit (widget+646, a padding "
+    "byte the payload fills; page 0: ids 0, 2, 4; page 1: ids 1, 3; page 2: ids 5, 7). The "
+    "branch goes back to the loop's lw a1,124(sp) (0x87E01BD4) because its delay slot is now "
+    "the epilogue's lw ra (harmless while looping)",
     E,
-    expect=[0x26940001, 0x24010004, 0x5681FF9B],
+    expect=[0x26940001, 0x24010004, 0x5681FF9B, 0x8FA5007C],
 )
 hook(
     "menu_input_back",
     0x87E02358,
-    "lb $t2,644($s0)\n jal 0x87e13688\n li $t1,2\n and $v0,$v0,$t2\n beqz $v0,.+0xa0\n"
+    "lbu $t2,647($s0)\n jal 0x87e13688\n li $t1,2\n and $v0,$v0,$t2\n beqz $v0,.+0xa0\n"
     " li $a0,3\n jal 0x800226c0\n sw $t1,52($sp)\n b .+0x90\n nop",
     (
         "top menu: B does nothing on the top page (stock Stadium 2 left for the main menu, "
-        "which is gone); on the Minigame Master page it returns 2 (change page) and plays the "
-        "B sound. "
+        "which is gone); on the Minigame Master and question-set pages it returns 2 (change "
+        "page) and plays the B sound: the page's first id (widget+647: 0, 1, 5) has bit 0 set "
+        "on those pages only. "
         "0x87e13688 only uses t6 and v0, so t2 (the page) survives the call"
     ),
     "emulator: B on the top page leaves the screen as it is; B on the Minigame Master page "
@@ -160,7 +163,8 @@ def lo(a):
     return a - (hi(a) << 16)
 
 
-Q = "emulator: three-button top page and two-button Minigame Master page shown, navigated and "
+Q = "emulator: three-button top page, two-button Minigame Master and question-set pages shown, "
+Q += "navigated and "
 Q += "entered on the release ROM (docs/findings/quiz.md)"
 hook(
     "menu_show_positions",
@@ -239,7 +243,7 @@ hook(
     0x87E02160,
     f"lui $t8,0x{hi(S2_MENU_HELP):x}",
     "top menu: the help box reads {speaker, message, expression} per button id from the payload "
-    "(5 entries; QUIZ FOR ALL keeps Stadium 2's quiz host and message 3) (HI16)",
+    "(8 entries; the quiz buttons keep Stadium 2's quiz host and message 3) (HI16)",
     Q,
     expect=[0x3C1887E2],
 )
@@ -253,10 +257,11 @@ hook(
 hook(
     "menu_label_quiz",
     0x87E0266C,
-    "li $t9,4\n b .+0x5c\n li $t9,9",
-    "top menu button render: id 3 (WHO'S THE BEST?) keeps label sprite 4 of bank 424 and id 4 "
-    "(QUIZ FOR ALL) gets sprite 9 (Stadium 2's own QUIZ FOR ALL label, added to the rebuilt bank); "
-    "both use the case-3 code (animated sprite bank 421)",
+    "li $t9,4\n b .+0x5c\n addiu $t9,$a3,5",
+    "top menu button render: id 3 (WHO'S THE BEST?) keeps label sprite 4 of bank 424 and ids "
+    "4, 5, 7 get sprite id + 5 (9 Stadium 2's own QUIZ FOR ALL label, 10 STADIUM 2 QUIZ, 12 GEN 1 "
+    "QUIZ, all added to the rebuilt bank by builder/art.py); all use the case-3 code (animated "
+    "sprite bank 421)",
     Q,
     expect=[0x240401A8, 0x1000001D, 0x00002025],
 )
@@ -304,8 +309,8 @@ hook(
     S
     + (
         "select widget set-up calls the loader in the Stadium 2 payload (s2_sel_loader: read the "
-        "select blob to 0x807FF000, invalidate the I-cache, call sel_init) where it called an empty "
-        "function (0x87E06D84), a0 = widget"
+        "select blob to 0x807FF000, invalidate the I-cache, call sel_init) where it called an "
+        "empty function (0x87E06D84), a0 = widget"
     ),
     P,
     expect=[0x0DF81B61],
