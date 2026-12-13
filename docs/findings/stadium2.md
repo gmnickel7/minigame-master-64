@@ -550,3 +550,16 @@ champion award scenes and the quiz modes will read more.
 - The tests above ran on the mupen64plus core only. The release ROM's Stadium 1
   guest round trip has since run on ares too (integration.md, "Second
   emulator"); nothing on Project64 or hardware.
+
+## Champion ceremony with no Stadium 2 wins
+
+At the end of a Champion match the ceremony cycles through the 18 Pokémon the
+champion won games with (per-player counts at ctx+0x2194, credited by
+0x87F097B0 after each Stadium 2 game). The lookup at 0x87E14578 loops forever
+when the champion has none: it only leaves its search when a slot matches.
+Stadium 1 games credit no Stadium 2 Pokémon (`s2_award_guard`), so a champion
+who won only Stadium 1 games hung on "You're the champion!" **(E, test 9,
+seed 17611: the last tokens came from the board's coin steal)**. Hook
+`champion_parade_guard` (0x87E14638) stops after one full cycle and takes the
+function's own no-match path: the pedestal stays empty and the ceremony goes
+on to "Please play again!" and the players screen **(E, same state, patched)**.
