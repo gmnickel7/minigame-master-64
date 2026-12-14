@@ -7,6 +7,7 @@
  * the switcher, both engine payloads and the parked engine image all live
  * in the upper 4 MB.
  */
+#include "control_block.h"
 #include "n64hw.h"
 
 #define FB     0xA0300000u /* uncached view of 0x80300000 */
@@ -69,10 +70,34 @@ static void draw_char(unsigned int x0, unsigned int y0, char ch, unsigned short 
     }
 }
 
+/* A RESET keeps RAM, and the boot code does not measure memory again on a
+ * RESET: the installer reads the size the last engine was told.  While an
+ * engine boots, the switcher reports 4 MB (switcher.c, boot_engine) until the
+ * payload puts the real size back, so a RESET in that half second lands here
+ * on a console that has the Expansion Pak.  The control block in the upper
+ * 4 MB tells the two apart: it survives a RESET, and it cannot be there
+ * without the Pak (reading where no memory is installed is harmless;
+ * libultra's osGetMemSize probes that way).  osResetType is no help: the boot
+ * code leaves 0x80000300.. alone on a RESET, and the switcher wrote 0 there.
+ * Put the real size back, through the cache (the installer's load left the
+ * old value there) and out to RAM, and start the game's boot again: the
+ * installer then takes its 8 MB path. */
+static void recover_after_reset(void) {
+    volatile unsigned int *mem_size = (volatile unsigned int *)OS_MEM_SIZE;
+
+    if (*(volatile unsigned int *)(CONTROL_BLOCK_ADDR | 0x20000000) != CB_MAGIC) {
+        return;
+    }
+    *mem_size = 0x00800000;
+    __asm__ volatile("cache 0x15, 0(%0)" : : "r"(mem_size) : "memory"); /* Hit_WB_Inv_D */
+    ((void (*)(void))0x80000400)(); /* Stadium 2's entry stub; does not return */
+}
+
 void nopak_main(void) __attribute__((noreturn));
 void nopak_main(void) {
     unsigned int i, n, y;
 
+    recover_after_reset();
     IO_WRITE(MI_INTR_MASK, MI_MASK_CLR_ALL);
     for (i = 0; i < W * H; i++) {
         ((volatile unsigned short *)FB)[i] = BG;
