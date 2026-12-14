@@ -129,6 +129,20 @@ set to 4 MB, the blob is at 0x80200000, the CPU stays in its loop, the
 picture has the background and both text colours, and the video keeps
 running for 120 more frames.
 
+**RESET during an engine boot.** The boot code does not measure memory again
+on a RESET, so the installer sees whatever `osMemSize` holds. From the
+switcher's `boot_engine` until the new engine's payload restores the real
+size (about 32 frames), that is 4 MB, and a RESET there used to land on this
+screen with the Pak installed. The screen now first reads the control block
+magic at 0x807FE000 through KSEG1: it survives a RESET and cannot be there
+without the Pak (reads where no RDRAM is installed are harmless; libultra's
+`osGetMemSize` probes the same way). With the magic present it writes 8 MB to
+`osMemSize` (cached store plus Hit_Writeback_Invalidate_D, because the
+installer's load left the old value in the D-cache) and jumps to Stadium 2's
+entry stub, so the installer takes its 8 MB path. See
+[hardware.md](hardware.md). `osResetType` cannot be used for this: the boot
+code leaves 0x80000300.. alone on a RESET and the switcher writes 0 there.
+
 Found on the way: mupen64plus schedules no vertical retrace at all while
 `VI_V_INTR` is beyond `VI_V_SYNC` (`set_vi_vertical_interrupt`), so the first
 version (V_INTR 0x3FF, like the panic screen) froze the emulator's video and
