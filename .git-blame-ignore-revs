@@ -1,4 +1,4 @@
 # Formatting-only commits.  `git config blame.ignoreRevsFile .git-blame-ignore-revs`
 # (GitHub's blame view reads this file automatically.)
 # Apply formatters to every file (Ruff, clang-format, shfmt, whitespace)
-91e4b4cb089e70b55b850b3d78bfa70374af234b
+7ee559ad46d8255c9235a535a98218caf93c21a7
