@@ -100,6 +100,16 @@ extern void s2_sound_play(u32 id); /* the engine's play-sound wrapper (0x80027EE
 void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr);
 void s2_host_whos_the_best(u8 *ctx, s32 *next_ptr);
 extern u32 s2_wtb_refused;
+
+/* Rare Pokemon (s2_rare.c): one entry per rare Pokemon. */
+#define S2_RARE_JYNX      0 /* Streaming Stampede */
+#define S2_RARE_HYPNO     1 /* Snore War (a Stadium 1 game: see s2_host.c) */
+#define S2_RARE_SCIZOR    2 /* Clear Cut Challenge */
+#define S2_RARE_COUNT     3
+#define S2_SPECIES_HYPNO  97
+#define FOREIGN_SNORE_WAR (FOREIGN_FIRST + 3)
+extern u8 s2_rare_force[S2_RARE_COUNT]; /* bit p = port p is rare in the next round */
+u8 s2_rare_take(int which);             /* the forced seats, forgotten once read    */
 #endif
 
 #endif
