@@ -1,5 +1,5 @@
 {
- "note": "Stadium 2 (USA) Pichu's Power Plant, module 0x866 (ROM 0x299920, linked at 0x86600000): a player is Raikou or Zapdos instead of Pichu one time in fifty (payload/src/s2/s2_pichu.c). The targets are slots of the Stadium 2 payload's fixed jump table (payload/src/s2/entry.S). See docs/findings/rare_pichu.md.",
+ "note": "Stadium 2 (USA) Pichu's Power Plant, module 0x866 (ROM 0x299920, linked at 0x86600000): a player is Zapdos instead of Pichu one time in fifty (payload/src/s2/s2_pichu.c). The targets are slots of the Stadium 2 payload's fixed jump table (payload/src/s2/entry.S). See docs/findings/rare_pichu.md.",
  "rom": "s2",
  "segments": {
   "boot": {
@@ -11,7 +11,7 @@
  "hooks": [
   {
    "name": "s2_pichu_setup",
-   "what": "launcher loop, Pichu's Power Plant's case: the call func_80072070(ctx, human mask), which hands the players their Pokemon records before the round, goes through payload slot +0x168. The payload runs the original, then decides which players are Raikou or Zapdos in this round (the select screen's override, or 1 in 50)",
+   "what": "launcher loop, Pichu's Power Plant's case: the call func_80072070(ctx, human mask), which hands the players their Pokemon records before the round, goes through payload slot +0x168. The payload runs the original, then decides which players are Zapdos in this round (the select screen's override, or 1 in 50)",
    "confirmed": "E: docs/findings/rare_pichu.md",
    "vaddr": "0x80072BD8",
    "segment": "boot",
