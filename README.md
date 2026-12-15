@@ -21,6 +21,10 @@ been one game.
   Easy / Normal / Hard / Hyper. The level carries over by position when a game
   from the other title runs (Very Hard maps to Hyper). Very Hard and Hyper are
   available from the first boot.
+- **Rare Hypno:** in Snore War each seat is Hypno instead of Drowzee one time
+  in twenty (looks only, the game plays the same). See
+  `docs/findings/rare_hypno.md`, which also gives the test code for the
+  select screen.
 - **Power-on:** the ROM boots to the mini-game menu right after the N64 logo,
   with no intro and no title screen. Switching between the two games never
   shows a logo or intro.
