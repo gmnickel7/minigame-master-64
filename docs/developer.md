@@ -124,8 +124,9 @@ interface, on a flash cart or on a real console yet.
 
 ## Build
 
-**On Windows:** download `Minigame Master 64 Patcher.exe` (from the
-"Patcher app" workflow's artifacts), double-click it, drop your two ROMs on the
+**On Windows:** download
+[Minigame-Master-64-Patcher.exe](https://github.com/gmnickel7/minigame-master-64/releases/latest/download/Minigame-Master-64-Patcher.exe)
+from the latest release, double-click it, drop your two ROMs on the
 window and click **BUILD ROM**. Nothing to install. See
 [patcher-app.md](patcher-app.md).
 
