@@ -24,6 +24,34 @@
    "enabled": true
   },
   {
+   "name": "s2_pichu_run",
+   "what": "launcher loop, Pichu's Power Plant's case: the call func_80064CE8(module, ROM start, ROM end, 0, ctx), which loads and runs the game's module, goes through payload slot +0x190. The payload runs the original and, when the game has returned and its pool is given back, forgets the block of the pool that held a rare Pokemon's files",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "vaddr": "0x80072BF8",
+   "segment": "boot",
+   "expect": [
+    "0x0C01933A"
+   ],
+   "replace": [
+    "jal 0x807F5190"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_frame",
+   "what": "the engine's animation tick (0x8003E7B0), at 0x8003E83C: `lw t5, 8(a3)`, which reads the frame it has just advanced an object's body animation to before noting it for drawing, becomes a call of payload slot +0x188 (the slot's delay slot does the load; the instruction after the call, a store to the tick's record, runs in the call's delay slot as it would have next; ra is saved by the tick). For an animation header that s2_pichu.c made for a rare Pokemon in Pichu's Power Plant the payload adds the header's first frame; for every other object t5 comes back unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "vaddr": "0x8003E83C",
+   "segment": "boot",
+   "expect": [
+    "0x8CED0008"
+   ],
+   "replace": [
+    "jal 0x807F5188"
+   ],
+   "enabled": true
+  },
+  {
    "name": "s2_pichu_load",
    "what": "Pichu's Power Plant (module 0x866 + 0x29D0): the player set-up loop's call that loads a player's model file, func_8004DDF4(id), goes through payload slot +0x170, which adds the player number (the loop's counter at 0xCC(sp)); for a rare player the payload loads the Pokemon's species model and animations instead. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
    "confirmed": "E: docs/findings/rare_pichu.md",
