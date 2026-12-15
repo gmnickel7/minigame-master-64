@@ -1,239 +1,153 @@
 # Minigame Master 64
 
-Minigame Master 64 is a builder that turns two N64 ROMs you already own,
-**Pokémon Stadium (USA, v1.0)** and **Pokémon Stadium 2 (USA)**, into one
-64 MiB N64 ROM that plays the mini-games of both games as if they had always
-been one game.
+**All 21 Pokémon Stadium mini-games in one game.** Minigame Master 64 combines the
+mini-games of *Pokémon Stadium* and *Pokémon Stadium 2* into a single N64 ROM, so
+you can pick any of them, or run either game's championship mode with both games'
+mini-games mixed together, and never see a game switch.
 
-- **Play a Mini-Game:** pick any of the 21 mini-games, 1 to 4 players, all on
-  one Stadium 2 select screen (a 7 x 3 grid of icons under the name plate, with
-  the preview model above the grid).
-- **Minigame Master**
-  - **Mini-Game Champion:** Stadium 2's mode with its die, coins and
-    tie-break quiz. The roulette, the CPU picker and human pickers use the same
-    one-screen grid of all 21 games.
-  - **Who's the best?:** Stadium 1's mode with its stars, its own results
-    screens and its champion ceremony. Its select screen shows all 21 games
-    at once as a 7x3 grid in Stadium 1's style (no pages), and the roulette
-    draws from all 21.
-- **CPU difficulty:** each mode keeps its own game's difficulty screen. Stadium
-  2's is Easy / Normal / Hard / Very Hard, and Stadium 1's Who's the best? is
-  Easy / Normal / Hard / Hyper. The level carries over by position when a game
-  from the other title runs (Very Hard maps to Hyper). Very Hard and Hyper are
-  available from the first boot.
-- **Power-on:** the ROM boots to the mini-game menu right after the N64 logo,
-  with no intro and no title screen. Switching between the two games never
-  shows a logo or intro.
+![The start menu: Play a Mini-Game, Minigame Master and Quiz for All](docs/images/game-top-menu.png)
 
-> **This repository contains no Nintendo code, graphics, sound or text.** It
-> holds original source code, address tables and build recipes. Everything
-> taken from the games is read out of *your* ROM files at build time, and the
-> output stays on your machine. Do not share the ROMs or the built ROM.
+You make the ROM yourself, from your own copies of the two games, with the free
+**Minigame Master 64 Patcher** for Windows. Nothing from the games is shared
+here, and the finished ROM stays on your computer.
 
-## Status
+## What you need
 
-This is a first version. Everything below the line "Works" was run end to end
-in a headless mupen64plus emulator with real button presses from power-on.
-Parts were also run on ares. None of it has been tried in Project64's
-interface, on a flash cart or on a real console yet.
+- A copy of **Pokémon Stadium (USA), version 1.0** (also called Rev 0).
+- A copy of **Pokémon Stadium 2 (USA)**.
+- A PC with Windows 10 or 11 for the patcher (see [other systems](#other-systems)).
+- To play: an N64 emulator with the **Expansion Pak (8 MB) turned on**, or a flash
+  cart in a console that has an Expansion Pak.
 
-### Works, proven in the emulator
+The ROM files can be `.z64`, `.v64` or `.n64`. The patcher recognises them by their
+contents, not by their names.
 
-- Boot lands on the two-button menu (PLAY A MINI-GAME / MINIGAME MASTER) in
-  about 5 seconds. MINIGAME MASTER opens WHO'S THE BEST? / MINI-GAME CHAMPION,
-  and B goes back.
-- All 12 Stadium 2 games and all 9 Stadium 1 games play to their result
-  screens in free play, at every difficulty, with 1 to 4 humans. After a
-  game, the select screen comes back with the cursor on the game just played.
-- **Engine switching:** while a game from the other title runs, the running
-  game is parked in Expansion Pak memory and then resumed. Its 4 MB of RAM is
-  byte-identical before and after (checked by SHA-1 on every trip). Both
-  directions work.
-- **Mini-Game Champion:** full matches to 7 and to 5 coins mixing both titles.
-  A human picks a Stadium 1 game by hand, the CPU walks to a Stadium 1
-  game, and the tie-break quiz runs after a tied Stadium 1 game.
-- **Who's the best?:** full matches mixing both titles. After every Stadium 2
-  game, Stadium 1's own results and star screens run, and the champion
-  ceremony runs when a Stadium 2 game decides the match. Quit returns to the
-  Minigame Master menu.
-- **Pause menu Quit** inside a game from the other title lands where the
-  original game's Quit would.
-- **RESET** on the menu, in either engine's game and in Who's the best?
-  comes back to the menu.
-- **Without an Expansion Pak**, a clear "EXPANSION PAK REQUIRED" screen
-  appears instead of a crash.
-- **Determinism:** the same inputs, builder version and compiler always give
-  the same output SHA-1.
+> Pokémon Stadium **version 1.2** (Rev 2) is not supported yet. Only version 1.0
+> works.
 
-### Known gaps and approximations
+## Make the ROM
 
-- **New button labels:** MINIGAME MASTER and WHO'S THE BEST? are composed
-  from letters cut out of Stadium 2's own button labels. T and B are built
-  from the labels' own E, I and R strokes. S, W, the apostrophe and the
-  question mark do not occur on any Stadium 2 button, so they come from other
-  Stadium 2 lettering, scaled and outlined to match; they are close but not
-  pixel-identical. The two new buttons still show the
-  quiz buttons' animated Pokémon.
-- **Stadium 2 select screen:** to fit 21 games on one screen the icons are a
-  little smaller (36 instead of 40 units), laid out as a 7 x 3 grid instead of
-  Stadium 2's U, and the preview model is shown smaller above the grid. Stadium
-  1 games show Stadium 2's own 3D model of their Pokémon there; which animations
-  they play, their size and placement are our choice. Stadium 1 icons do not
-  animate.
-- **Who's the best? with a Stadium 2 game:** the star board is drawn on black
-  rather than over a dimmed game scene, and its lighting values are our own
-  choice.
-- **CPU picking in Who's the best?** is uniform over the 21 games not yet
-  played, and the roulette over all 21. The original's weighting among its own
-  nine is not documented, so this is a choice, written up in
-  `docs/findings/whos_the_best.md`.
-- **Sound around a switch** is checked in the test emulator only
-  (`docs/findings/audio.md`). When Stadium 2 is the host, its menu music
-  stops abruptly when a Stadium 1 game starts.
-- **Not checked:** Transfer Pak features, real hardware, and a reset in the
-  exact middle of an engine switch (the test emulator cannot simulate it).
+1. **Download the patcher.** Open the
+   [Patcher app runs](https://github.com/gmnickel7/minigame-master-64/actions/workflows/patcher.yml),
+   click the newest green run, and under **Artifacts** download
+   **Minigame Master 64 Patcher**. (GitHub asks you to sign in to download
+   artifacts.) Unzip it to get `Minigame Master 64 Patcher.exe`. It is one file and
+   needs no installation.
+2. **Open it.** Windows may say "Windows protected your PC" because the app is
+   not code-signed. Choose **More info**, then **Run anyway**.
+3. **Add your two ROMs.** Drop the files on the window or use **Choose…**. Each
+   card shows a green check when the file is a good dump. A file dropped on the
+   wrong card moves to the right one, and a card says what is wrong with a file it
+   refuses.
+4. **Click BUILD ROM.** It takes a few seconds and writes `Minigame Master 64.z64`
+   next to your Stadium 2 ROM. **Change…** picks another place.
 
-## Requirements
+![The patcher before any ROM is chosen](docs/images/patcher-empty.png)
+![Both ROMs verified, ready to build](docs/images/patcher-ready.png)
+![The finished build](docs/images/patcher-done.png)
 
-- Your ROM dumps, in any byte order (`.z64`, `.v64` or `.n64`; the order is
-  detected from the data, not the file name):
+The same ROMs always give the same output, byte for byte, so the ROM's SHA-1
+shown when the build finishes is the same on every computer. Nothing from the
+games is included in the app.
 
-  | Game | SHA-1 in big-endian (z64) order |
-  |---|---|
-  | Pokémon Stadium (USA) **v1.0** | `ed7bef5a306f88c0a6e96b15e71fee2ef32058f3` |
-  | Pokémon Stadium 2 (USA) | `d8343e69a7dc63b869cf6361d87cde64444281d3` |
+More about the patcher, including a no-window mode and how to save a report if
+something goes wrong, is in [docs/patcher-app.md](docs/patcher-app.md).
 
-  Pokémon Stadium v1.2 (Rev 2) is recognised but not supported yet; the
-  builder says so and stops. In v1.2, Nintendo changed Sushi-Go-Round and
-  Ekans' Hoop Hurl.
-- Python 3.10 or newer (standard library only).
-- A big-endian MIPS GCC for the small amount of original N64 code. On
-  Debian or Ubuntu: `sudo apt install gcc-mips-linux-gnu`. Prebuilt payloads
-  may be shipped later so this step becomes optional.
-- To play: an emulator with the **Expansion Pak (8 MB) enabled**, which is the
-  default in every common emulator.
+### Other systems
 
-## Build
+The patcher is a Windows app. On macOS or Linux you can run the builder from the
+command line instead (Python 3.10 or newer, and a MIPS cross-compiler). See the
+[developer notes](docs/developer.md#build).
 
-**On Windows:** download `Minigame Master 64 Patcher.exe` (from the
-"Patcher app" workflow's artifacts), double-click it, drop your two ROMs on the
-window and click **BUILD ROM**. Nothing to install. See
-[docs/patcher-app.md](docs/patcher-app.md).
+## What you get
 
-**From the command line:**
+### One menu, three ways to play
 
-```sh
-python3 build.py \
-  --stadium1 "Pokemon Stadium (USA).z64" \
-  --stadium2 "Pokemon Stadium 2 (USA).n64" \
-  --out minigame-master-64.z64
-```
+The ROM starts straight at the mini-game menu, right after the N64 logo. There is
+no title screen and no intro. It looks and works like Stadium 2's own menu.
 
-The builder checks both ROMs by hash, builds the payloads, composes the new
-art from your ROMs and lays everything out in 64 MiB. It then fixes the
-header checksum, re-reads the result to verify it, and prints the output
-SHA-1. It refuses to write inside the repository except under the
-git-ignored `out/`.
+![PLAY A MINI-GAME and MINIGAME MASTER, with a second page of two championships](docs/images/game-master-menu.png)
 
-Options: `--manifest out.json` writes offsets and hashes (no game data).
-`--debug` shows a red screen if Stadium 1 ever reads cartridge data that was
-not carried over. `--dev-96mb` and `--debug-trigger` exist for development
-only.
+- **Play a Mini-Game:** choose any mini-game for 1 to 4 players.
+- **Minigame Master:** the two championship modes, below.
+- **Quiz for All:** Stadium 2's multi-player Pokémon quiz.
 
-## Emulator settings
+### All 21 mini-games on one screen
 
-The output keeps Stadium 2's game code `NP3E`, so emulators that look up the
-save type by game code pick FlashRAM. The CRCs are recomputed and the boot code
-is unchanged, so CIC-6103 is detected.
+Stadium 2's twelve mini-games and Stadium 1's nine are laid out together as a
+7 × 3 grid, with a preview of the highlighted game above. Everything that picks a
+mini-game uses this one screen, so there is no page-flipping.
 
-| Emulator | Settings to change |
-|---|---|
-| Project64 | None. Make sure *Options > Settings > Defaults > Unknown RDRAM Size* is still 8 MB and the self-modifying-code options are at their defaults. |
-| mupen64plus, RMG, RetroArch Mupen64Plus-Next | None. Keep the Expansion Pak enabled. |
-| ares | None. Keep the Expansion Pak on. ares emulates the instruction cache, which makes it the strictest test. |
-| gopher64 | None. |
+![The mini-game select screen with all 21 games](docs/images/game-select-21.png)
 
-The sources for each claim are in `docs/findings/emulators.md`.
+Each mini-game runs exactly as it did in its own game.
 
-## How it works
+![A Stadium 1 mini-game](docs/images/game-stadium1-game.png)
+![A Stadium 2 mini-game](docs/images/game-stadium2-game.png)
 
-Porting mini-games between the two engines would mean re-binding hundreds of
-calls into an engine that is barely documented, and that would change how they
-behave. Instead, both engines ship side by side and each game runs on the
-engine it was written for, unmodified.
+Each mode keeps its own game's COM level screen: Easy to Very Hard in Play a
+Mini-Game and Mini-Game Champion, and Easy to Hyper in Who's the best?. The level
+carries over when a game from the other title runs, and the top levels are
+available from the first start.
 
-1. **Base:** Stadium 2 is the base image and owns the menus. Small hooks make
-   it boot to the mini-game menu, pin its memory to the low 4 MB, and route
-   games 12 to 20 to a host stub.
-2. **Switcher:** the switcher is our own code and lives at 0x807F0000 in
-   Expansion Pak memory. For a game from the other title it:
-   - waits for a quiet point;
-   - parks the running engine's 4 MB in the upper half of RAM;
-   - cold-boots the other engine straight into that one game, using a shared
-     control block (game, players, difficulty, mode);
-   - restores the parked engine after the game's own result banner, so the
-     host sees its mini-game call return with placings.
-3. **Stadium 1:** Stadium 1's engine reads its data through one cartridge-read
-   function. A hook there translates its original ROM offsets through an extent
-   table. That lets the 6.4 MB of Stadium 1 data that mini-games need live in
-   10 MB of Stadium 2 battle-audio banks that no mini-game mode ever reads.
-   The traces and fill tests behind this are in `docs/findings/layout.md`.
-4. **Hooks:** every patch to either game's code is listed in `tables/` with
-   the original instruction words it expects, and the builder refuses to
-   patch if they differ. No existing asset is edited. New art is stored
-   separately, and archive entries are repointed to it.
+![Choosing the COM level](docs/images/game-difficulty.png)
 
-## Repository layout
+### Two championships, both games' mini-games
 
-| Path | Contents |
-|---|---|
-| `build.py` | The builder's command line |
-| `patcher/` | The patcher app (window, checks, headless mode); `packaging/` bundles it as one .exe |
-| `builder/` | ROM handling, CIC-6103 checksum, Yay0, FRAGMENT modules, layout planner (`fit.py`), hook writer, art composers |
-| `payload/` | Original MIPS C and assembly: switcher, Stadium 1 and Stadium 2 payloads, select-screen code, no-Pak screen |
-| `tables/` | Addresses, hook sites with expected words, extent and reclaim tables, art recipes |
-| `tests/` | Unit tests (`STADIUM_ROM_DIR=dir-with-roms python3 -m unittest`); ROM-dependent tests skip without ROMs |
-| `tools/` | Headless emulator harness (`build_emu.sh`, `harness.py`), end-to-end tests (`e2e_tests.py`), trace and test tools, ares harness |
-| `docs/findings/` | What was learned, how, and how sure we are: start with `integration.md` |
+- **Mini-Game Champion** (Stadium 2's mode): roll the die, win coins, and race to
+  the coin target. The roulette, the COM and the human pickers choose from all 21
+  mini-games. A tie in a Stadium 1 game still goes to the tie-break quiz.
 
-## Testing
+  ![The Mini-Game Champion token board](docs/images/game-champion-board.png)
+  ![The die roll that decides the prizes](docs/images/game-champion-die.png)
 
-```sh
-STADIUM_ROM_DIR=/path/to/roms python3 -m unittest      # 108 tests
-tools/build_emu.sh                                      # headless mupen64plus + software renderer
-python3 tools/e2e_tests.py --rom out.z64 --manifest out.json --out /tmp/e2e boot
-```
+- **Who's the best?** (Stadium 1's mode): win mini-games to earn stars and reach the
+  target before anyone else. It keeps Stadium 1's roulette, star screens and champion
+  ceremony, now drawing from all 21 mini-games, including after a Stadium 2 game.
 
-Other end-to-end tests: `free`, `champion`, `champ_full`, `wtb`, `wtb_play`,
-`wtb_match`, `quit`, `reset`, `nopak`, `quiz` (see `docs/findings/integration.md`).
+  ![The Who's the best? roulette spinning over all 21 games](docs/images/game-whos-the-best.png)
 
-## Decisions taken for this version
+### Quiz for All, with a Generation 1 question set
 
-These follow the project plan's defaults and can be changed:
+Before a quiz starts you choose its questions: **Stadium 2 Quiz** (the original
+questions, the default) or **Gen 1 Quiz** (new questions and pictures about the
+151 Pokémon of Stadium 1). The quiz is for 2 to 4 players.
 
-- **Expansion Pak:** required. It is what lets both games run unmodified.
-- **Unlocks:** Very Hard and Hyper are unlocked from the start, and Stadium 1
-  never writes its save.
-- **Quiz for All:** the third button on the top page. It opens a choice of
-  question set: Stadium 2's own (the default) or a Gen 1 set. The Champion
-  tie-break quiz keeps Stadium 2's questions. The single-player quiz is not
-  offered (see `docs/findings/quiz.md`).
-- **Game order:** Stadium 2's twelve in their original order, then Stadium 1's
-  nine in theirs: Magikarp's Splash, Clefairy Says, Run Rattata Run, Snore War,
-  Thundering Dynamo, Sushi-Go-Round, Ekans' Hoop Hurl, Rock Harden, Dig! Dig!
-  Dig!
-- **Internal ROM name:** `MINIGAME MASTER 64`.
-- **Stadium 1 input:** v1.0 only, because it is the revision the public
-  decompilation matches exactly.
+![Choosing between the Stadium 2 quiz and the Gen 1 quiz](docs/images/game-quiz-sets.png)
 
-## Credits and legal
+### Built for emulators and real consoles
 
-- **References:** the [pret/pokestadium](https://github.com/pret/pokestadium)
-  and [pret/pokestadiumgs](https://github.com/pret/pokestadiumgs)
-  decompilation projects. They were read for addresses and structure only; no
-  decompiled code is copied here.
-- **Trademarks:** Pokémon and Nintendo 64 are trademarks of Nintendo, Creatures
-  Inc. and GAME FREAK inc. This project is not affiliated with or endorsed by
-  them.
-- **Licensing:** the repository is private while the licensing position of
-  every file is reviewed.
+- **Expansion Pak required.** Both games' engines run side by side in the extra
+  memory. Without it, the ROM shows a clear message instead of crashing.
+
+  ![The Expansion Pak required screen](docs/images/game-no-pak.png)
+
+- **Emulators:** no settings to change in Project64, mupen64plus, RMG, RetroArch
+  Mupen64Plus-Next, ares or gopher64. Keep the Expansion Pak on.
+- **Real console:** the ROM follows the rules a console and flash carts need (64 MiB,
+  correct checksums, Stadium 2's save type, RESET returns to the menu). It has
+  been run on ares, which models the console closely, but **not yet on real
+  hardware**. Details are in [docs/findings/hardware.md](docs/findings/hardware.md).
+- **Not included:** Transfer Pak features.
+
+## Questions
+
+**Is this legal?** The repository holds original code and tables only. Everything
+taken from the games is read from your own ROM files when you build, and the
+result stays on your computer. Please do not share the ROMs or the built ROM. This project is not
+affiliated with Nintendo, Creatures Inc. or GAME FREAK inc. Pokémon and Nintendo
+64 are their trademarks.
+
+**The patcher says "Unknown or modified ROM".** It only accepts clean dumps of
+Stadium 1 version 1.0 and Stadium 2 (USA). Hacked, trimmed or other-region files
+are refused. The patcher card says which check failed.
+
+**The screenshots show Nintendo art.** They are pictures of a ROM built from game
+files the author owns, shown only to explain what the patcher produces.
+
+## For developers
+
+How it works, how to build from the command line, how to test and the list of
+known gaps are in [docs/developer.md](docs/developer.md). Style rules and the
+lint check are in [CONTRIBUTING.md](CONTRIBUTING.md). Findings from the research
+behind it are in [docs/findings/](docs/findings/).
