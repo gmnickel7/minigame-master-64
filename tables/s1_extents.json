@@ -240,6 +240,14 @@
    ]
   },
   {
+   "start": "0x1057250",
+   "end": "0x1076b60",
+   "size": 129296,
+   "why": [
+    "pokemon_models[96] (added by hand: Hypno's model, loaded by the rare Hypno in Snore War, payload/src/s1/s1_rare.c; no trace reads it)"
+   ]
+  },
+  {
    "start": "0x14cae10",
    "end": "0x14ed5a0",
    "size": 141200,
