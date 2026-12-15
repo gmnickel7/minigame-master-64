@@ -109,6 +109,7 @@ extern void s2_sound_play(u32 id); /* the engine's play-sound wrapper (0x80027EE
 /* Rare Pokemon (s2_rare.c). */
 u8 s2_rare_take(s32 which);
 u8 s2_rare_roll(s32 which);
+extern u8 s2_rare_odds[];
 extern u8 s2_rare_force[];
 s32 s2_rare_menu_frame(void);
 void s2_rare_menu_exit(void);

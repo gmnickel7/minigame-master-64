@@ -12,8 +12,15 @@
 /* bit p = port p shows the rare Pokemon in the NEXT round of that game */
 u8 s2_rare_force[S2_RARE_COUNT];
 
-/* The chance is 1 in s2_rare_odds per slot (0: never; tests set it). */
-u8 s2_rare_odds = S2_RARE_ODDS;
+/* The chance is 1 in s2_rare_odds[which] per slot and round (0: never,
+ * 1: always; tests set it).  Index 0 is Jynx, so a test that writes one
+ * byte at s2_rare_odds sets Jynx's odds.  A new rare Pokemon adds its
+ * S2_RARE_* index in s2.h and its odds here. */
+u8 s2_rare_odds[S2_RARE_COUNT] = {
+    S2_RARE_ODDS, /* S2_RARE_JYNX                                   */
+    S2_RARE_ODDS, /* S2_RARE_HYPNO (Stadium 1 rolls its own seats)  */
+    S2_RARE_ODDS, /* S2_RARE_SCIZOR                                 */
+};
 
 /* A 32-bit hash of the CPU's cycle counter: differs from call to call and
  * with every button press before it.  The games' own random numbers are
@@ -41,13 +48,15 @@ u8 s2_rare_take(s32 which) {
 }
 
 /* Who is the rare Pokemon in the round that starts now: everybody the
- * override names, and each other slot with a chance of 1 in s2_rare_odds. */
+ * override names, and each other slot with a chance of 1 in
+ * s2_rare_odds[which]. */
 u8 s2_rare_roll(s32 which) {
     u8 mask = s2_rare_take(which);
+    u8 odds = s2_rare_odds[which];
     s32 p;
 
     for (p = 0; p < 4; p++) {
-        if (s2_rare_odds && rare_random() % s2_rare_odds == 0) {
+        if (odds && rare_random() % odds == 0) {
             mask |= 1 << p;
         }
     }

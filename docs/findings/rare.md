@@ -15,9 +15,10 @@ Shared code is in `payload/src/s2/s2_rare.c`, Jynx in
 
 - `s2_rare_roll(which)` gives the slots that are rare in the round that
   starts now: every slot named by the override, and each other slot with a
-  chance of 1 in 20. The random number is a hash of the CPU's cycle counter,
-  so the games' own random numbers are untouched and a round plays out as it
-  would have. A simulation of the hash gives 5.0% per slot.
+  chance of 1 in `s2_rare_odds[which]` (20 for each Stadium 2 rare Pokemon;
+  Hypno's seats are rolled by the Stadium 1 payload, `S1_RARE_ODDS`). The
+  random number is a hash of the CPU's cycle counter, so the games' own
+  random numbers are untouched and a round plays out as it would have. A simulation of the hash gives 5.0% per slot.
 - `s2_rare_force[which]` is the override: bit p makes slot p rare in the
   next load of that Pokemon's game. Taking it clears it.
 - The roll happens when the game loads its player models. "Play again" in
@@ -25,6 +26,19 @@ Shared code is in `payload/src/s2/s2_rare.c`, Jynx in
   stay; the next load rolls again. Emulator: forced slot 0, 1, 2 and 3 in
   turn gave exactly that one Jynx, and the load after each gave none (odds
   set to "never" for the check).
+
+### Adding another rare Pokemon
+
+1. Give it the next `S2_RARE_*` index in `payload/src/s2/s2.h` and raise
+   `S2_RARE_COUNT`.
+2. Add its odds to `s2_rare_odds[]` and its select-screen row (game id under
+   the cursor, national number for the cry, name for the red text) to
+   `rare_rows[]` in `s2_rare.c`.
+3. In its game's hook, call `s2_rare_roll(index)` once per round (or
+   `s2_rare_take(index)` and a roll of its own).
+4. Pick hook slots after the last one taken in `payload/src/s2/entry.S`
+   (taken: +0x130..+0x150 Jynx and the override, +0x160 Scizor) and keep
+   big model data in `RARE_ARENA` only while its game runs.
 
 ### Entering the override
 
