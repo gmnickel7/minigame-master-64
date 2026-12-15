@@ -18,7 +18,7 @@
 #include "s2.h"
 
 #define PLAYER_SIZE    0x6C0
-#define PLAYER_RECORD  8    /* pointer to the Pokemon record in use */
+#define PLAYER_RECORD  8 /* pointer to the Pokemon record in use */
 #define RECORD_SIZE    92
 #define RECORD_SPECIES 4
 #define RECORD_NAME    0x38
@@ -27,11 +27,10 @@
 extern void s2_minigame_set_humans(u8 *ctx, u32 mask);
 extern u32 osGetCount(void);
 
-/* bit p = player p is Scizor in the next round (then cleared).  Set by the
- * select screen's test code; the emulator tests write it directly. */
-u8 s2_scizor_force;
-/* 0 = no random Scizor (tests); otherwise one chance in this many per slot. */
-u8 s2_scizor_odds = 20;
+/* The select screen's override is s2_rare_force[S2_RARE_SCIZOR] (s2_rare.c):
+ * bit p = player p is Scizor in the next round; taken, so cleared, here.
+ * 0 = no random Scizor (tests); otherwise one chance in this many per slot. */
+u8 s2_scizor_odds = S2_RARE_ODDS;
 /* bit p = player p was Scizor in the round set up last (tests read it). */
 u8 s2_scizor_last;
 
@@ -52,11 +51,11 @@ static u32 scizor_roll(u32 slot) {
 }
 
 void s2_scizor_setup(u8 *ctx, u32 mask) {
-    u32 rare = s2_scizor_force & 15;
+    u32 rare;
     u32 i, k;
 
     s2_minigame_set_humans(ctx, mask);
-    s2_scizor_force = 0;
+    rare = s2_rare_take(S2_RARE_SCIZOR) & 15;
     for (i = 0; i < 4; i++) {
         if (s2_scizor_odds != 0 && scizor_roll(i) % s2_scizor_odds == 0) {
             rare |= 1u << i;

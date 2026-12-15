@@ -47,8 +47,8 @@ class ScizorTests(unittest.TestCase):
 
         self.assertEqual(byte("s2_scizor_odds"), 20)
         # .bss is not in the blob or is zero there
-        at = blob.symbols["s2_scizor_force"] - s2_payload.S2_PAYLOAD_BASE
-        self.assertTrue(at >= len(blob.data) or blob.data[at] == 0)
+        at = blob.symbols["s2_rare_force"] - s2_payload.S2_PAYLOAD_BASE
+        self.assertTrue(at + 3 > len(blob.data) or blob.data[at : at + 3] == bytes(3))
 
     def test_game_picks_its_model_from_the_species(self):
         """The game itself turns any species but Scyther and Pinsir into its
