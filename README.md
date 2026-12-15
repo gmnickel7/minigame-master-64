@@ -230,6 +230,9 @@ These follow the project plan's defaults and can be changed:
   or Igglybuff one time in twenty (looks and name only, the game plays the
   same). See `docs/findings/rare.md`, which also gives the test code for the
   select screen.
+- **Rare Raikou and Zapdos:** in Pichu's Power Plant each player is Raikou or
+  Zapdos instead of Pichu one time in fifty, half of those each (looks and
+  name only, the game plays the same). See `docs/findings/rare_pichu.md`.
 - **Internal ROM name:** `MINIGAME MASTER 64`.
 - **Stadium 1 input:** v1.0 only, because it is the revision the public
   decompilation matches exactly.

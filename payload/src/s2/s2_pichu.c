@@ -34,6 +34,14 @@
  * shows a rare model to suit the animation (s2_pichu_turn), and the tables
  * name the animation file to play for each of the twelve.
  *
+ * Timing.  The game's code waits for the end of some animations and for
+ * certain frames of others, and shows a fallen loser's last animation over
+ * and over.  So each of the twelve entries of a rare model is a copy of one
+ * of the Pokemon's animation headers with the game's own length and kind
+ * for that entry, and with the frame of the file to start at; the engine's
+ * animation tick adds that frame only to what is drawn (s2_pichu_frame in
+ * entry.S), so the frame the game reads runs exactly as with Pichu.
+ *
  * Memory.  The game ends its loading with 745 KB of its main pool free (E),
  * and both models with all their animations take 300 KB.  They are loaded
  * into one block taken from the pool before the first player's file; the
@@ -50,15 +58,15 @@
  */
 #include "s2.h"
 
-#define KINDS         2 /* 0 Raikou, 1 Zapdos */
-#define PICHU_ANIMS   12
-#define ANIM_FILES    6
-#define POOL_RESERVE  0x40000 /* left to the game whatever happens */
-#define BLOCK_SLACK   0x1000  /* arena headers, alignment, names */
-#define MODEL_MAX     0x18000
-#define ANIM_MAX      0x8000
-#define ANIM_HEADER   0x1C /* type, loop, channels, frames, four pointers */
-#define ANIM_MARK     0x524B /* our copies of a header carry this and the first frame */
+#define KINDS        2 /* 0 Raikou, 1 Zapdos */
+#define PICHU_ANIMS  12
+#define ANIM_FILES   6
+#define POOL_RESERVE 0x40000 /* left to the game whatever happens */
+#define BLOCK_SLACK  0x1000  /* arena headers, alignment, names */
+#define MODEL_MAX    0x18000
+#define ANIM_MAX     0x8000
+#define ANIM_HEADER  0x1C   /* type, loop, channels, frames, four pointers */
+#define ANIM_MARK    0x524B /* our copies of a header carry this and the first frame */
 
 #define FILE_SPECIES_MODELS 6    /* member n = species n's model */
 #define FILE_SPECIES_ANIMS  7    /* member n = species n's body animations */
@@ -106,20 +114,21 @@ u8 s2_pichu_first[KINDS][PICHU_ANIMS] = {
 };
 
 /* Length and kind (1 repeats, 2 stops on its last frame) of the game's own
- * twelve animations (Pichu's model 0x6B; tests/test_rare_pichu.py reads
- * them from the ROM).  The game's code waits for the end of some and for
+ * twelve animations (Pichu's model 0x6B, read from the running game;
+ * docs/findings/rare_pichu.md).  The game's code waits for the end of some and for
  * frames 12, 24 and 43 of others, so a rare Pokemon's run exactly as long. */
 static const u8 pichu_frames[PICHU_ANIMS] = {24, 19, 19, 19, 19, 28, 3, 3, 3, 45, 10, 26};
 static const u8 pichu_type[PICHU_ANIMS] = {1, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2};
 
 /* The object's rotation (x, y, z; 0x10000 = a full turn) with each of the
- * game's animations.  TURN_KEEP leaves it as it is (the zap follows a
- * turn). */
+ * game's animations.  TURN_KEEP leaves it as it is (the short start keeps
+ * the turn it interrupts). */
 #define TURN_KEEP 0x7FFF
-#define TURNS(right, down, left, up)                                                             \
-    {                                                                                            \
-        {0, 0, 0}, right, left, up, down, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, \
-            {TURN_KEEP, 0, 0}, {0, 0, 0},                                                        \
+#define TURNS(right, down, left, up)                                                               \
+    {                                                                                              \
+        {0, 0, 0},         right,     left,      up,        down,                                  \
+        {0, 0, 0},         {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0},                             \
+        {TURN_KEEP, 0, 0}, {0, 0, 0},                                                              \
     }
 #define ROT(x, y, z) {x, y, z}
 s16 s2_pichu_turn[KINDS][PICHU_ANIMS][3] = {
@@ -152,10 +161,10 @@ const char s2_pichu_name[KINDS][4][NAME_SIZE] = {
 };
 
 /* Object fields (the game's model objects and the objects that show them). */
-#define OBJ_MODEL    0x0C /* the model object shown */
-#define OBJ_ROT      0x1E /* s16 x, y, z */
-#define OBJ_Y        0x28 /* float */
-#define OBJ_SCALE    0x30 /* float x, y, z */
+#define OBJ_MODEL    0x0C       /* the model object shown */
+#define OBJ_ROT      0x1E       /* s16 x, y, z */
+#define OBJ_Y        0x28       /* float */
+#define OBJ_SCALE    0x30       /* float x, y, z */
 #define PICHU_OBJS   0x86607410 /* the four players' objects, module 0x866's link address */
 #define PICHU_OBJ    0x168
 #define MODEL_ACCESS 0x2C /* the model file's header accessor */
@@ -186,7 +195,7 @@ static struct fitted { /* this load: objects moved to suit their model */
     float base;     /* where the game put it */
 } fitted[FITTED_MAX];
 static u8 fitted_n;
-static u8 loaded;        /* this load: bit k = kind k's files are ready */
+static u8 loaded; /* this load: bit k = kind k's files are ready */
 
 static s32 in_block(const void *p) {
     return block && (u8 *)p >= (u8 *)block && (u8 *)p < block_end && ((u32)p & 3) == 0;

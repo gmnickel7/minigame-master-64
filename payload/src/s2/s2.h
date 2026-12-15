@@ -70,13 +70,13 @@
 #define CB_S1_MODE_WHOS_THE_BEST 1
 
 /* Rare Pokemon (s2_rare.c): index of each, and the odds of one slot. */
-#define S2_RARE_JYNX   0 /* Streaming Stampede: Jynx for Cleffa or Igglybuff */
-#define S2_RARE_HYPNO  1 /* Snore War (Stadium 1): the host passes the override on */
-#define S2_RARE_SCIZOR 2 /* Clear Cut Challenge */
-#define S2_RARE_RAIKOU 3 /* Pichu's Power Plant: Raikou (its odds cover Zapdos too) */
-#define S2_RARE_ZAPDOS 4 /* Pichu's Power Plant: Zapdos */
-#define S2_RARE_COUNT  5
-#define S2_RARE_ODDS   20
+#define S2_RARE_JYNX       0 /* Streaming Stampede: Jynx for Cleffa or Igglybuff */
+#define S2_RARE_HYPNO      1 /* Snore War (Stadium 1): the host passes the override on */
+#define S2_RARE_SCIZOR     2 /* Clear Cut Challenge */
+#define S2_RARE_RAIKOU     3 /* Pichu's Power Plant: Raikou (its odds cover Zapdos too) */
+#define S2_RARE_ZAPDOS     4 /* Pichu's Power Plant: Zapdos */
+#define S2_RARE_COUNT      5
+#define S2_RARE_ODDS       20
 #define S2_RARE_ODDS_PICHU 50 /* a slot of Pichu's Power Plant is Raikou or Zapdos */
 
 #ifndef _ASM
