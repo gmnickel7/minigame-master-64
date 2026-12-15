@@ -36,6 +36,7 @@ from builder import (
     payload,
     previews,
     quiz,
+    rare,
     resident,
     rom,
     s2_payload,
@@ -169,6 +170,16 @@ def build(
     log(
         "  preview models for Stadium 1 games: %d records checked against the Stadium 2 models"
         % len(pv)
+    )
+    try:
+        hypno = rare.check(
+            s1.data, [(e.start, e.end) for e in fit.load_extents(TABLES / "s1_extents.json")]
+        )
+    except rare.RareError as exc:
+        raise BuildError("rare Hypno: %s" % exc) from exc
+    log(
+        "  rare Hypno in Snore War: model checked (%d body and %d face animations)"
+        % (len(hypno.body), len(hypno.face_frames))
     )
     if not _is_padding(s2.data[TAIL_ROM:SWITCHER_ROM_LIMIT]):
         raise BuildError("the ROM span reserved for the switcher is not padding")
