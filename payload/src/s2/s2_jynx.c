@@ -53,8 +53,8 @@
 #define STAMPEDE_ANIMS 4 /* body animations of the game's own models */
 #define ANIM_FILES_MAX 16
 
-#define FILE_SPECIES_MODELS 6 /* member n = species n's model */
-#define FILE_SPECIES_ANIMS  7 /* member n = species n's body animations */
+#define FILE_SPECIES_MODELS 6    /* member n = species n's model */
+#define FILE_SPECIES_ANIMS  7    /* member n = species n's body animations */
 #define MODEL_MODULE        0xEF /* model files are linked at 0x8FF00000 */
 
 typedef u8 *(*accessor_fn)(s32, s32);
@@ -90,7 +90,7 @@ u32 s2_jynx_scale = 0x00010000;
  * models are loaded).  A Jynx gets her slot's name from here. */
 #define STAMPEDE_NAMES 0x8690F9FC /* char *[4], module 0x869's link address */
 #define NAME_SIZE      12
-const char s2_jynx_name[4][NAME_SIZE] = {"JYNXIE", "JYNSTER", "KISSYNX", "JINXLE"};
+const char s2_jynx_name[4][NAME_SIZE] = {"HIJYNX", "LIPSYNX", "JYNGLE", "JYNXED"};
 static char *jynx_names; /* the copy the game is given (in the arena) */
 
 /* The instruction screen shows each player's model in an oval, as its own
@@ -100,10 +100,10 @@ float s2_jynx_portrait_fit[2] = {0.9f, 51.0f};
 
 u32 s2_jynx_count; /* players shown as Jynx since power-on (tests read it) */
 
-static u8 jynx_mask;    /* this round: bit p = player p is Jynx */
-static u8 jynx_ready;   /* this round: the files below are loaded */
-static accessor_fn jynx_file; /* the model file all Jynx of the round share */
-static u32 jynx_tree;         /* its node tree */
+static u8 jynx_mask;                  /* this round: bit p = player p is Jynx */
+static u8 jynx_ready;                 /* this round: the files below are loaded */
+static accessor_fn jynx_file;         /* the model file all Jynx of the round share */
+static u32 jynx_tree;                 /* its node tree */
 static u8 *jynx_anim[ANIM_FILES_MAX]; /* loaded animation headers, by file */
 
 /* Directory of Jynx's animation files: 16 bytes, then {offset, size, 0, 0}

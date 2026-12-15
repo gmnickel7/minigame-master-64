@@ -222,6 +222,10 @@ These follow the project plan's defaults and can be changed:
   nine in theirs: Magikarp's Splash, Clefairy Says, Run Rattata Run, Snore War,
   Thundering Dynamo, Sushi-Go-Round, Ekans' Hoop Hurl, Rock Harden, Dig! Dig!
   Dig!
+- **Rare Jynx:** in Streaming Stampede each player is Jynx instead of Cleffa
+  or Igglybuff one time in twenty (looks and name only, the game plays the
+  same). See `docs/findings/rare.md`, which also gives the test code for the
+  select screen.
 - **Internal ROM name:** `MINIGAME MASTER 64`.
 - **Stadium 1 input:** v1.0 only, because it is the revision the public
   decompilation matches exactly.
