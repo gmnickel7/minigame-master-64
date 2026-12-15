@@ -13,6 +13,7 @@
 *.eep
 *.mpk
 *.png
+!docs/images/*.png
 *.wav
 *.yay0
 *.szp
