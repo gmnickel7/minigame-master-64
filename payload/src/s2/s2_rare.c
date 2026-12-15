@@ -12,6 +12,9 @@
 /* bit p = port p shows the rare Pokemon in the NEXT round of that game */
 u8 s2_rare_force[S2_RARE_COUNT];
 
+/* The chance is 1 in s2_rare_odds per slot (0: never; tests set it). */
+u8 s2_rare_odds = S2_RARE_ODDS;
+
 /* A 32-bit hash of the CPU's cycle counter: differs from call to call and
  * with every button press before it.  The games' own random numbers are
  * not touched, so a round plays out exactly as it would have. */
@@ -38,13 +41,13 @@ u8 s2_rare_take(s32 which) {
 }
 
 /* Who is the rare Pokemon in the round that starts now: everybody the
- * override names, and each other slot with a chance of 1 in S2_RARE_ODDS. */
+ * override names, and each other slot with a chance of 1 in s2_rare_odds. */
 u8 s2_rare_roll(s32 which) {
     u8 mask = s2_rare_take(which);
     s32 p;
 
     for (p = 0; p < 4; p++) {
-        if (rare_random() % S2_RARE_ODDS == 0) {
+        if (s2_rare_odds && rare_random() % s2_rare_odds == 0) {
             mask |= 1 << p;
         }
     }

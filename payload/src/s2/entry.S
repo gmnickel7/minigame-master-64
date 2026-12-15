@@ -96,6 +96,8 @@ s2_menu_help:                         /* +0xC8 */
      move   $a1, $s2
     j       s2_jynx_model            /* +0x138 hooks s2_jynx_model_*: a3 = player */
      move   $a3, $s2
+    j       s2_jynx_portrait         /* +0x140 hook s2_jynx_portrait: a2 = player */
+     move   $a2, $s2
 
     .text
 

@@ -69,18 +69,34 @@ extern accessor_fn s2_archive_member_load_to(void *arena, void *archive, u32 ind
 extern void s2_rom_read(void *dest, u32 rom_start, u32 rom_end, s32 unused);
 extern u32 s2_file_rom(s32 n); /* cartridge address of file-table archive n */
 extern u32 s2_mem_size;
+extern void s2_anim_start(u8 *obj, s32 index);
+extern void *s2_resolve_fragment_ptr(void *p); /* link address -> where it is loaded, or 0 */
 
 #define MEM_SIZE_GAME 0x00400000
 
 /* Jynx's body animation (file number in her member of archive 7) for each
  * of the game's animations: 0 waiting, 1 the booth sinks (lost), 2 cheering
  * (right answer, booth rises), 3 wrong answer. */
-u8 s2_jynx_anim_file[STAMPEDE_ANIMS] = {1, 5, 0, 5};
+u8 s2_jynx_anim_file[STAMPEDE_ANIMS] = {0, 5, 2, 5};
 
 /* Jynx's own scale (16.16), in place of her model's 0.1. */
 #define TREE_SCALE_AT 0x18
 #define TREE_SCALE_OP 0x1C000000u
-u32 s2_jynx_scale = 0x00012000;
+u32 s2_jynx_scale = 0x00010000;
+
+/* Names.  The instruction screen names each player's Pokemon by species
+ * and slot (Cleffa: CLEFSOR, FANCLE, EFFACLE, CLEYFOR); the game keeps the
+ * four name pointers at STAMPEDE_NAMES (written by 0x87F06734 before the
+ * models are loaded).  A Jynx gets her slot's name from here. */
+#define STAMPEDE_NAMES 0x8690F9FC /* char *[4], module 0x869's link address */
+#define NAME_SIZE      12
+const char s2_jynx_name[4][NAME_SIZE] = {"JYNXIE", "JYNSTER", "KISSYNX", "JINXLE"};
+static char *jynx_names; /* the copy the game is given (in the arena) */
+
+/* The instruction screen shows each player's model in an oval, as its own
+ * object (y 50, scale 1/15).  Jynx is tall, so there she is this much
+ * smaller and lower than in her booth: {scale factor, y}. */
+float s2_jynx_portrait_fit[2] = {0.9f, 51.0f};
 
 u32 s2_jynx_count; /* players shown as Jynx since power-on (tests read it) */
 
@@ -208,6 +224,10 @@ static s32 load_files(void) {
             return 0;
         }
     }
+    jynx_names = s2_arena_alloc((void *)RARE_ARENA, sizeof(s2_jynx_name), 4);
+    if (!jynx_names) {
+        return 0;
+    }
     /* From here on the file is Jynx for this game: her size, and the
      * game's four animations. */
     tree[TREE_SCALE_AT / 4 + 1] = s2_jynx_scale;
@@ -217,6 +237,9 @@ static s32 load_files(void) {
         body[i] = (u32)jynx_anim[s2_jynx_anim_file[i]];
     }
     hdr[4] = STAMPEDE_ANIMS;
+    for (i = 0; i < sizeof(s2_jynx_name); i++) {
+        jynx_names[i] = s2_jynx_name[i / NAME_SIZE][i % NAME_SIZE];
+    }
     s2_mem_size = RARE_ARENA_END - 0x80000000u;
     jynx_file = acc;
     jynx_tree = (u32)tree;
@@ -248,6 +271,11 @@ void *s2_jynx_load(s32 id, s32 player) {
         }
     }
     if ((jynx_mask >> player) & 1) {
+        char **names = s2_resolve_fragment_ptr((void *)STAMPEDE_NAMES);
+
+        if (names) {
+            names[player] = jynx_names + NAME_SIZE * player;
+        }
         return jynx_file;
     }
     return s2_model_file_load(id);
@@ -271,4 +299,19 @@ void *s2_jynx_model(void *heap, s32 id, u32 tint, s32 player) {
     /* (no object cannot happen: the heap is all of the pool at this point,
      * and the game's own model would have taken more of it) */
     return obj;
+}
+
+/* Hook s2_jynx_portrait: the game's `jal 0x8003F210` (start animation 0)
+ * for player `player`'s object on the instruction screen, right after the
+ * game placed it. */
+void s2_jynx_portrait(u8 *obj, s32 anim, s32 player) {
+    if ((jynx_mask >> (player & 3)) & 1) {
+        float *f = (float *)obj;
+
+        f[0x28 / 4] = s2_jynx_portrait_fit[1];
+        f[0x30 / 4] *= s2_jynx_portrait_fit[0];
+        f[0x34 / 4] *= s2_jynx_portrait_fit[0];
+        f[0x38 / 4] *= s2_jynx_portrait_fit[0];
+    }
+    s2_anim_start(obj, anim);
 }

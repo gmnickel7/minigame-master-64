@@ -105,6 +105,19 @@
     "jal 0x807F5138"
    ],
    "enabled": true
+  },
+  {
+   "name": "s2_jynx_portrait",
+   "what": "Streaming Stampede (module 0x869 + 0x10BC): the instruction screen's loop places each player's model object (y 50, scale 1/15) and starts its animation 0 with func_8003F210(object, 0); the call goes through payload slot +0x140 with the player number (s2) as an extra argument, so a Jynx is made to fit the oval first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare.md",
+   "rom_offset": "0x2CE46C",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5140"
+   ],
+   "enabled": true
   }
  ]
 }

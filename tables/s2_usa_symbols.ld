@@ -148,3 +148,4 @@ PROVIDE(s2_arena_alloc = 0x8000318C);         /* (arena, size, align) -> memory,
 PROVIDE(s2_obj_make = 0x80040E80);            /* (heap, node tree) -> model object */
 PROVIDE(s2_file_rom = 0x800356CC);            /* (n) -> cartridge address of file-table archive n */
 PROVIDE(s2_mem_size = 0x800871F4);            /* u32: RAM size the pointer check 0x80003240 accepts (0x400000) */
+PROVIDE(s2_anim_start = 0x8003F210);          /* (model object, i): start body animation i of its model file */
