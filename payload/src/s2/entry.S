@@ -107,6 +107,15 @@ s2_menu_help:                         /* +0xC8 */
     j       s2_scizor_setup          /* +0x160 hook s2_scizor_setup
                                                 (tables/s2_scizor_hooks.json) */
      nop
+    j       s2_pichu_setup           /* +0x168 hook s2_pichu_setup
+                                                (tables/s2_pichu_hooks.json) */
+     nop
+    j       s2_pichu_load            /* +0x170 hook s2_pichu_load: a1 = player */
+     lw     $a1, 0xCC($sp)
+    j       s2_pichu_model           /* +0x178 hook s2_pichu_model: a3 = player */
+     lw     $a3, 0xCC($sp)
+    j       s2_pichu_anim            /* +0x180 hooks s2_pichu_anim_* */
+     nop
 
     .text
 

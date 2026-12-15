@@ -1,0 +1,365 @@
+{
+ "note": "Stadium 2 (USA) Pichu's Power Plant, module 0x866 (ROM 0x299920, linked at 0x86600000): a player is Raikou or Zapdos instead of Pichu one time in fifty (payload/src/s2/s2_pichu.c). The targets are slots of the Stadium 2 payload's fixed jump table (payload/src/s2/entry.S). See docs/findings/rare_pichu.md.",
+ "rom": "s2",
+ "segments": {
+  "boot": {
+   "vaddr": "0x80000400",
+   "rom": "0x1000",
+   "size": "0x100000"
+  }
+ },
+ "hooks": [
+  {
+   "name": "s2_pichu_setup",
+   "what": "launcher loop, Pichu's Power Plant's case: the call func_80072070(ctx, human mask), which hands the players their Pokemon records before the round, goes through payload slot +0x168. The payload runs the original, then decides which players are Raikou or Zapdos in this round (the select screen's override, or 1 in 50)",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "vaddr": "0x80072BD8",
+   "segment": "boot",
+   "expect": [
+    "0x0C01C81C"
+   ],
+   "replace": [
+    "jal 0x807F5168"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_load",
+   "what": "Pichu's Power Plant (module 0x866 + 0x29D0): the player set-up loop's call that loads a player's model file, func_8004DDF4(id), goes through payload slot +0x170, which adds the player number (the loop's counter at 0xCC(sp)); for a rare player the payload loads the Pokemon's species model and animations instead. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29C2F0",
+   "expect": [
+    "0x0C01377D"
+   ],
+   "replace": [
+    "jal 0x807F5170"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_model",
+   "what": "Pichu's Power Plant (module 0x866 + 0x2A14): the same loop's call that builds the player's object, func_8004DFEC(heap, id, tint), goes through payload slot +0x178, which adds the player number; a rare player's object is built from the species model's node tree. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29C334",
+   "expect": [
+    "0x0C0137FB"
+   ],
+   "replace": [
+    "jal 0x807F5178"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_1",
+   "what": "Pichu's Power Plant (module 0x866 + 0x1ACC): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29B3EC",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_2",
+   "what": "Pichu's Power Plant (module 0x866 + 0x1B64): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29B484",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_3",
+   "what": "Pichu's Power Plant (module 0x866 + 0x1C64): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29B584",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_4",
+   "what": "Pichu's Power Plant (module 0x866 + 0x2094): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29B9B4",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_5",
+   "what": "Pichu's Power Plant (module 0x866 + 0x212C): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29BA4C",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_6",
+   "what": "Pichu's Power Plant (module 0x866 + 0x218C): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29BAAC",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_7",
+   "what": "Pichu's Power Plant (module 0x866 + 0x21EC): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29BB0C",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_8",
+   "what": "Pichu's Power Plant (module 0x866 + 0x2424): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29BD44",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_9",
+   "what": "Pichu's Power Plant (module 0x866 + 0x2554): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29BE74",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_10",
+   "what": "Pichu's Power Plant (module 0x866 + 0x2590): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29BEB0",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_11",
+   "what": "Pichu's Power Plant (module 0x866 + 0x2D9C): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29C6BC",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_12",
+   "what": "Pichu's Power Plant (module 0x866 + 0x43E8): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29DD08",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_13",
+   "what": "Pichu's Power Plant (module 0x866 + 0x45C8): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29DEE8",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_14",
+   "what": "Pichu's Power Plant (module 0x866 + 0x4704): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29E024",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_15",
+   "what": "Pichu's Power Plant (module 0x866 + 0x4724): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29E044",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_16",
+   "what": "Pichu's Power Plant (module 0x866 + 0x4744): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29E064",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_17",
+   "what": "Pichu's Power Plant (module 0x866 + 0x4764): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29E084",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_18",
+   "what": "Pichu's Power Plant (module 0x866 + 0x4A70): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29E390",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_19",
+   "what": "Pichu's Power Plant (module 0x866 + 0x4CE4): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29E604",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_20",
+   "what": "Pichu's Power Plant (module 0x866 + 0x4E94): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29E7B4",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_21",
+   "what": "Pichu's Power Plant (module 0x866 + 0x4F20): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29E840",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_22",
+   "what": "Pichu's Power Plant (module 0x866 + 0x4F84): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29E8A4",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_23",
+   "what": "Pichu's Power Plant (module 0x866 + 0x4FCC): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29E8EC",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_pichu_anim_24",
+   "what": "Pichu's Power Plant (module 0x866 + 0x62C8): a call that starts a body animation, func_8003F210(object, i), goes through payload slot +0x180; an object that shows a rare Pokemon's model is turned to suit the animation first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare_pichu.md",
+   "rom_offset": "0x29FBE8",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5180"
+   ],
+   "enabled": true
+  }
+ ]
+}
