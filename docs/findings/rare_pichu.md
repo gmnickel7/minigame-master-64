@@ -85,6 +85,14 @@ ROM 0x299920, linked at 0x86600000). (E) marks what was seen in the emulator.
 | short start | 5 hurt, 14 |
 | loser falls | 5 hurt (down, wings folded), 45 |
 
+Dizzy stars: the game puts a loser's stars over the first "attachment
+point" its model records while drawing (node type 27, engine 0x8003C344,
+table at object + 0xA8). Pichu has one, on its head. Zapdos has several and
+its first is a wing tip, so the stars flapped with the wing (seen on
+Project64). The payload turns every point of Zapdos's tree but its head
+(tag 11) into a plain group node (type 28), so the head is first (E: the
+table then starts with tag 11, and the stars sit over the head).
+
 Zapdos's own faint (file 4) and its file 3 leave the room, so they are not
 used.
 

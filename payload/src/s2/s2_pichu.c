@@ -464,6 +464,40 @@ void *s2_pichu_load(s32 id, s32 player) {
     return s2_model_file_load(id);
 }
 
+/* Attachment points.  A model's tree has "note this point" nodes (type
+ * NODE_POINT, a tag at +0x18); drawing an object appends each one's place
+ * to a table in the object (+0xA8, count at +0xA7), in tree order.  The
+ * game puts a loser's dizzy stars over the table's FIRST point.  Pichu has
+ * one, on its head; Zapdos has several, and its first is a wing tip.  So
+ * every point of a rare model but the one named in s2_pichu_point becomes
+ * a plain group node (NODE_GROUP: draws its children only), which makes
+ * the head the first.  Nodes: type at +0, children (a ring through +8) at
+ * +0xC. */
+#define NODE_POINT 27 /* engine 0x8003C344 */
+#define NODE_GROUP 28 /* engine 0x8003C370 */
+#define NODE_TAG   0x18
+#define NODE_DEPTH 24
+const s16 s2_pichu_point[KINDS] = {11}; /* Zapdos: its head */
+
+static void keep_one_point(u8 *node, s16 tag, s32 depth) {
+    u8 *first, *child;
+
+    if (!node || depth > NODE_DEPTH) {
+        return;
+    }
+    if (node[0] == NODE_POINT && *(s16 *)(node + NODE_TAG) != tag) {
+        node[0] = NODE_GROUP;
+    }
+    first = *(u8 **)(node + 0xC);
+    for (child = first; child;) {
+        keep_one_point(child, tag, depth + 1);
+        child = *(u8 **)(child + 8);
+        if (child == first) {
+            break;
+        }
+    }
+}
+
 /* Hook s2_pichu_model: the game's `jal 0x8004DFEC` for player `player`.
  * The Pokemon keeps its own colours: the tint is the game's nickname colour
  * shift for its own models, and it is written into the model file, which
@@ -478,6 +512,7 @@ void *s2_pichu_model(void *heap, s32 id, u32 tint, s32 player) {
     obj = s2_obj_make(heap, (void *)files[k].tree);
     if (obj) {
         *(accessor_fn *)(obj + MODEL_ACCESS) = files[k].file;
+        keep_one_point(obj, s2_pichu_point[k], 0);
         s2_pichu_count++;
     }
     return obj;
