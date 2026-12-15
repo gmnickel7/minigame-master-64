@@ -113,6 +113,7 @@ extern void s2_sound_play(u32 id); /* the engine's play-sound wrapper (0x80027EE
 u8 s2_rare_take(s32 which);
 u8 s2_rare_roll(s32 which);
 u32 s2_rare_random(void);
+void s2_pichu_done(void);
 extern u8 s2_rare_odds[];
 extern u8 s2_rare_force[];
 s32 s2_rare_menu_frame(void);

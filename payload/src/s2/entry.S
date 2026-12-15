@@ -116,6 +116,10 @@ s2_menu_help:                         /* +0xC8 */
      lw     $a3, 0xCC($sp)
     j       s2_pichu_anim            /* +0x180 hooks s2_pichu_anim_* */
      nop
+    j       s2_pichu_frame           /* +0x188 hook s2_pichu_frame */
+     lw     $t5, 8($a3)               /* displaced */
+    j       s2_pichu_run             /* +0x190 hook s2_pichu_run */
+     nop
 
     .text
 
@@ -373,6 +377,39 @@ s2_quiz_file:
     .globl s2_quiz_file_read             /* e2e quiz test: arguments as read */
 s2_quiz_file_read:
 1:  j       s2_archive_read
+     nop
+
+/* ------------------------------------------------------------------------
+ * Hook "s2_pichu_frame" (tables/s2_pichu_hooks.json): the engine's
+ * animation tick (0x8003E7B0) has just advanced an object's body animation
+ * and is about to note the frame to draw; a3 = the animation state
+ * ({+4 header, +8 frame 16.16}), t5 = the frame.  A header inside the block
+ * s2_pichu.c loaded for Pichu's Power Plant that carries its mark is one of
+ * its copies: the frame drawn is that many frames further into the file.
+ * The counter itself, which the game's code reads, is not changed.  Only
+ * t registers are used; the caller reloads everything else.
+ * ---------------------------------------------------------------------- */
+#define PICHU_ANIM_HEADER 0x1C
+#define PICHU_ANIM_MARK   0x524B
+    .globl s2_pichu_frame
+s2_pichu_frame:
+    lui     $t0, %hi(s2_pichu_block)
+    lw      $t1, %lo(s2_pichu_block)($t0)
+    lw      $t2, 4($a3)
+    beqz    $t1, 1f
+     lw     $t3, %lo(s2_pichu_block + 4)($t0)
+    sltu    $t4, $t2, $t1
+    bnez    $t4, 1f
+     sltu   $t4, $t2, $t3
+    beqz    $t4, 1f
+     li     $t3, PICHU_ANIM_MARK
+    lhu     $t1, PICHU_ANIM_HEADER($t2)
+    bne     $t1, $t3, 1f
+     nop
+    lhu     $t1, PICHU_ANIM_HEADER + 2($t2)
+    sll     $t1, $t1, 16
+    addu    $t5, $t5, $t1
+1:  jr      $ra
      nop
 
     .data
