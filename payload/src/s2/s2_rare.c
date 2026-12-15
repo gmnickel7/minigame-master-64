@@ -17,9 +17,9 @@ u8 s2_rare_force[S2_RARE_COUNT];
  * byte at s2_rare_odds sets Jynx's odds.  A new rare Pokemon adds its
  * S2_RARE_* index in s2.h and its odds here. */
 u8 s2_rare_odds[S2_RARE_COUNT] = {
-    S2_RARE_ODDS, /* S2_RARE_JYNX                                   */
-    S2_RARE_ODDS, /* S2_RARE_HYPNO (Stadium 1 rolls its own seats)  */
-    S2_RARE_ODDS, /* S2_RARE_SCIZOR                                 */
+    S2_RARE_ODDS,       /* S2_RARE_JYNX                                   */
+    S2_RARE_ODDS,       /* S2_RARE_HYPNO (Stadium 1 rolls its own seats)  */
+    S2_RARE_ODDS,       /* S2_RARE_SCIZOR                                 */
     S2_RARE_ODDS_PICHU, /* S2_RARE_RAIKOU: Raikou or Zapdos (s2_pichu.c)        */
     0,                  /* S2_RARE_ZAPDOS: rolled with Raikou; override only    */
 };
@@ -87,11 +87,11 @@ struct rare_row {
 #define NO_TWICE  0xFF
 
 static const struct rare_row rare_rows[S2_RARE_COUNT] = {
-    {11, 124, NO_TWICE, "JYNX"},              /* on Eager Eevee     */
-    {3, 97, NO_TWICE, "HYPNO"},               /* on Furret's Frolic */
-    {0, 212, NO_TWICE, "SCIZOR"},             /* on Gutsy Golbat    */
-    {19, 243, S2_RARE_ZAPDOS, "RAIKOU"},      /* on Rock Harden     */
-    {NO_CURSOR, 145, NO_TWICE, "ZAPDOS"},     /* the same C button again */
+    {11, 124, NO_TWICE, "JYNX"},          /* on Eager Eevee     */
+    {3, 97, NO_TWICE, "HYPNO"},           /* on Furret's Frolic */
+    {0, 212, NO_TWICE, "SCIZOR"},         /* on Gutsy Golbat    */
+    {19, 243, S2_RARE_ZAPDOS, "RAIKOU"},  /* on Rock Harden     */
+    {NO_CURSOR, 145, NO_TWICE, "ZAPDOS"}, /* the same C button again */
 };
 
 /* Engine and menu facts (Stadium 2 USA; docs/findings/rare.md). */
