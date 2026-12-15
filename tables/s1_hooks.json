@@ -81,6 +81,30 @@
       "vaddr": "0x8005E3E0",
       "expect": ["0x1020000F"],
       "replace": ["nop"]
+    },
+    {
+      "name": "s1_snore_load",
+      "what": "Snore War set-up (module 0x864): the load of the Drowzee model (id 0xC4) goes through s1_snore_load, which also decides which seats are a rare Hypno this round and loads Hypno's model for them (payload/src/s1/s1_rare.c)",
+      "confirmed": "D: func_86402130 in pret/pokestadium; R: disassembly; E: forced seats in the emulator",
+      "rom_offset": "0x136870",
+      "expect": ["0x0C006746", "0x240400C4"],
+      "replace": ["jal s1_snore_load", "keep"]
+    },
+    {
+      "name": "s1_snore_bind",
+      "what": "Snore War set-up: the call that gives each of the four player objects the Drowzee tree goes through s1_snore_bind, which gives a Hypno seat Hypno's tree",
+      "confirmed": "D, R, E as s1_snore_load",
+      "rom_offset": "0x1368D4",
+      "expect": ["0x0C006F0D", "0x8DA70000"],
+      "replace": ["jal s1_snore_bind", "keep"]
+    },
+    {
+      "name": "s1_snore_post",
+      "what": "Snore War set-up: the first model load after the four players are placed (the pendulum, id 0xC3) goes through s1_snore_post, which fits the Hypno seats to Drowzee's size first",
+      "confirmed": "D, R, E as s1_snore_load",
+      "rom_offset": "0x136A2C",
+      "expect": ["0x0C006746", "0x240400C3"],
+      "replace": ["jal s1_snore_post", "keep"]
     }
   ]
 }
