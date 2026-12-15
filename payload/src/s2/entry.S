@@ -96,7 +96,12 @@ s2_menu_help:                         /* +0xC8 */
      move   $a1, $s2
     j       s2_jynx_model            /* +0x138 hooks s2_jynx_model_*: a3 = player */
      move   $a3, $s2
-    .org    0x160                    /* +0x140..+0x15F: the select screen's code */
+    .org    0x148
+    j       s2_rare_menu_frame       /* +0x148 hook rare_menu_frame         */
+     nop
+    j       s2_rare_menu_exit        /* +0x150 hook rare_menu_exit          */
+     nop
+    .org    0x160
     j       s2_scizor_setup          /* +0x160 hook s2_scizor_setup
                                                 (tables/s2_scizor_hooks.json) */
      nop
