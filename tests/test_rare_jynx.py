@@ -56,7 +56,8 @@ class Files(unittest.TestCase):
         return archive_rom + off, size
 
     def test_chosen_animations_exist_and_the_first_loops(self):
-        files = [int(x) for x in re.search(r"s2_jynx_anim_file\[\w+\] = \{([\d, ]+)\}", self.src)[1].split(",")]
+        listed = re.search(r"s2_jynx_anim_file\[\w+\] = \{([\d, ]+)\}", self.src)[1]
+        files = [int(x) for x in listed.split(",")]
         self.assertEqual(len(files), 4)
         base, _ = self.member(0x2D7D000, JYNX)  # file archive 7: body animations
         count = be32(self.rom, base + 0xC)
@@ -79,7 +80,8 @@ class Files(unittest.TestCase):
         self.assertLessEqual(unpacked + total + 0x100, arena)
 
     def test_names_fit_the_screen(self):
-        names = re.findall(r'"([A-Z]+)"', re.search(r"s2_jynx_name\[4\]\[\w+\] = \{([^}]+)\}", self.src)[1])
+        listed = re.search(r"s2_jynx_name\[4\]\[\w+\] = \{([^}]+)\}", self.src)[1]
+        names = re.findall(r'"([A-Z]+)"', listed)
         self.assertEqual(len(names), 4)
         for name in names:
             self.assertLessEqual(len(name), 8)  # the game's own names: 8 capitals at most
