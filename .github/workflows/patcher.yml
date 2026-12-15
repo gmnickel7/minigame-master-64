@@ -95,7 +95,7 @@ jobs:
           $exe = Join-Path $PWD "dist\Minigame Master 64 Patcher.exe"
           try { Get-MpComputerStatus | Select-Object AMServiceEnabled,AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion | Format-List } catch { "Defender status unavailable: $_" }
           try { Update-MpSignature -ErrorAction Stop } catch { "signature update failed: $_" }
-          $mp = Get-ChildItem "C:\ProgramData\Microsoft\Windows Defender\Platform" -Directory -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
+          $mp = Get-ChildItem "C:\ProgramData\Microsoft\Windows Defender\Platform" -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName "MpCmdRun.exe") } | Sort-Object Name | Select-Object -Last 1
           $cmd = if ($mp) { Join-Path $mp.FullName "MpCmdRun.exe" } else { "C:\Program Files\Windows Defender\MpCmdRun.exe" }
           & $cmd -Scan -ScanType 3 -File $exe -DisableRemediation
           "MpCmdRun exit code: $LASTEXITCODE (0 = no threat, 2 = threat found)"
