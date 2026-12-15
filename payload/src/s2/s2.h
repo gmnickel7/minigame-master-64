@@ -70,14 +70,13 @@
 #define CB_S1_MODE_WHOS_THE_BEST 1
 
 /* Rare Pokemon (s2_rare.c): index of each, and the odds of one slot. */
-#define S2_RARE_JYNX       0 /* Streaming Stampede: Jynx for Cleffa or Igglybuff */
-#define S2_RARE_HYPNO      1 /* Snore War (Stadium 1): the host passes the override on */
-#define S2_RARE_SCIZOR     2 /* Clear Cut Challenge */
-#define S2_RARE_RAIKOU     3 /* Pichu's Power Plant: Raikou (its odds cover Zapdos too) */
-#define S2_RARE_ZAPDOS     4 /* Pichu's Power Plant: Zapdos */
-#define S2_RARE_COUNT      5
-#define S2_RARE_ODDS       20
-#define S2_RARE_ODDS_PICHU 50 /* a slot of Pichu's Power Plant is Raikou or Zapdos */
+#define S2_RARE_JYNX        0 /* Streaming Stampede: Jynx for Cleffa or Igglybuff */
+#define S2_RARE_HYPNO       1 /* Snore War (Stadium 1): the host passes the override on */
+#define S2_RARE_SCIZOR      2 /* Clear Cut Challenge */
+#define S2_RARE_ZAPDOS      3 /* Pichu's Power Plant: Zapdos for Pichu */
+#define S2_RARE_COUNT       4
+#define S2_RARE_ODDS        20
+#define S2_RARE_ODDS_ZAPDOS 50 /* one slot of Pichu's Power Plant in 50 */
 
 #ifndef _ASM
 
@@ -112,7 +111,6 @@ extern void s2_sound_play(u32 id); /* the engine's play-sound wrapper (0x80027EE
 /* Rare Pokemon (s2_rare.c). */
 u8 s2_rare_take(s32 which);
 u8 s2_rare_roll(s32 which);
-u32 s2_rare_random(void);
 void s2_pichu_done(void);
 extern u8 s2_rare_odds[];
 extern u8 s2_rare_force[];
