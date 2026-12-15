@@ -1,86 +1,44 @@
 # Minigame Master 64
 
 **All 21 Pokémon Stadium mini-games in one game.** Minigame Master 64 combines the
-mini-games of *Pokémon Stadium* and *Pokémon Stadium 2* into a single N64 ROM, so
-you can pick any of them, or run either game's championship mode with both games'
-mini-games mixed together, and never see a game switch.
+mini-games of *Pokémon Stadium* and *Pokémon Stadium 2* into a single N64 ROM. Pick
+any of them, or run either game's championship with both games' mini-games mixed
+together, and never see a game switch. It starts straight at Stadium 2's mini-game
+menu, with no title screen or intro.
+
+You make the ROM yourself from your own copies of the two games, with a free
+Windows patcher. Jump to [Make the ROM](#make-the-rom).
 
 ![The start menu: Play a Mini-Game, Minigame Master and Quiz for All](docs/images/game-top-menu.png)
 
-You make the ROM yourself, from your own copies of the two games, with the free
-**Minigame Master 64 Patcher** for Windows. Nothing from the games is shared
-here, and the finished ROM stays on your computer. Jump to [Make the ROM](#make-the-rom).
+- **Play a Mini-Game** lets 1 to 4 players pick any of the 21 mini-games from one
+  screen, Stadium 2's twelve and Stadium 1's nine together.
 
-## What you get
+  ![The select screen with all 21 mini-games](docs/images/game-select-21.png)
 
-### One menu, three ways to play
+- **Minigame Master** opens the two championships.
 
-The ROM starts straight at the mini-game menu, right after the N64 logo. There is
-no title screen and no intro. It looks and works like Stadium 2's own menu.
+  ![Who's the best? and Mini-Game Champion](docs/images/game-master-menu.png)
 
-![PLAY A MINI-GAME and MINIGAME MASTER, with a second page of two championships](docs/images/game-master-menu.png)
+  - **Who's the best?** is Stadium 1's mode: win mini-games to earn stars.
 
-- **Play a Mini-Game:** choose any mini-game for 1 to 4 players.
-- **Minigame Master:** the two championship modes, below.
-- **Quiz for All:** Stadium 2's multi-player Pokémon quiz.
+    ![The Who's the best? roulette choosing from all 21 games](docs/images/game-whos-the-best.png)
 
-### All 21 mini-games on one screen
+  - **Mini-Game Champion** is Stadium 2's mode: roll the die, win tokens and race
+    to the target.
 
-Stadium 2's twelve mini-games and Stadium 1's nine are laid out together as a
-7 × 3 grid, with a preview of the highlighted game above. Everything that picks a
-mini-game uses this one screen, so there is no page-flipping.
+    ![The Mini-Game Champion token board](docs/images/game-champion-board.png)
 
-![The mini-game select screen with all 21 games](docs/images/game-select-21.png)
+  Both draw their mini-games from all 21.
 
-Each mini-game runs exactly as it did in its own game.
+- **Quiz for All** is Stadium 2's multi-player quiz, with a choice of the original
+  questions or a new set about the 151 Gen 1 Pokémon.
 
-![A Stadium 1 mini-game](docs/images/game-stadium1-game.png)
-![A Stadium 2 mini-game](docs/images/game-stadium2-game.png)
+  ![Choosing the Stadium 2 quiz or the Gen 1 quiz](docs/images/game-quiz-sets.png)
 
-Each mode keeps its own game's COM level screen: Easy to Very Hard in Play a
-Mini-Game and Mini-Game Champion, and Easy to Hyper in Who's the best?. The level
-carries over when a game from the other title runs, and the top levels are
-available from the first start.
-
-![Choosing the COM level](docs/images/game-difficulty.png)
-
-### Two championships, both games' mini-games
-
-- **Mini-Game Champion** (Stadium 2's mode): roll the die, win coins, and race to
-  the coin target. The roulette, the COM and the human pickers choose from all 21
-  mini-games. A tie in a Stadium 1 game still goes to the tie-break quiz.
-
-  ![The Mini-Game Champion token board](docs/images/game-champion-board.png)
-  ![The die roll that decides the prizes](docs/images/game-champion-die.png)
-
-- **Who's the best?** (Stadium 1's mode): win mini-games to earn stars and reach the
-  target before anyone else. It keeps Stadium 1's roulette, star screens and champion
-  ceremony, now drawing from all 21 mini-games, including after a Stadium 2 game.
-
-  ![The Who's the best? roulette spinning over all 21 games](docs/images/game-whos-the-best.png)
-
-### Quiz for All, with a Generation 1 question set
-
-Before a quiz starts you choose its questions: **Stadium 2 Quiz** (the original
-questions, the default) or **Gen 1 Quiz** (new questions and pictures about the
-151 Pokémon of Stadium 1). The quiz is for 2 to 4 players.
-
-![Choosing between the Stadium 2 quiz and the Gen 1 quiz](docs/images/game-quiz-sets.png)
-
-### Built for emulators and real consoles
-
-- **Expansion Pak required.** Both games' engines run side by side in the extra
-  memory. Without it, the ROM shows a clear message instead of crashing.
-
-  ![The Expansion Pak required screen](docs/images/game-no-pak.png)
-
-- **Emulators:** no settings to change in Project64, mupen64plus, RMG, RetroArch
-  Mupen64Plus-Next, ares or gopher64. Keep the Expansion Pak on.
-- **Real console:** the ROM follows the rules a console and flash carts need (64 MiB,
-  correct checksums, Stadium 2's save type, RESET returns to the menu). It has
-  been run on ares, which models the console closely, but **not yet on real
-  hardware**. Details are in [docs/findings/hardware.md](docs/findings/hardware.md).
-- **Not included:** Transfer Pak features.
+It needs an **Expansion Pak** (without one it says so instead of crashing), and it
+works on emulators without changing any settings. It has not yet been tried on a
+real console.
 
 ## What you need
 
