@@ -97,9 +97,19 @@ jobs:
           try { Update-MpSignature -ErrorAction Stop } catch { "signature update failed: $_" }
           $mp = Get-ChildItem "C:\ProgramData\Microsoft\Windows Defender\Platform" -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName "MpCmdRun.exe") } | Sort-Object Name | Select-Object -Last 1
           $cmd = if ($mp) { Join-Path $mp.FullName "MpCmdRun.exe" } else { "C:\Program Files\Windows Defender\MpCmdRun.exe" }
-          & $cmd -Scan -ScanType 3 -File $exe -DisableRemediation
-          "MpCmdRun exit code: $LASTEXITCODE (0 = no threat, 2 = threat found)"
-          if ($LASTEXITCODE -eq 2) { throw "Defender flags the .exe" }
+          # The scanner also exits with 2 when the Defender service is not answering
+          # (0x800106ba, e.g. while it updates itself): wait and scan again. The step
+          # still fails unless a scan ran and found nothing.
+          for ($try = 1; $try -le 6; $try++) {
+            $out = & $cmd -Scan -ScanType 3 -File $exe -DisableRemediation | Out-String
+            $code = $LASTEXITCODE
+            $out
+            if ($out -notmatch "0x800106ba") { break }
+            "Defender service not answering (attempt $try); waiting 30 s"
+            Start-Sleep -Seconds 30
+          }
+          "MpCmdRun exit code: $code (0 = no threat, 2 = threat found or scan failed)"
+          if ($code -ne 0) { throw "Defender flags the .exe, or the scan did not run" }
       - uses: actions/upload-artifact@v4
         with:
           name: Minigame Master 64 Patcher
