@@ -17,15 +17,17 @@ u8 s2_rare_force[S2_RARE_COUNT];
  * byte at s2_rare_odds sets Jynx's odds.  A new rare Pokemon adds its
  * S2_RARE_* index in s2.h and its odds here. */
 u8 s2_rare_odds[S2_RARE_COUNT] = {
-    S2_RARE_ODDS, /* S2_RARE_JYNX                                   */
-    S2_RARE_ODDS, /* S2_RARE_HYPNO (Stadium 1 rolls its own seats)  */
-    S2_RARE_ODDS, /* S2_RARE_SCIZOR                                 */
+    S2_RARE_ODDS,       /* S2_RARE_JYNX                                   */
+    S2_RARE_ODDS,       /* S2_RARE_HYPNO (Stadium 1 rolls its own seats)  */
+    S2_RARE_ODDS,       /* S2_RARE_SCIZOR                                 */
+    S2_RARE_ODDS_PICHU, /* S2_RARE_RAIKOU: Raikou or Zapdos (s2_pichu.c)        */
+    0,                  /* S2_RARE_ZAPDOS: rolled with Raikou; override only    */
 };
 
 /* A 32-bit hash of the CPU's cycle counter: differs from call to call and
  * with every button press before it.  The games' own random numbers are
  * not touched, so a round plays out exactly as it would have. */
-static u32 rare_random(void) {
+u32 s2_rare_random(void) {
     static u32 state;
     u32 c;
 
@@ -56,7 +58,7 @@ u8 s2_rare_roll(s32 which) {
     s32 p;
 
     for (p = 0; p < 4; p++) {
-        if (odds && rare_random() % odds == 0) {
+        if (odds && s2_rare_random() % odds == 0) {
             mask |= 1 << p;
         }
     }
@@ -76,15 +78,20 @@ u8 s2_rare_roll(s32 which) {
  * Both hooks are in the menu fragment (tables/s2_rare_hooks.json): the
  * frame's end and the fragment's exit. */
 struct rare_row {
-    u8 cursor;  /* game id under the select cursor */
+    u8 cursor;  /* game id under the select cursor (NO_CURSOR: reached through `twice`) */
     u8 species; /* national number, for the cry    */
+    u8 twice;   /* the rare Pokemon a second press of the same C button gives instead */
     char name[7];
 };
+#define NO_CURSOR 0xFF
+#define NO_TWICE  0xFF
 
 static const struct rare_row rare_rows[S2_RARE_COUNT] = {
-    {11, 124, "JYNX"},  /* on Eager Eevee     */
-    {3, 97, "HYPNO"},   /* on Furret's Frolic */
-    {0, 212, "SCIZOR"}, /* on Gutsy Golbat    */
+    {11, 124, NO_TWICE, "JYNX"},          /* on Eager Eevee     */
+    {3, 97, NO_TWICE, "HYPNO"},           /* on Furret's Frolic */
+    {0, 212, NO_TWICE, "SCIZOR"},         /* on Gutsy Golbat    */
+    {19, 243, S2_RARE_ZAPDOS, "RAIKOU"},  /* on Rock Harden     */
+    {NO_CURSOR, 145, NO_TWICE, "ZAPDOS"}, /* the same C button again */
 };
 
 /* Engine and menu facts (Stadium 2 USA; docs/findings/rare.md). */
@@ -121,6 +128,7 @@ extern void s2_cry_play(s32 species);   /* 0x80026068: national number 1..251   
 
 static u16 pad_before;
 static u8 step;      /* presses of the sequence seen so far */
+static u8 again;     /* 1 + the player the C button just named, while pressing it again counts */
 static u8 on_select; /* the select screen was up last frame */
 static u8 text_frames, text_which, text_player;
 static u8 cry_wait, cry_species, cry_ours;
@@ -151,7 +159,12 @@ static void cry_end(void) {
 }
 
 static void enable(s32 which, s32 player) {
+    s32 twice = rare_rows[which].twice;
+
     s2_rare_force[which] |= 1 << player;
+    if (twice != NO_TWICE) {
+        s2_rare_force[twice] &= ~(1 << player); /* the newest choice counts */
+    }
     text_which = (u8)which;
     text_player = (u8)player;
     text_frames = TEXT_FRAMES;
@@ -168,6 +181,7 @@ static void watch_pad(void) {
     if (state == 0 || *(volatile s32 *)(state + MS_SCREEN) != SCREEN_SELECT) {
         on_select = 0;
         step = 0;
+        again = 0;
         return;
     }
     if (!on_select) {
@@ -179,6 +193,7 @@ static void watch_pad(void) {
         }
         on_select = 1;
         step = 0;
+        again = 0;
         return;
     }
     if (fresh == 0) {
@@ -189,7 +204,20 @@ static void watch_pad(void) {
     }
     if (which == S2_RARE_COUNT) {
         step = 0;
+        again = 0;
         return;
+    }
+    if (again) {
+        /* The press right after the C button: the same C button once more
+         * names the row's second Pokemon for that player instead. */
+        p = again - 1;
+        again = 0;
+        if (fresh == c_button[p]) {
+            s2_rare_force[which] &= ~(1 << p);
+            enable(rare_rows[which].twice, p);
+            step = 0;
+            return;
+        }
     }
     if (step < 3) {
         step = fresh == sequence[step] ? step + 1 : fresh == BTN_R;
@@ -198,6 +226,9 @@ static void watch_pad(void) {
     for (p = 0; p < 4; p++) {
         if (fresh == c_button[p]) {
             enable(which, p);
+            if (rare_rows[which].twice != NO_TWICE) {
+                again = (u8)(p + 1);
+            }
         }
     }
     step = fresh == BTN_R;
@@ -335,5 +366,6 @@ void s2_rare_menu_exit(void) {
     text_frames = 0;
     on_select = 0;
     step = 0;
+    again = 0;
     s2_msg_system_end();
 }

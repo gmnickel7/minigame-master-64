@@ -28,6 +28,9 @@ been one game.
   in twenty (looks only, the game plays the same). See
   `findings/rare_hypno.md`, which also gives the test code for the
   select screen.
+- **Rare Raikou and Zapdos:** in Pichu's Power Plant each player is Raikou or
+  Zapdos instead of Pichu one time in fifty, half of those each (looks and
+  name only, the game plays the same). See `findings/rare_pichu.md`.
 - **Power-on:** the ROM boots to the mini-game menu right after the N64 logo,
   with no intro and no title screen. Switching between the two games never
   shows a logo or intro.
