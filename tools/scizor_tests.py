@@ -5,7 +5,7 @@
             [--emu-dir EMU] [--pictures]
 
 OUT.z64 is a --debug-trigger or release build with its --manifest.  Every
-check forces its state (the payload's s2_scizor_force / s2_scizor_odds
+check forces its state (the payload's s2_rare_force[2] and s2_scizor_odds
 bytes) from a savestate on the select screen instead of waiting for luck:
 
   slots     forced masks 0, 1, 2, 4, 8, 15: the game loads its Scizor model
@@ -33,6 +33,7 @@ MODEL_LOAD = 0x8004DDF4  # load a mini-game model by id (a0)
 MODELS = {0x37: "pinsir", 0x7A: "scyther", 0xB3: "scizor"}
 POOL_FREE = 0x800CCDCC  # main pool: bytes available + 0x10
 SPECIES_SCIZOR = 212
+RARE_SCIZOR = 2  # S2_RARE_SCIZOR (s2.h): index into s2_rare_force
 
 
 def species(emu) -> list[int]:
@@ -79,7 +80,7 @@ class Run:
         """Pick the game with the given forced mask and odds; stop on its
         instruction screen."""
         emu = self.emu
-        emu.write8(self.sym["s2_scizor_force"], force)
+        emu.write8(self.sym["s2_rare_force"] + RARE_SCIZOR, force)
         emu.write8(self.sym["s2_scizor_odds"], odds)
         del self.loads[:]
         emu.press(H.A, after=10)
@@ -88,7 +89,7 @@ class Run:
             "models": [MODELS[m] for m in self.loads],
             "species": species(emu),
             "last": emu.read8(self.sym["s2_scizor_last"]),
-            "force_after": emu.read8(self.sym["s2_scizor_force"]),
+            "force_after": emu.read8(self.sym["s2_rare_force"] + RARE_SCIZOR),
         }
 
     def expect(self, got: dict, mask: int, what: str):
