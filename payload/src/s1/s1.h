@@ -269,9 +269,16 @@ _Static_assert(sizeof(S1Vars) <= 0x200, "S1Vars must stay below 0x807FE800");
 #define S1_HYPNO_BODIES  10  /* animations Hypno's model must have            */
 #define S1_HYPNO_FACES   11
 /* Hypno's animation for each of Snore War's seven numbers. */
-#define S1_HYPNO_BODY    0, 1, 2, 3, 4, 5, 6
-#define S1_HYPNO_FACE    0, 1, 2, 3, 4, 5, 6
-#define S1_HYPNO_SCALE   1.0f
+#define S1_HYPNO_BODY    0, 0, 0, 0, 2, 8, 8
+#define S1_HYPNO_FACE    6, 6, 6, 7, 10, 8, 8
+#define SNORE_ASLEEP      5
+#define SNORE_WINNER     6
+/* Hypno's model: animation channels of the hips, the mark at its head. */
+#define S1_HYPNO_ROOT_X    3
+#define S1_HYPNO_ROOT_Z    5
+#define S1_HYPNO_HEAD_MARK 11
+/* Hypno's head is at Drowzee's height at this size. */
+#define S1_HYPNO_SCALE     0.8f
 
 /* s1_wtb.c */
 extern const u8 s1_cases_w[9];
