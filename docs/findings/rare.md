@@ -18,7 +18,8 @@ Shared code is in `payload/src/s2/s2_rare.c`, Jynx in
   chance of 1 in `s2_rare_odds[which]` (20 for each Stadium 2 rare Pokemon;
   Hypno's seats are rolled by the Stadium 1 payload, `S1_RARE_ODDS`). The
   random number is a hash of the CPU's cycle counter, so the games' own
-  random numbers are untouched and a round plays out as it would have. A simulation of the hash gives 5.0% per slot.
+  random numbers are untouched and a round plays out as it would have. A
+  simulation of the hash gives 5.0% per slot.
 - `s2_rare_force[which]` is the override: bit p makes slot p rare in the
   next load of that Pokemon's game. Taking it clears it.
 - The roll happens when the game loads its player models. "Play again" in
