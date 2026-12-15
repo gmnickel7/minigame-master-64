@@ -247,6 +247,11 @@ typedef struct S1Vars {
     s32 results_code;    /* what the last one returned (1 next, 4 set-up, 0 quit) */
     u32 orig_images[36]; /* the module's own picture table (Stadium 1's games)   */
     u32 orig_names[9];   /* the module's own name pointers                       */
+    /* rare Hypno in Snore War (s1_rare.c): this round only */
+    u32 rare_mask;   /* bit i = seat i is Hypno                              */
+    u32 rare_tree;   /* Hypno's model tree, 0 = not loaded                   */
+    u32 rare_seat;   /* seats bound so far in the game's set-up              */
+    u32 rare_rounds; /* rounds with at least one Hypno (stats)               */
 } S1Vars;
 
 #define SEL_NONE 0xFFFFFFFFu
@@ -256,6 +261,17 @@ _Static_assert(sizeof(S1Vars) <= 0x200, "S1Vars must stay below 0x807FE800");
 
 #define K16(base, off) (*(volatile s16 *)((u8 *)(base) + (off)))
 #define K32(base, off) (*(volatile u32 *)((u8 *)(base) + (off)))
+
+/* Rare Hypno in Snore War (s1_rare.c). */
+#define S1_SPECIES_HYPNO 97  /* model file and species number                 */
+#define S1_RARE_ODDS     20  /* a seat is Hypno once in this many rounds      */
+#define SNORE_ANIMS      7   /* animation numbers Snore War uses              */
+#define S1_HYPNO_BODIES  10  /* animations Hypno's model must have            */
+#define S1_HYPNO_FACES   11
+/* Hypno's animation for each of Snore War's seven numbers. */
+#define S1_HYPNO_BODY    0, 1, 2, 3, 4, 5, 6
+#define S1_HYPNO_FACE    0, 1, 2, 3, 4, 5, 6
+#define S1_HYPNO_SCALE   1.0f
 
 /* s1_wtb.c */
 extern const u8 s1_cases_w[9];
