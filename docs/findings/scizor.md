@@ -56,8 +56,8 @@ name to SCIZOR, and points the player's game-2 entry at the copy. Nothing in
 the game's module is patched.
 
 - Rare players: the forced mask `s2_rare_force[S2_RARE_SCIZOR]` of the shared
-  `s2_rare.c` (bit p = player p; cleared by the call) or a roll per player, 1 in `s2_scizor_odds` (20; 0 switches
-  the roll off for tests).
+  `s2_rare.c` (bit p = player p; cleared by the call) or a roll per player,
+  1 in `s2_scizor_odds` (20; 0 switches the roll off for tests).
 - The roll hashes the CPU counter. The game's random numbers are not read
   or advanced, so the round is the one that would have been played.
 - `s2_scizor_last` holds the mask of the round set up last (tests).
