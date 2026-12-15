@@ -21,8 +21,12 @@
  * face track of the same number with each:
  *
  *     0 waiting   1..4 turned to the right / left / upper / lower electrode
- *     5 ready (before the start and after the end)   6..8 three still poses
- *     9 winner    10 the zap, restarted with every press   11 loser
+ *     5 the winner's dance (repeats)   6..8 three still poses, shown to the
+ *     players who are behind near the end   9 a loser reels   10 a short
+ *     start   11 a loser falls over and stays down
+ *
+ * For those a rare Pokemon plays its own animation files: the winner
+ * Raikou's leap or Zapdos's spin, a loser its flinch and then its faint.
  *
  * A species model has six animation files and no "turned" poses.  So a rare
  * Pokemon turns as a whole: every start of a body animation in the module
@@ -88,8 +92,8 @@ u8 s2_pichu_zapdos_in = 2;
 /* The animation file (in the Pokemon's member of archive 7) for each of the
  * game's twelve animations, and the face track with it. */
 u8 s2_pichu_body[KINDS][PICHU_ANIMS] = {
-    {0, 0, 0, 0, 0, 0, 5, 5, 5, 2, 2, 3},
-    {0, 0, 0, 0, 0, 0, 5, 5, 5, 1, 1, 4},
+    {0, 0, 0, 0, 0, 4, 0, 0, 0, 5, 5, 3},
+    {0, 0, 0, 0, 0, 2, 0, 0, 0, 5, 5, 5},
 };
 u8 s2_pichu_face[KINDS][PICHU_ANIMS] = {
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
@@ -97,8 +101,8 @@ u8 s2_pichu_face[KINDS][PICHU_ANIMS] = {
 };
 /* The frame of the file at which each starts (see "Timing" above). */
 u8 s2_pichu_first[KINDS][PICHU_ANIMS] = {
-    {0, 0, 0, 0, 0, 0, 20, 26, 32, 30, 40, 105},
-    {0, 0, 0, 0, 0, 0, 20, 26, 32, 40, 45, 30},
+    {0, 0, 0, 0, 0, 0, 10, 25, 40, 5, 0, 105},
+    {0, 0, 0, 0, 0, 0, 5, 26, 47, 0, 14, 45},
 };
 
 /* Length and kind (1 repeats, 2 stops on its last frame) of the game's own
@@ -126,13 +130,16 @@ s16 s2_pichu_turn[KINDS][PICHU_ANIMS][3] = {
 /* The Pokemon's own scale (16.16), in place of its model's 0.1. */
 #define TREE_SCALE_AT 0x18
 #define TREE_SCALE_OP 0x1C000000u
-u32 s2_pichu_scale[KINDS] = {0x00008000, 0x00006000};
+u32 s2_pichu_scale[KINDS] = {0x00008000, 0x00005800};
 /* An object that shows the Pokemon is raised by this much of its own
  * height scale (Zapdos hovers; its model's origin is the ground), and on
  * the instruction screen, where the object is not one of the players' own,
  * it is first made this much smaller. */
-float s2_pichu_lift[KINDS] = {0.0f, 115.0f};
-float s2_pichu_portrait[KINDS] = {1.0f, 0.6f};
+u8 s2_pichu_lift[KINDS][PICHU_ANIMS] = {
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {115, 115, 115, 115, 115, 80, 115, 115, 115, 115, 115, 35},
+};
+float s2_pichu_portrait[KINDS] = {1.0f, 0.7f};
 
 /* Names.  The instruction screen names each player's Pokemon by species
  * and slot (Pichu: PICHUP, PICHUR, PIKCHO, PICHEPS); the game keeps the
@@ -176,6 +183,7 @@ u32 s2_pichu_block[2];
 static struct fitted { /* this load: objects moved to suit their model */
     u8 *obj;
     float y, scale; /* as written here last */
+    float base;     /* where the game put it */
 } fitted[FITTED_MAX];
 static u8 fitted_n;
 static u8 loaded;        /* this load: bit k = kind k's files are ready */
@@ -493,7 +501,7 @@ void *s2_pichu_model(void *heap, s32 id, u32 tint, s32 player) {
  * animation, and again when it likes, so this is done at every start of an
  * animation: values that are not the ones written here last are the game's
  * own, and are adjusted. */
-static void fit(u8 *obj, s32 k) {
+static void fit(u8 *obj, s32 k, s32 anim) {
     float *f = (float *)obj;
     u8 *own = s2_resolve_fragment_ptr((void *)PICHU_OBJS);
     struct fitted *t = 0;
@@ -521,9 +529,10 @@ static void fit(u8 *obj, s32 k) {
         t->y = -1.0e9f;
     }
     if (f[OBJ_Y / 4] != t->y) {
-        f[OBJ_Y / 4] += s2_pichu_lift[k] * f[OBJ_SCALE / 4 + 1];
-        t->y = f[OBJ_Y / 4];
+        t->base = f[OBJ_Y / 4]; /* the game has placed it (again) */
     }
+    f[OBJ_Y / 4] = t->base + (float)s2_pichu_lift[k][anim] * f[OBJ_SCALE / 4 + 1];
+    t->y = f[OBJ_Y / 4];
 }
 
 /* Hook s2_pichu_anim_*: every `jal 0x8003F210` of the module.  An object
@@ -539,7 +548,7 @@ s32 s2_pichu_anim(u8 *obj, s32 anim) {
             if (((loaded >> k) & 1) && acc == files[k].file) {
                 const s16 *turn = s2_pichu_turn[k][anim];
 
-                fit(obj, k);
+                fit(obj, k, anim);
                 if (turn[0] != TURN_KEEP) {
                     s16 *rot = (s16 *)(obj + OBJ_ROT);
 
