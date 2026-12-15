@@ -5,7 +5,7 @@
             [--emu-dir EMU] [--pictures]
 
 OUT.z64 is a --debug-trigger or release build with its --manifest.  Every
-check forces its state (the payload's s2_rare_force[2] and s2_scizor_odds
+check forces its state (the payload's s2_rare_force[2] and s2_rare_odds[2]
 bytes) from a savestate on the select screen instead of waiting for luck:
 
   slots     forced masks 0, 1, 2, 4, 8, 15: the game loads its Scizor model
@@ -81,7 +81,7 @@ class Run:
         instruction screen."""
         emu = self.emu
         emu.write8(self.sym["s2_rare_force"] + RARE_SCIZOR, force)
-        emu.write8(self.sym["s2_scizor_odds"], odds)
+        emu.write8(self.sym["s2_rare_odds"] + RARE_SCIZOR, odds)
         del self.loads[:]
         emu.press(H.A, after=10)
         emu.run_frames(300)
@@ -154,7 +154,7 @@ def main() -> int:
     s.result["free_four_scizor"] = r.emu.read32(POOL_FREE) - 0x10
     s.check(s.result["free_four_scizor"] > 0x40000, "over 256 KB free with four Scizor")
     # one round only: play it, come back, start again with nothing forced
-    r.emu.write8(r.sym["s2_scizor_odds"], 0)
+    r.emu.write8(r.sym["s2_rare_odds"] + RARE_SCIZOR, 0)
     if r.finish_round("scizor_round", args.pictures):
         s.check(E.select_cursor(s) == CLEAR_CUT, "cursor still on Clear Cut Challenge")
         r.expect(r.start(0, 0), 0, "next round")

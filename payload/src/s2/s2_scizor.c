@@ -25,42 +25,22 @@
 #define SPECIES_SCIZOR 212
 
 extern void s2_minigame_set_humans(u8 *ctx, u32 mask);
-extern u32 osGetCount(void);
 
-/* The select screen's override is s2_rare_force[S2_RARE_SCIZOR] (s2_rare.c):
- * bit p = player p is Scizor in the next round; taken, so cleared, here.
- * 0 = no random Scizor (tests); otherwise one chance in this many per slot. */
-u8 s2_scizor_odds = S2_RARE_ODDS;
-/* bit p = player p was Scizor in the round set up last (tests read it). */
+/* Who is Scizor comes from the shared roll (s2_rare.c): the select
+ * screen's override s2_rare_force[S2_RARE_SCIZOR], taken (so cleared) here,
+ * plus one chance in s2_rare_odds[S2_RARE_SCIZOR] per slot.
+ * bit p = player p was Scizor in the round set up last (tests read it). */
 u8 s2_scizor_last;
 
 static u8 scizor_record[4][RECORD_SIZE];
 static const char scizor_name[] = "SCIZOR";
-
-/* The game's own random numbers are left alone, so a round plays out the
- * same with or without this file: the roll comes from the CPU counter. */
-static u32 scizor_roll(u32 slot) {
-    u32 x = osGetCount() + slot * 0x9E3779B9u;
-
-    x ^= x >> 16;
-    x *= 0x7FEB352Du;
-    x ^= x >> 15;
-    x *= 0x846CA68Bu;
-    x ^= x >> 16;
-    return x;
-}
 
 void s2_scizor_setup(u8 *ctx, u32 mask) {
     u32 rare;
     u32 i, k;
 
     s2_minigame_set_humans(ctx, mask);
-    rare = s2_rare_take(S2_RARE_SCIZOR) & 15;
-    for (i = 0; i < 4; i++) {
-        if (s2_scizor_odds != 0 && scizor_roll(i) % s2_scizor_odds == 0) {
-            rare |= 1u << i;
-        }
-    }
+    rare = s2_rare_roll(S2_RARE_SCIZOR) & 15;
     s2_scizor_last = (u8)rare;
     for (i = 0; i < 4; i++) {
         u8 **slot = (u8 **)(ctx + PLAYER_SIZE * i + PLAYER_RECORD);

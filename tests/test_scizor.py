@@ -42,10 +42,9 @@ class ScizorTests(unittest.TestCase):
         _need_compiler()
         blob = s2_payload.build()
 
-        def byte(name):
-            return blob.data[blob.symbols[name] - s2_payload.S2_PAYLOAD_BASE]
-
-        self.assertEqual(byte("s2_scizor_odds"), 20)
+        at = blob.symbols["s2_rare_odds"] - s2_payload.S2_PAYLOAD_BASE
+        # one in 20 for each of Jynx, Hypno and Scizor (S2_RARE_* order)
+        self.assertEqual(blob.data[at : at + 3], bytes([20, 20, 20]))
         # .bss is not in the blob or is zero there
         at = blob.symbols["s2_rare_force"] - s2_payload.S2_PAYLOAD_BASE
         self.assertTrue(at + 3 > len(blob.data) or blob.data[at : at + 3] == bytes(3))
