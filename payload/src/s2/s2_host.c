@@ -31,12 +31,19 @@ void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr) {
     int champion = ctx[CTX_MODE] == 1;
     s8 level;
     int i, humans = 0;
+    u8 hypno = 0;
     s32 rc;
 
     if (next < FOREIGN_FIRST || next >= FOREIGN_FIRST + FOREIGN_COUNT) {
         return; /* original behaviour: do nothing */
     }
     level = (s8)ctx[CTX_COM_LEVEL];
+    if (next == FOREIGN_SNORE_WAR) {
+        /* Seats the select screen's test code asked to be Hypno, for this
+         * round only.  Stadium 1 makes its own 1 in 20 roll for the others
+         * (payload/src/s1/s1_rare.c). */
+        hypno = s2_rare_take(S2_RARE_HYPNO);
+    }
 
     /* Request. */
     cb->role = CB_ROLE_GUEST_CALL;
@@ -49,7 +56,7 @@ void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr) {
 
         humans += human;
         cb->port[i] = human ? CB_PORT_HUMAN : CB_PORT_CPU;
-        cb->character[i] = 0;
+        cb->character[i] = (hypno >> i & 1) ? S2_SPECIES_HYPNO : 0;
         cb->placing[i] = 0;
         cb->score[i] = 0;
         cb->winner[i] = 0;
