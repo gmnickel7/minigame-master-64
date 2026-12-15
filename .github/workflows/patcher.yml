@@ -4,8 +4,9 @@
 #    patcher's ROM-free tests.
 # 2. Windows: bundle the app with PyInstaller, run its self-test, and upload
 #    "Minigame Master 64 Patcher.exe" as a workflow artifact.
-# 3. On a version tag (v1.2.3): publish a GitHub release with the .exe attached,
-#    so players download it from one link with no GitHub account.
+# 3. On main: if there is no release yet for the number in patcher/VERSION,
+#    publish one (tag v<VERSION>) with the .exe attached, so players download
+#    it from one link with no GitHub account.
 #
 # No ROM is ever available to, or produced by, this workflow.
 name: Patcher app
@@ -13,7 +14,6 @@ name: Patcher app
 on:
   push:
     branches: [main, "claude/**"]
-    tags: ["v*"]
     paths: ["patcher/**", "builder/**", "payload/**", "tables/**", "build.py",
             "packaging/**", "tools/prebuild_payloads.py", "tests/test_patcher.py",
             ".github/workflows/patcher.yml"]
@@ -120,26 +120,32 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: windows-app
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: Minigame Master 64 Patcher
           path: app
-      - name: Publish the release
+      - name: Publish the release (once per version)
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
+          tag="v$(tr -d '[:space:]' < patcher/VERSION)"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release $tag already exists; bump patcher/VERSION to publish a new one."
+            exit 0
+          fi
           exe="Minigame-Master-64-Patcher.exe"
           mv "app/Minigame Master 64 Patcher.exe" "$exe"
           sha=$(sha256sum "$exe" | cut -d' ' -f1)
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/$exe"
           cat > notes.md <<NOTES
-          **Download [$exe](https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/$exe)**, double-click it, drop in your two ROMs and click **BUILD ROM**.
+          **Download [$exe]($url)**, double-click it, drop in your two ROMs and click **BUILD ROM**.
 
           - Windows 10 or 11. One file, nothing to install.
           - Windows may say "Windows protected your PC" because the app is not code-signed: choose **More info**, then **Run anyway**.
@@ -147,5 +153,5 @@ jobs:
 
           SHA-256 of the .exe: \`$sha\`
           NOTES
-          gh release create "$TAG" "$exe" --repo "$GITHUB_REPOSITORY" \
-            --title "Minigame Master 64 $TAG" --notes-file notes.md --verify-tag
+          gh release create "$tag" "$exe" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Minigame Master 64 $tag" --notes-file notes.md
