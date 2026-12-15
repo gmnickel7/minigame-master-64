@@ -1,0 +1,123 @@
+{
+ "note": "Stadium 2 (USA) Streaming Stampede, module 0x869 (ROM 0x2CD3B0, linked at 0x86900000): a player is Jynx instead of Cleffa or Igglybuff one time in twenty (payload/src/s2/s2_jynx.c). The targets are slots of the Stadium 2 payload's fixed jump table (payload/src/s2/entry.S). See docs/findings/rare.md.",
+ "rom": "s2",
+ "hooks": [
+  {
+   "name": "s2_jynx_load_1",
+   "what": "Streaming Stampede (module 0x869 + 0x9A0): the player set-up loop's call that loads a player's model file, func_8004DDF4(id) goes through payload slot +0x130 with the player number (s2) as an extra argument; for a player who is Jynx this round the payload loads Jynx's species model and animations instead. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare.md",
+   "rom_offset": "0x2CDD50",
+   "expect": [
+    "0x0C01377D"
+   ],
+   "replace": [
+    "jal 0x807F5130"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_jynx_load_2",
+   "what": "Streaming Stampede (module 0x869 + 0xA00): the player set-up loop's call that loads a player's model file, func_8004DDF4(id) goes through payload slot +0x130 with the player number (s2) as an extra argument; for a player who is Jynx this round the payload loads Jynx's species model and animations instead. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare.md",
+   "rom_offset": "0x2CDDB0",
+   "expect": [
+    "0x0C01377D"
+   ],
+   "replace": [
+    "jal 0x807F5130"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_jynx_load_3",
+   "what": "Streaming Stampede (module 0x869 + 0xA9C): the player set-up loop's call that loads a player's model file, func_8004DDF4(id) goes through payload slot +0x130 with the player number (s2) as an extra argument; for a player who is Jynx this round the payload loads Jynx's species model and animations instead. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare.md",
+   "rom_offset": "0x2CDE4C",
+   "expect": [
+    "0x0C01377D"
+   ],
+   "replace": [
+    "jal 0x807F5130"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_jynx_load_4",
+   "what": "Streaming Stampede (module 0x869 + 0xAFC): the player set-up loop's call that loads a player's model file, func_8004DDF4(id) goes through payload slot +0x130 with the player number (s2) as an extra argument; for a player who is Jynx this round the payload loads Jynx's species model and animations instead. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare.md",
+   "rom_offset": "0x2CDEAC",
+   "expect": [
+    "0x0C01377D"
+   ],
+   "replace": [
+    "jal 0x807F5130"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_jynx_model_1",
+   "what": "Streaming Stampede (module 0x869 + 0x9E4): the player set-up loop's call that builds a player's object, func_8004DFEC(heap, id, tint) goes through payload slot +0x138 with the player number (s2) as an extra argument; for a player who is Jynx this round the payload builds the object from Jynx's model. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare.md",
+   "rom_offset": "0x2CDD94",
+   "expect": [
+    "0x0C0137FB"
+   ],
+   "replace": [
+    "jal 0x807F5138"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_jynx_model_2",
+   "what": "Streaming Stampede (module 0x869 + 0xA44): the player set-up loop's call that builds a player's object, func_8004DFEC(heap, id, tint) goes through payload slot +0x138 with the player number (s2) as an extra argument; for a player who is Jynx this round the payload builds the object from Jynx's model. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare.md",
+   "rom_offset": "0x2CDDF4",
+   "expect": [
+    "0x0C0137FB"
+   ],
+   "replace": [
+    "jal 0x807F5138"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_jynx_model_3",
+   "what": "Streaming Stampede (module 0x869 + 0xAE0): the player set-up loop's call that builds a player's object, func_8004DFEC(heap, id, tint) goes through payload slot +0x138 with the player number (s2) as an extra argument; for a player who is Jynx this round the payload builds the object from Jynx's model. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare.md",
+   "rom_offset": "0x2CDE90",
+   "expect": [
+    "0x0C0137FB"
+   ],
+   "replace": [
+    "jal 0x807F5138"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_jynx_model_4",
+   "what": "Streaming Stampede (module 0x869 + 0xB40): the player set-up loop's call that builds a player's object, func_8004DFEC(heap, id, tint) goes through payload slot +0x138 with the player number (s2) as an extra argument; for a player who is Jynx this round the payload builds the object from Jynx's model. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare.md",
+   "rom_offset": "0x2CDEF0",
+   "expect": [
+    "0x0C0137FB"
+   ],
+   "replace": [
+    "jal 0x807F5138"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_jynx_portrait",
+   "what": "Streaming Stampede (module 0x869 + 0x10BC): the instruction screen's loop places each player's model object (y 50, scale 1/15) and starts its animation 0 with func_8003F210(object, 0); the call goes through payload slot +0x140 with the player number (s2) as an extra argument, so a Jynx is made to fit the oval first. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare.md",
+   "rom_offset": "0x2CE46C",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F5140"
+   ],
+   "enabled": true
+  }
+ ]
+}
