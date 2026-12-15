@@ -1,7 +1,7 @@
-# Rare Raikou and Zapdos in Pichu's Power Plant
+# Rare Zapdos in Pichu's Power Plant
 
-One time in fifty a player of Pichu's Power Plant is Raikou or Zapdos instead
-of Pichu (an even split), for that round and its "Play again" rounds. Only
+One time in fifty a player of Pichu's Power Plant is Zapdos instead of Pichu,
+for that round and its "Play again" rounds. Only
 the model, its animations and the name on the instruction screen change.
 Code: `payload/src/s2/s2_pichu.c`, hooks `tables/s2_pichu_hooks.json`. The
 shared roll and the select-screen override are described in `rare.md`.
@@ -51,15 +51,15 @@ ROM 0x299920, linked at 0x86600000). (E) marks what was seen in the emulator.
 
 - `s2_pichu_setup` (launcher, 0x80072BD8, the call that hands the players
   their records in the Pichu case): after the original, decides who is rare.
-  A select-screen override wins (Zapdos over Raikou); otherwise
-  `s2_rare_roll(S2_RARE_RAIKOU)` picks the players (1 in 50 each) and
-  `s2_pichu_zapdos_in` (2) makes one in two of them Zapdos.
+  `s2_rare_roll(S2_RARE_ZAPDOS)` gives the select screen's override, or
+  else 1 in 50 for each player. (The code keeps a table per kind of rare
+  Pokemon, `KINDS`; Raikou was tried in the same way and dropped.)
 - `s2_pichu_run` (0x80072BF8, the launcher's call of the game): runs the
   game, then forgets the block of this round.
 - `s2_pichu_load` and `s2_pichu_model` (the two calls above): before the
   first player's file, if any player is rare, one block is taken from the
-  game's main pool (only if the pool keeps 256 KB beyond it) and the needed
-  Pokemon's battle model (file archive 6, member = species) and its six
+  game's main pool (only if the pool keeps 256 KB beyond it) and Zapdos's
+  battle model (file archive 6, member = species) and its six
   animation files (archive 7) are loaded into it. A rare player gets that
   model and its name; the player's own model file is not loaded. If anything
   is not as expected, the players get Pichu.
@@ -76,14 +76,14 @@ ROM 0x299920, linked at 0x86600000). (E) marks what was seen in the emulator.
   placed for the animation (Zapdos is lifted to hover in the middle of the
   room and is lower for its last pose).
 
-| Game's animation | Raikou (file, from frame) | Zapdos (file, from frame) |
-| ---------------- | ------------------------- | ------------------------- |
-| waiting, turned | 0 idle | 0 hovering |
-| winner | 4 leap, whole file | 2 spin, whole file |
-| still poses | 0 at 10, 25, 40 | 0 at 5, 26, 47 |
-| loser reels | 5 flinch, 5 | 5 hurt, 0 |
-| short start | 5 flinch, 0 | 5 hurt, 14 |
-| loser falls | 3 faint, 105 | 5 hurt (down, wings folded), 45 |
+| Game's animation | Zapdos (file, from frame) |
+| ---------------- | ------------------------- |
+| waiting, turned | 0 hovering |
+| winner | 2 spin, whole file |
+| still poses | 0 at 5, 26, 47 |
+| loser reels | 5 hurt, 0 |
+| short start | 5 hurt, 14 |
+| loser falls | 5 hurt (down, wings folded), 45 |
 
 Zapdos's own faint (file 4) and its file 3 leave the room, so they are not
 used.
@@ -91,18 +91,18 @@ used.
 ## What was run (emulator, forced states)
 
 - Select screen, cursor on Rock Harden, player 1: R, L, Z, C-Up made player
-  1 Raikou at once with the text and Raikou's cry; C-Up again made it Zapdos
-  with Zapdos's cry; a third C-Up did nothing. Another button in between, or
-  a different C button, did not give Zapdos. A slow second press (12 frames
-  each) did. Player 2's pad and other tiles did nothing.
-- Rounds with Raikou and Zapdos mixed, four Raikou and four Zapdos: the
+  1 Zapdos with the text and Zapdos's cry; a second C-Up did nothing.
+  C-Right after a new R, L, Z added player 2. A C button with no R, L, Z
+  before it, player 2's pad and other tiles did nothing.
+- A round with three Zapdos and one Pichu, and one with four Zapdos: the
   approved names showed, the rounds finished, "Play again" kept the same
   Pokemon without loading anything, and the next load from the select
-  screen had four Pichu and the whole pool free again. Free pool with rare
-  players: 0x81DA0 at the least (both kinds), 0xB2800 with four Zapdos.
+  screen had four Pichu and the whole pool free again (0xB5F60). Free pool
+  with four Zapdos: 0xB2800.
 - Odds set to "always": Mini-Game Champion with every Stadium 2 round
-  turned into this game (four rounds, different mixes of the two) played to
-  the end of the match; a Who's the best? match with this game.
+  turned into this game, three rounds of four Zapdos, played to the end of
+  the match and back to the menu. (Raikou and Zapdos together were also run
+  through Champion and a Who's the best? match before Raikou was dropped.)
 - RESET in the middle of a round with rare players: back to the menu, no
   override left, and the next round had four Pichu and the whole pool free.
 

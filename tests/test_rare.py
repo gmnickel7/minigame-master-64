@@ -116,16 +116,14 @@ class SelectOverride(unittest.TestCase):
 
     def test_one_row_per_rare_pokemon(self):
         src = (ROOT / "payload" / "src" / "s2" / "s2_rare.c").read_text()
-        rows = re.findall(r'\{(\w+), (\d+), (\w+), "([A-Z]+)"\}', src)
+        rows = re.findall(r'\{(\d+), (\d+), "([A-Z]+)"\}', src)
         self.assertEqual(
             rows,
             [
-                ("11", "124", "NO_TWICE", "JYNX"),
-                ("3", "97", "NO_TWICE", "HYPNO"),
-                ("0", "212", "NO_TWICE", "SCIZOR"),
-                # on Rock Harden: one C press Raikou, the same again Zapdos
-                ("19", "243", "S2_RARE_ZAPDOS", "RAIKOU"),
-                ("NO_CURSOR", "145", "NO_TWICE", "ZAPDOS"),
+                ("11", "124", "JYNX"),
+                ("3", "97", "HYPNO"),
+                ("0", "212", "SCIZOR"),
+                ("19", "145", "ZAPDOS"),
             ],
         )
         letters = len(re.findall(r"/\* [A-Z1-4] \*/", src))

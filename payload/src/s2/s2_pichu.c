@@ -1,6 +1,6 @@
 /*
- * Pichu's Power Plant (module 0x866): a player is Raikou or Zapdos instead
- * of Pichu, one time in fifty.  Original code for this project;
+ * Pichu's Power Plant (module 0x866): a player is Zapdos instead of Pichu,
+ * one time in fifty.  Original code for this project;
  * docs/findings/rare_pichu.md has the evidence.
  *
  * The game gives every player one of two mini-game models, by the species
@@ -25,8 +25,8 @@
  *     players who are behind near the end   9 a loser reels   10 a short
  *     start   11 a loser falls over and stays down
  *
- * For those a rare Pokemon plays its own animation files: the winner
- * Raikou's leap or Zapdos's spin, a loser its flinch and then its faint.
+ * For those Zapdos plays its own animation files: the winner spins, a loser
+ * flinches and then drops to the floor with its wings folded.
  *
  * A species model has six animation files and no "turned" poses.  So a rare
  * Pokemon turns as a whole: every start of a body animation in the module
@@ -58,7 +58,7 @@
  */
 #include "s2.h"
 
-#define KINDS        2 /* 0 Raikou, 1 Zapdos */
+#define KINDS        1 /* 0 Zapdos (the code allows more) */
 #define PICHU_ANIMS  12
 #define ANIM_FILES   6
 #define POOL_RESERVE 0x40000 /* left to the game whatever happens */
@@ -90,26 +90,18 @@ extern u32 main_pool_get_available(void);
 extern void s2_minigame_set_humans(u8 *ctx, u32 mask);
 extern s32 s2_fragment_load_and_call(s32 a0, s32 a1, s32 a2, s32 a3, s32 a4);
 
-const u8 s2_pichu_species[KINDS] = {243, 145};
-
-/* One slot in s2_rare_odds[S2_RARE_RAIKOU] is rare; of those, one in this
- * many is Zapdos and the others are Raikou (2: an even split; 0: never
- * Zapdos; 1: always).  The override names the Pokemon itself. */
-u8 s2_pichu_zapdos_in = 2;
+const u8 s2_pichu_species[KINDS] = {145};
 
 /* The animation file (in the Pokemon's member of archive 7) for each of the
  * game's twelve animations, and the face track with it. */
 u8 s2_pichu_body[KINDS][PICHU_ANIMS] = {
-    {0, 0, 0, 0, 0, 4, 0, 0, 0, 5, 5, 3},
     {0, 0, 0, 0, 0, 2, 0, 0, 0, 5, 5, 5},
 };
 u8 s2_pichu_face[KINDS][PICHU_ANIMS] = {
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
 };
 /* The frame of the file at which each starts (see "Timing" above). */
 u8 s2_pichu_first[KINDS][PICHU_ANIMS] = {
-    {0, 0, 0, 0, 0, 0, 10, 25, 40, 5, 0, 105},
     {0, 0, 0, 0, 0, 0, 5, 26, 47, 0, 14, 45},
 };
 
@@ -133,22 +125,20 @@ static const u8 pichu_type[PICHU_ANIMS] = {1, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2};
 #define ROT(x, y, z) {x, y, z}
 s16 s2_pichu_turn[KINDS][PICHU_ANIMS][3] = {
     TURNS(ROT(0, 0x3000, 0), ROT(0x1000, 0, 0), ROT(0, -0x3000, 0), ROT(-0x1000, 0, 0)),
-    TURNS(ROT(0, 0x3000, 0), ROT(0x1000, 0, 0), ROT(0, -0x3000, 0), ROT(-0x1000, 0, 0)),
 };
 
 /* The Pokemon's own scale (16.16), in place of its model's 0.1. */
 #define TREE_SCALE_AT 0x18
 #define TREE_SCALE_OP 0x1C000000u
-u32 s2_pichu_scale[KINDS] = {0x00008000, 0x00005800};
+u32 s2_pichu_scale[KINDS] = {0x00005800};
 /* An object that shows the Pokemon is raised by this much of its own
  * height scale (Zapdos hovers; its model's origin is the ground), and on
  * the instruction screen, where the object is not one of the players' own,
  * it is first made this much smaller. */
 u8 s2_pichu_lift[KINDS][PICHU_ANIMS] = {
-    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {115, 115, 115, 115, 115, 80, 115, 115, 115, 115, 115, 35},
 };
-float s2_pichu_portrait[KINDS] = {1.0f, 0.7f};
+float s2_pichu_portrait[KINDS] = {0.7f};
 
 /* Names.  The instruction screen names each player's Pokemon by species
  * and slot (Pichu: PICHUP, PICHUR, PIKCHO, PICHEPS); the game keeps the
@@ -156,7 +146,6 @@ float s2_pichu_portrait[KINDS] = {1.0f, 0.7f};
 #define PICHU_NAMES 0x86607334 /* char *[4], module 0x866's link address */
 #define NAME_SIZE   12
 const char s2_pichu_name[KINDS][4][NAME_SIZE] = {
-    {"HAIKOU", "RAIKOOL", "RAIKOUGAR", "RAIKUDOS"},
     {"ZAPDOZE", "ZAPDOJO", "KAZAPDOS", "ZAPDASH"},
 };
 
@@ -169,7 +158,7 @@ const char s2_pichu_name[KINDS][4][NAME_SIZE] = {
 #define PICHU_OBJ    0x168
 #define MODEL_ACCESS 0x2C /* the model file's header accessor */
 
-/* s2_pichu_kind[p]: 0 = the game's own Pokemon, 1 Raikou, 2 Zapdos, in the
+/* s2_pichu_kind[p]: 0 = the game's own Pokemon, 1 Zapdos, in the
  * round set up last (tests read it; "Play again" loads from it again). */
 u8 s2_pichu_kind[4];
 u32 s2_pichu_count; /* players shown as a rare Pokemon since power-on (tests) */
@@ -436,7 +425,7 @@ void s2_pichu_done(void) {
     s2_pichu_block[1] = 0;
 }
 
-/* Kind (0, 1) of player p in this load, or -1. */
+/* Kind (0 Zapdos) of player p in this load, or -1. */
 static s32 kind_of(s32 p) {
     s32 k = (s32)s2_pichu_kind[p & 3] - 1;
 
@@ -446,24 +435,13 @@ static s32 kind_of(s32 p) {
 /* Hook s2_pichu_setup: the launcher's call that hands the players their
  * Pokemon records before a round of this game. */
 void s2_pichu_setup(u8 *ctx, u32 mask) {
-    u8 raikou, zapdos, rolled;
+    u8 zapdos;
     s32 p;
 
     s2_minigame_set_humans(ctx, mask);
-    zapdos = s2_rare_take(S2_RARE_ZAPDOS);
-    raikou = s2_rare_take(S2_RARE_RAIKOU);
-    rolled = s2_rare_roll(S2_RARE_RAIKOU);
+    zapdos = s2_rare_roll(S2_RARE_ZAPDOS); /* the override, else 1 in 50 each */
     for (p = 0; p < 4; p++) {
-        u8 kind = 0;
-
-        if ((zapdos >> p) & 1) {
-            kind = 2;
-        } else if ((raikou >> p) & 1) {
-            kind = 1;
-        } else if ((rolled >> p) & 1) {
-            kind = s2_pichu_zapdos_in && s2_rare_random() % s2_pichu_zapdos_in == 0 ? 2 : 1;
-        }
-        s2_pichu_kind[p] = kind;
+        s2_pichu_kind[p] = (zapdos >> p) & 1;
     }
 }
 

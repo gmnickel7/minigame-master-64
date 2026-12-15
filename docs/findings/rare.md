@@ -39,7 +39,7 @@ Shared code is in `payload/src/s2/s2_rare.c`, Jynx in
    `s2_rare_take(index)` and a roll of its own).
 4. Pick hook slots after the last one taken in `payload/src/s2/entry.S`
    (taken: +0x130..+0x150 Jynx and the override, +0x160 Scizor,
-   +0x168..+0x190 Raikou and Zapdos) and keep big model data in `RARE_ARENA`
+   +0x168..+0x190 Zapdos) and keep big model data in `RARE_ARENA`
    only while its game runs, or in the game's own pool when it has room
    (`rare_pichu.md`).
 
@@ -54,8 +54,7 @@ or C-Left for player 1, 2, 3 or 4.
 | Jynx | Streaming Stampede | Eager Eevee |
 | Hypno | Snore War | Furret's Frolic |
 | Scizor | Clear Cut Challenge | Gutsy Golbat |
-| Raikou | Pichu's Power Plant | Rock Harden |
-| Zapdos | Pichu's Power Plant | Rock Harden, the same C button twice |
+| Zapdos | Pichu's Power Plant | Rock Harden |
 
 - Only the order of new presses counts. Buttons may be held for any number
   of frames and may overlap; any other new press starts over.
@@ -63,9 +62,6 @@ or C-Left for player 1, 2, 3 or 4.
   Pokemon's cry plays.
 - An override that was not used is forgotten when the select screen comes up
   again.
-- On Rock Harden one C press makes that player Raikou at once. If the very
-  next new press is the same C button, the player is Zapdos instead (a row's
-  `twice` field in `rare_rows[]`); any other press ends that chance.
 - Hooks: the menu fragment's end-of-frame call (menu + 0xBC4) and a call in
   its exit code (menu + 0x1588). Emulator: R, L (while R is still down), Z,
   C-Right on Eager Eevee showed the text and made player 2 a Jynx in the

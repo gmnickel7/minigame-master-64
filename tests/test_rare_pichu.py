@@ -1,4 +1,4 @@
-"""Rare Raikou and Zapdos in Pichu's Power Plant (payload/src/s2/s2_pichu.c,
+"""Rare Zapdos in Pichu's Power Plant (payload/src/s2/s2_pichu.c,
 tables/s2_pichu_hooks.json), without an emulator."""
 
 import json
@@ -15,7 +15,7 @@ from .test_s2_payload import _need_compiler
 ROOT = Path(__file__).resolve().parent.parent
 PLANT_ROM = 0x299920  # module 0x866
 PLANT_END = 0x2A24E0
-SPECIES = (243, 145)  # Raikou, Zapdos
+SPECIES = (145,)  # Zapdos
 SLOT = {
     "s2_pichu_setup": 0x168,
     "s2_pichu_load": 0x170,
@@ -123,10 +123,6 @@ class Files(unittest.TestCase):
         self.assertEqual(
             names,
             [
-                "HAIKOU",
-                "RAIKOOL",
-                "RAIKOUGAR",
-                "RAIKUDOS",
                 "ZAPDOZE",
                 "ZAPDOJO",
                 "KAZAPDOS",
@@ -138,14 +134,14 @@ class Files(unittest.TestCase):
 
 
 class Odds(unittest.TestCase):
-    def test_ships_with_one_in_fifty_split_evenly(self):
+    def test_ships_with_one_in_fifty_and_nothing_forced(self):
         _need_compiler()
         blob = s2_payload.build()
         at = blob.symbols["s2_rare_odds"] - s2_payload.S2_PAYLOAD_BASE
-        # Jynx, Hypno, Scizor, then Raikou's entry rolls for both; Zapdos has none of its own
-        self.assertEqual(blob.data[at : at + 5], bytes([20, 20, 20, 50, 0]))
-        at = blob.symbols["s2_pichu_zapdos_in"] - s2_payload.S2_PAYLOAD_BASE
-        self.assertEqual(blob.data[at], 2)
+        # Jynx, Hypno, Scizor one in 20; Zapdos one in 50 (S2_RARE_* order)
+        self.assertEqual(blob.data[at : at + 4], bytes([20, 20, 20, 50]))
+        at = blob.symbols["s2_rare_force"] - s2_payload.S2_PAYLOAD_BASE
+        self.assertTrue(at + 4 > len(blob.data) or blob.data[at : at + 4] == bytes(4))
 
 
 if __name__ == "__main__":
