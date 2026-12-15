@@ -9,55 +9,7 @@ mini-games mixed together, and never see a game switch.
 
 You make the ROM yourself, from your own copies of the two games, with the free
 **Minigame Master 64 Patcher** for Windows. Nothing from the games is shared
-here, and the finished ROM stays on your computer.
-
-## What you need
-
-- A copy of **Pokémon Stadium (USA), version 1.0** (also called Rev 0).
-- A copy of **Pokémon Stadium 2 (USA)**.
-- A PC with Windows 10 or 11 for the patcher (see [other systems](#other-systems)).
-- To play: an N64 emulator with the **Expansion Pak (8 MB) turned on**, or a flash
-  cart in a console that has an Expansion Pak.
-
-The ROM files can be `.z64`, `.v64` or `.n64`. The patcher recognises them by their
-contents, not by their names.
-
-> Pokémon Stadium **version 1.2** (Rev 2) is not supported yet. Only version 1.0
-> works.
-
-## Make the ROM
-
-1. **Download the patcher.** Open the
-   [Patcher app runs](https://github.com/gmnickel7/minigame-master-64/actions/workflows/patcher.yml),
-   click the newest green run, and under **Artifacts** download
-   **Minigame Master 64 Patcher**. (GitHub asks you to sign in to download
-   artifacts.) Unzip it to get `Minigame Master 64 Patcher.exe`. It is one file and
-   needs no installation.
-2. **Open it.** Windows may say "Windows protected your PC" because the app is
-   not code-signed. Choose **More info**, then **Run anyway**.
-3. **Add your two ROMs.** Drop the files on the window or use **Choose…**. Each
-   card shows a green check when the file is a good dump. A file dropped on the
-   wrong card moves to the right one, and a card says what is wrong with a file it
-   refuses.
-4. **Click BUILD ROM.** It takes a few seconds and writes `Minigame Master 64.z64`
-   next to your Stadium 2 ROM. **Change…** picks another place.
-
-![The patcher before any ROM is chosen](docs/images/patcher-empty.png)
-![Both ROMs verified, ready to build](docs/images/patcher-ready.png)
-![The finished build](docs/images/patcher-done.png)
-
-The same ROMs always give the same output, byte for byte, so the ROM's SHA-1
-shown when the build finishes is the same on every computer. Nothing from the
-games is included in the app.
-
-More about the patcher, including a no-window mode and how to save a report if
-something goes wrong, is in [docs/patcher-app.md](docs/patcher-app.md).
-
-### Other systems
-
-The patcher is a Windows app. On macOS or Linux you can run the builder from the
-command line instead (Python 3.10 or newer, and a MIPS cross-compiler). See the
-[developer notes](docs/developer.md#build).
+here, and the finished ROM stays on your computer. Jump to [Make the ROM](#make-the-rom).
 
 ## What you get
 
@@ -129,6 +81,53 @@ questions, the default) or **Gen 1 Quiz** (new questions and pictures about the
   been run on ares, which models the console closely, but **not yet on real
   hardware**. Details are in [docs/findings/hardware.md](docs/findings/hardware.md).
 - **Not included:** Transfer Pak features.
+
+## What you need
+
+- A copy of **Pokémon Stadium (USA), version 1.0** (also called Rev 0).
+- A copy of **Pokémon Stadium 2 (USA)**.
+- A PC with Windows 10 or 11 for the patcher (see [other systems](#other-systems)).
+- To play: an N64 emulator with the **Expansion Pak (8 MB) turned on**, or a flash
+  cart in a console that has an Expansion Pak.
+
+The ROM files can be `.z64`, `.v64` or `.n64`. The patcher recognises them by their
+contents, not by their names.
+
+> Pokémon Stadium **version 1.2** (Rev 2) is not supported yet. Only version 1.0
+> works.
+
+## Make the ROM
+
+1. **Download the patcher.** Open the
+   [Patcher app runs](https://github.com/gmnickel7/minigame-master-64/actions/workflows/patcher.yml),
+   click the newest green run, and under **Artifacts** download
+   **Minigame Master 64 Patcher**. (GitHub asks you to sign in to download
+   artifacts.) Unzip it to get `Minigame Master 64 Patcher.exe`. It is one file and
+   needs no installation.
+2. **Open it.** Windows may say "Windows protected your PC" because the app is
+   not code-signed. Choose **More info**, then **Run anyway**.
+3. **Add your two ROMs.** Drop the files on the window or use **Choose…**. Each
+   card shows a green check when the file is a good dump. A file dropped on the
+   wrong card moves to the right one, and a card says what is wrong with a file it
+   refuses.
+4. **Click BUILD ROM.** It takes a few seconds and writes `Minigame Master 64.z64`
+   next to your Stadium 2 ROM. **Change…** picks another place.
+
+![The patcher before any ROM is chosen](docs/images/patcher-empty.png)
+![Both ROMs verified, ready to build](docs/images/patcher-ready.png)
+
+The same ROMs always give the same output, byte for byte, so the ROM's SHA-1
+shown when the build finishes is the same on every computer. Nothing from the
+games is included in the app.
+
+More about the patcher, including a no-window mode and how to save a report if
+something goes wrong, is in [docs/patcher-app.md](docs/patcher-app.md).
+
+### Other systems
+
+The patcher is a Windows app. On macOS or Linux you can run the builder from the
+command line instead (Python 3.10 or newer, and a MIPS cross-compiler). See the
+[developer notes](docs/developer.md#build).
 
 ## Questions
 
