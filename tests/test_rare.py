@@ -1,12 +1,15 @@
 """Rare Hypno in Snore War (builder/rare.py, payload/src/s1/s1_rare.c)."""
 
 import json
+import re
 import struct
 import unittest
 from pathlib import Path
 
 from builder import fit, hooks, rare
 from tests.support import get_rom
+
+ROOT = Path(__file__).resolve().parent.parent
 
 TABLES = Path(__file__).resolve().parent.parent / "tables"
 SNORE_ROM = (0x134680, 0x138F20)  # module 0x864
@@ -87,3 +90,35 @@ class WithRom(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SelectOverride(unittest.TestCase):
+    """The select-screen override's two menu hooks and their payload slots."""
+
+    def setUp(self):
+        self.hooks = json.loads((ROOT / "tables" / "s2_rare_hooks.json").read_text())["hooks"]
+
+    def test_hooks_point_at_payload_slots(self):
+        entry = (ROOT / "payload" / "src" / "s2" / "entry.S").read_text()
+        want = {
+            "rare_menu_frame": ("0x807F5148", "s2_rare_menu_frame"),
+            "rare_menu_exit": ("0x807F5150", "s2_rare_menu_exit"),
+        }
+        self.assertEqual({h["name"] for h in self.hooks}, set(want))
+        for h in self.hooks:
+            target, symbol = want[h["name"]]
+            self.assertEqual(h["replace"], ["jal " + target])
+            # menu fragment: module 0x87E at ROM 0x303970, code up to its relocation table
+            self.assertTrue(0x303970 <= int(h["rom_offset"], 16) < 0x303970 + 0x1B9C0)
+            slot = re.search(r"j\s+%s\s+/\* \+0x(\w+)" % symbol, entry)
+            self.assertIsNotNone(slot, symbol)
+            self.assertEqual(0x807F5000 + int(slot.group(1), 16), int(target, 16))
+
+    def test_one_row_per_rare_pokemon(self):
+        src = (ROOT / "payload" / "src" / "s2" / "s2_rare.c").read_text()
+        rows = re.findall(r'\{(\d+), (\d+), "([A-Z]+)"\}', src)
+        self.assertEqual(
+            rows, [("11", "124", "JYNX"), ("3", "97", "HYPNO"), ("0", "212", "SCIZOR")]
+        )
+        letters = len(re.findall(r"/\* [A-Z1-4] \*/", src))
+        self.assertEqual(letters, 30)  # A-Z and 1-4: every character a line can hold

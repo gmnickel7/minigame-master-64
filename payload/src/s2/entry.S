@@ -92,6 +92,11 @@ s2_menu_help:                         /* +0xC8 */
     .org    0x128
     j       s2_cer_lookup            /* +0x128 hook s2_cer_lookup           */
      nop
+    .org    0x148
+    j       s2_rare_menu_frame       /* +0x148 hook rare_menu_frame         */
+     nop
+    j       s2_rare_menu_exit        /* +0x150 hook rare_menu_exit          */
+     nop
 
     .text
 
