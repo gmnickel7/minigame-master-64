@@ -73,7 +73,14 @@ The game is module 0x869 (ROM 0x2CD3B0, linked at 0x86900000).
   2 cheering (start of a question, right answer, booth rises), 3 wrong
   answer. Jynx's files for them are 0, 5, 2, 5: 0 is her looping stance
   (the header's first word is 1; the others are 2, play once), 2 is the kiss,
-  5 a flinch. Files 4 and 6 swing outside the booth and are not used.
+  5 a slap. Files 4 and 6 swing outside the booth and are not used.
+- The game goes back to animation 0 after 2 or 3 only if that one has ended
+  while the answer is still shown, about 77 animation frames (emulator: a
+  76-frame one was restarted in the last frames, a 92-frame one never, and
+  it stayed on its last frame through the next question). The game's own
+  run 19 to 50 frames. Jynx's are cut to 60 played frames in the loaded
+  copy. Emulator, two questions: every Jynx is back on animation 0 within
+  125 frames of the answer.
 - A node tree begins with the model's own scale (command 0x1C at tree +
   0x18). Mini-game models say 1.0 and the game scales its objects (1/15 on
   the instruction screen, 0.075 in the booth); Jynx's says 0.1. It is
