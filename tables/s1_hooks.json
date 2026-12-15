@@ -105,6 +105,46 @@
       "rom_offset": "0x136A2C",
       "expect": ["0x0C006746", "0x240400C3"],
       "replace": ["jal s1_snore_post", "keep"]
+    },
+    {
+      "name": "s1_snore_frame_sleep",
+      "what": "Snore War per-frame animation code: body animation back to frame 24 (the asleep animation repeats from there). Goes through s1_snore_frame, which leaves the jump out for a Hypno seat (its stand-in animation stops on its last frame by itself) and does exactly the original call for Drowzee",
+      "confirmed": "D: func_864002F8 in pret/pokestadium; R: disassembly; E: forced seats in the emulator",
+      "rom_offset": "0x134BB8",
+      "expect": ["0x0C005D19", "0x24050018"],
+      "replace": ["jal s1_snore_frame", "keep"]
+    },
+    {
+      "name": "s1_snore_face_sleep",
+      "what": "Snore War per-frame animation code: face animation back to frame 24. Goes through s1_snore_face_frame, which leaves the jump out for a Hypno seat (its stand-in animation stops on its last frame by itself) and does exactly the original call for Drowzee",
+      "confirmed": "D: func_864002F8 in pret/pokestadium; R: disassembly; E: forced seats in the emulator",
+      "rom_offset": "0x134BC8",
+      "expect": ["0x0C005E01", "0x24840028"],
+      "replace": ["jal s1_snore_face_frame", "keep"]
+    },
+    {
+      "name": "s1_snore_frame_win",
+      "what": "Snore War per-frame animation code: body animation back to frame 119 (the winner's animation repeats from there). Goes through s1_snore_frame, which leaves the jump out for a Hypno seat (its stand-in animation stops on its last frame by itself) and does exactly the original call for Drowzee",
+      "confirmed": "D: func_864002F8 in pret/pokestadium; R: disassembly; E: forced seats in the emulator",
+      "rom_offset": "0x134BE4",
+      "expect": ["0x0C005D19", "0x24050077"],
+      "replace": ["jal s1_snore_frame", "keep"]
+    },
+    {
+      "name": "s1_snore_face_win",
+      "what": "Snore War per-frame animation code: face animation back to frame 119. Goes through s1_snore_face_frame, which leaves the jump out for a Hypno seat (its stand-in animation stops on its last frame by itself) and does exactly the original call for Drowzee",
+      "confirmed": "D: func_864002F8 in pret/pokestadium; R: disassembly; E: forced seats in the emulator",
+      "rom_offset": "0x134BF4",
+      "expect": ["0x0C005E01", "0x24840028"],
+      "replace": ["jal s1_snore_face_frame", "keep"]
+    },
+    {
+      "name": "s1_snore_gfx",
+      "what": "Snore War 'Z' bubble code: the display list allocation at the top of each seat's turn goes through s1_snore_gfx, which first copies a Hypno seat's head mark over the first mark of its model (the point the bubble is drawn at), then makes the original call",
+      "confirmed": "D: func_86400860 in pret/pokestadium; R: disassembly; E: forced seats in the emulator",
+      "rom_offset": "0x134F78",
+      "expect": ["0x0C0017D7", "0x24040080"],
+      "replace": ["jal s1_snore_gfx", "keep"]
     }
   ]
 }
