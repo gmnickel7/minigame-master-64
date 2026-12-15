@@ -78,6 +78,12 @@ extern void *s2_resolve_fragment_ptr(void *p); /* link address -> where it is lo
  * of the game's animations: 0 waiting, 1 the booth sinks (lost), 2 cheering
  * (right answer, booth rises), 3 wrong answer. */
 u8 s2_jynx_anim_file[STAMPEDE_ANIMS] = {0, 5, 2, 5};
+/* The game goes back to the waiting animation only if the other one has
+ * ended while the answer is still being shown (about 77 animation frames;
+ * its own run 19 to 50).  Jynx's are longer and would stay frozen on their
+ * last frame through the next question, so each is cut to this many frames
+ * (0: as it is).  Cheering starts at frame 11. */
+u8 s2_jynx_anim_frames[STAMPEDE_ANIMS] = {0, 60, 71, 60};
 
 /* Jynx's own scale (16.16), in place of her model's 0.1. */
 #define TREE_SCALE_AT 0x18
@@ -234,6 +240,11 @@ static s32 load_files(void) {
     tree[TREE_SCALE_AT / 4 + 2] = s2_jynx_scale;
     tree[TREE_SCALE_AT / 4 + 3] = s2_jynx_scale;
     for (i = 0; i < STAMPEDE_ANIMS; i++) {
+        u16 *frames = (u16 *)(jynx_anim[s2_jynx_anim_file[i]] + 0xA);
+
+        if (s2_jynx_anim_frames[i] && *frames > s2_jynx_anim_frames[i]) {
+            *frames = s2_jynx_anim_frames[i];
+        }
         body[i] = (u32)jynx_anim[s2_jynx_anim_file[i]];
     }
     hdr[4] = STAMPEDE_ANIMS;
