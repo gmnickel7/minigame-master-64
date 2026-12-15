@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import json
 import math
+import os
 import queue
 import subprocess
 import sys
@@ -957,7 +958,10 @@ class PatcherApp:
         path = Path(self.result.path)
         try:
             if sys.platform == "win32":
-                subprocess.Popen(["explorer", "/select,", str(path)])
+                # Full path: a bare "explorer" is searched for in the app's own
+                # folder first (often Downloads), where any explorer.exe would run.
+                windir = os.environ.get("SYSTEMROOT") or r"C:\Windows"
+                subprocess.Popen([os.path.join(windir, "explorer.exe"), "/select,", str(path)])
             elif sys.platform == "darwin":
                 subprocess.Popen(["open", "-R", str(path)])
             else:

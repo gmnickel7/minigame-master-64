@@ -30,8 +30,10 @@ jobs:
   payloads:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.12"
       - name: Install the MIPS compiler
@@ -40,7 +42,7 @@ jobs:
         run: python tools/prebuild_payloads.py --out dist/payloads
       - name: Patcher tests (no ROMs)
         run: python -m unittest tests.test_patcher -v
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: payloads
           path: dist/payloads
@@ -50,23 +52,32 @@ jobs:
     needs: payloads
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.12"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with:
           name: payloads
           path: dist/payloads
       # Compile PyInstaller's launcher (bootloader) here instead of using the
       # stock prebuilt one: antivirus heuristics flag the stock launcher because
       # malware reuses it.  The step fails if the launcher did not change.
+      # Every package is pinned by version and SHA-256, so what goes into the
+      # .exe cannot change without a commit here.
       - name: Install PyInstaller (launcher compiled from source)
         shell: pwsh
+        env:
+          PYI_VERSION: "6.22.3"
+          PYI_SHA256: "05eb2f5615503e72939a7224d68b4aff572c6b0438ee4a17d0a4b481f399362d"
         run: |
-          python -m pip install --upgrade pip wheel setuptools
-          python -m pip download --no-binary :all: --no-deps --no-cache-dir "pyinstaller>=6.10,<7" -d pyi-src
+          python -m pip install --no-cache-dir --require-hashes -r packaging/build-requirements.txt
+          python -m pip download --no-binary :all: --no-deps --no-cache-dir "pyinstaller==$env:PYI_VERSION" -d pyi-src
           $tar = Get-ChildItem pyi-src\pyinstaller-*.tar.gz | Select-Object -First 1
+          $hash = (Get-FileHash $tar.FullName -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne $env:PYI_SHA256) { throw "PyInstaller source hash $hash does not match the pinned one" }
           tar -xzf $tar.FullName -C pyi-src
           $src = Get-ChildItem pyi-src -Directory | Where-Object Name -like "pyinstaller-*" | Select-Object -First 1
           $stock = Get-FileHash (Join-Path $src.FullName "PyInstaller\bootloader\Windows-64bit-intel\runw.exe") -ErrorAction SilentlyContinue
@@ -79,7 +90,7 @@ jobs:
           "stock runw.exe: $($stock.Hash)"
           "built runw.exe: $($built.Hash)"
           if ($stock -and $stock.Hash -eq $built.Hash) { throw "launcher was not rebuilt" }
-          python -m pip install --no-cache-dir $src.FullName
+          python -m pip install --no-cache-dir --no-deps --no-build-isolation $src.FullName
       - name: Bundle
         run: pyinstaller --noconfirm packaging/patcher.spec
       - name: Self-test the .exe
@@ -113,7 +124,7 @@ jobs:
           }
           "MpCmdRun exit code: $code (0 = no threat, 2 = threat found or scan failed)"
           if ($code -ne 0) { throw "Defender flags the .exe, or the scan did not run" }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: Minigame Master 64 Patcher
           path: dist/Minigame Master 64 Patcher.exe

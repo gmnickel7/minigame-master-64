@@ -1,0 +1,12 @@
+# Keeps the pinned GitHub Actions (commit SHAs) and the hash-pinned build
+# packages in packaging/build-requirements.txt up to date with pull requests.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: pip
+    directory: /packaging
+    schedule:
+      interval: monthly
