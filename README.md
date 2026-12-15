@@ -56,12 +56,10 @@ contents, not by their names.
 
 ## Make the ROM
 
-1. **Download the patcher.** Open the
-   [Patcher app runs](https://github.com/gmnickel7/minigame-master-64/actions/workflows/patcher.yml),
-   click the newest green run, and under **Artifacts** download
-   **Minigame Master 64 Patcher**. (GitHub asks you to sign in to download
-   artifacts.) Unzip it to get `Minigame Master 64 Patcher.exe`. It is one file and
-   needs no installation.
+1. **Download the patcher:**
+   [Minigame-Master-64-Patcher.exe](https://github.com/gmnickel7/minigame-master-64/releases/latest/download/Minigame-Master-64-Patcher.exe)
+   (from the [latest release](https://github.com/gmnickel7/minigame-master-64/releases/latest)).
+   It is one file and needs no installation.
 2. **Open it.** Windows may say "Windows protected your PC" because the app is
    not code-signed. Choose **More info**, then **Run anyway**.
 3. **Add your two ROMs.** Drop the files on the window or use **Choose…**. Each

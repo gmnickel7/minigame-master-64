@@ -70,6 +70,12 @@ From source: `python -m patcher` opens the window (needs Python with Tk), and
 - **CI:** `.github/workflows/patcher.yml` runs on changes to the app, the
   builder, the payloads or the tables. The Windows job runs the .exe's
   self-test and uploads it as the artifact "Minigame Master 64 Patcher".
+- **Releases:** when the workflow runs on main and there is no release yet for
+  the number in `patcher/VERSION`, it publishes one (tag `v<VERSION>`) with the
+  .exe attached as `Minigame-Master-64-Patcher.exe`, after the self-test and
+  Defender scan pass. To ship a new version, bump `patcher/VERSION` in the PR.
+  The README links to `releases/latest/download/Minigame-Master-64-Patcher.exe`,
+  so the link always gives the newest release.
 - **Safety:** the ROM is written to `<name>.part`, re-read and checked against
   the build's SHA-1, then renamed, so a failed build never leaves a broken
   file. The app refuses to overwrite an input ROM and asks before replacing an
