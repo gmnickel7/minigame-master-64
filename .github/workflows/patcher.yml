@@ -42,7 +42,7 @@ jobs:
         run: python tools/prebuild_payloads.py --out dist/payloads
       - name: Patcher tests (no ROMs)
         run: python -m unittest tests.test_patcher -v
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: payloads
           path: dist/payloads
@@ -124,7 +124,7 @@ jobs:
           }
           "MpCmdRun exit code: $code (0 = no threat, 2 = threat found or scan failed)"
           if ($code -ne 0) { throw "Defender flags the .exe, or the scan did not run" }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: Minigame Master 64 Patcher
           path: dist/Minigame Master 64 Patcher.exe
