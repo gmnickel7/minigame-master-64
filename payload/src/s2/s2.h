@@ -46,6 +46,8 @@
 #define NEXT_WHOS_THE_BEST 191 /* menu-ui hand-off: WHO'S THE BEST? picked  */
 #define S2_NATIVE_GAMES    12
 #define FOREIGN_FIRST      12 /* 12..20 = Stadium 1 games, see s2_host.c   */
+#define FOREIGN_SNORE_WAR  (FOREIGN_FIRST + 3)
+#define S2_SPECIES_HYPNO   97 /* cb->character value: this seat is Hypno   */
 #define FOREIGN_COUNT      9
 
 /* Tie-break quiz header: text bank 57, entry 617 + game id. */
@@ -66,6 +68,13 @@
  * Stadium 1's own Kids Club mode variable (D_8780FA2A) to start in. */
 #define CB_S1_MODE_PICK_A_GAME   0
 #define CB_S1_MODE_WHOS_THE_BEST 1
+
+/* Rare Pokemon (s2_rare.c): index of each, and the odds of one slot. */
+#define S2_RARE_JYNX   0 /* Streaming Stampede: Jynx for Cleffa or Igglybuff */
+#define S2_RARE_HYPNO  1 /* Snore War (Stadium 1): the host passes the override on */
+#define S2_RARE_SCIZOR 2 /* Clear Cut Challenge */
+#define S2_RARE_COUNT  3
+#define S2_RARE_ODDS   20
 
 #ifndef _ASM
 
@@ -96,6 +105,14 @@ extern s32 s2_audio_flush(void);   /* hand queued audio commands to the audio th
 extern void s2_sound_play(u32 id); /* the engine's play-sound wrapper (0x80027EE0) */
 #define S2_SOUND_SFX_START 0x0FFF  /* special id: start the sound-effect sequence  */
 #define S2_GUEST_EXIT_WAIT 10      /* fields slept after the launcher's own fade-out */
+
+/* Rare Pokemon (s2_rare.c). */
+u8 s2_rare_take(s32 which);
+u8 s2_rare_roll(s32 which);
+extern u8 s2_rare_odds[];
+extern u8 s2_rare_force[];
+s32 s2_rare_menu_frame(void);
+void s2_rare_menu_exit(void);
 
 void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr);
 void s2_host_whos_the_best(u8 *ctx, s32 *next_ptr);

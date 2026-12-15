@@ -1,0 +1,32 @@
+{
+ "note": "Stadium 2 (USA) mini-game menu fragment (module 0x87E, ROM 0x303970, linked at 0x87E00000): the rare Pokemon override entered on the select screen (payload/src/s2/s2_rare.c). The targets are slots of the Stadium 2 payload's fixed jump table (payload/src/s2/entry.S). See docs/findings/rare.md.",
+ "rom": "s2",
+ "hooks": [
+  {
+   "name": "rare_menu_frame",
+   "what": "menu fragment + 0xBC4: the draw function's call of the engine's end of frame, func_80008648(), goes through payload slot +0x148: the payload reads player 1's buttons, draws its line of text while one is due, then calls the original. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
+   "confirmed": "E: docs/findings/rare.md",
+   "rom_offset": "0x304534",
+   "expect": [
+    "0x0C002192"
+   ],
+   "replace": [
+    "jal 0x807F5148"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "rare_menu_exit",
+   "what": "menu fragment + 0x1588: the fragment's exit code calls func_8004C398() (message system down) through payload slot +0x150: the payload first takes the cry player down if it had set it up, then calls the original",
+   "confirmed": "E: docs/findings/rare.md",
+   "rom_offset": "0x304EF8",
+   "expect": [
+    "0x0C0130E6"
+   ],
+   "replace": [
+    "jal 0x807F5150"
+   ],
+   "enabled": true
+  }
+ ]
+}

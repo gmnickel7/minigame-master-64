@@ -92,6 +92,21 @@ s2_menu_help:                         /* +0xC8 */
     .org    0x128
     j       s2_cer_lookup            /* +0x128 hook s2_cer_lookup           */
      nop
+    j       s2_jynx_load             /* +0x130 hooks s2_jynx_load_*: a1 = player */
+     move   $a1, $s2
+    j       s2_jynx_model            /* +0x138 hooks s2_jynx_model_*: a3 = player */
+     move   $a3, $s2
+    j       s2_jynx_portrait         /* +0x140 hook s2_jynx_portrait: a2 = player */
+     move   $a2, $s2
+    .org    0x148
+    j       s2_rare_menu_frame       /* +0x148 hook rare_menu_frame         */
+     nop
+    j       s2_rare_menu_exit        /* +0x150 hook rare_menu_exit          */
+     nop
+    .org    0x160
+    j       s2_scizor_setup          /* +0x160 hook s2_scizor_setup
+                                                (tables/s2_scizor_hooks.json) */
+     nop
 
     .text
 

@@ -455,6 +455,8 @@ static s32 s1_wtb_selector(s32 id, u32 rom_start, u32 rom_end, s32 code, s32 las
 s32 s1_selector_hook(s32 id, u32 rom_start, u32 rom_end, s32 code, s32 last) {
     volatile ControlBlock *cb = gControlBlock;
 
+    gS1Vars->rare_decided = 0; /* a new pick: the rare Pokemon are decided again */
+
     if (s1_is_wtb_mode()) {
         return s1_wtb_selector(id, rom_start, rom_end, code, last);
     }
