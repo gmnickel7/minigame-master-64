@@ -92,6 +92,10 @@ s2_menu_help:                         /* +0xC8 */
     .org    0x128
     j       s2_cer_lookup            /* +0x128 hook s2_cer_lookup           */
      nop
+    .org    0x160
+    j       s2_scizor_setup          /* +0x160 hook s2_scizor_setup
+                                                (tables/s2_scizor_hooks.json) */
+     nop
 
     .text
 
