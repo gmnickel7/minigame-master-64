@@ -13,6 +13,10 @@
  *   0x80400000  parked image of the host engine (while a guest runs);
  *               at most 0x3A0000 bytes: the host's read-only code is not
  *               parked, it is read from the cartridge again on resume
+ *   0x807A0000  Stadium 1's select screen art and panels (s1.h), while
+ *               that screen is up
+ *   0x807C1000  a rare Pokemon's model and animations (RARE_ARENA), while
+ *               its mini-game runs
  *   0x807E0000  Stadium 1 cartridge extent table (RESIDENT_S1_EXTENTS:
  *               count, then {s1_start, s1_end, new_start} triples), read
  *               from ROM by the switcher each time it starts Stadium 1
@@ -69,7 +73,9 @@
 #define CONTROL_BLOCK_ADDR      0x807FE000 /* this structure                 */
 #define SWITCHER_STATE_ADDR     0x807FE100 /* private to the switcher        */
 #define PARK_BASE               0x80400000 /* parked image of the host       */
-#define PARK_LIMIT              0x807E0000
+#define PARK_LIMIT              0x807A0000 /* (Stadium 1's select screen uses up to RARE_ARENA) */
+#define RARE_ARENA              0x807C1000 /* a rare Pokemon's model, while its game runs */
+#define RARE_ARENA_END          0x807E0000
 #define RESIDENT_S1_EXTENTS     0x807E0000 /* u32 count, then count x 3 u32  */
 #define RESIDENT_S1_EXTENTS_MAX ((RESIDENT_BASE - RESIDENT_S1_EXTENTS - 4) / 12)
 #define RESIDENT_VARS           0x807FE100 /* cleared at console boot ...    */
