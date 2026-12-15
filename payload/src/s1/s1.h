@@ -248,10 +248,10 @@ typedef struct S1Vars {
     u32 orig_images[36]; /* the module's own picture table (Stadium 1's games)   */
     u32 orig_names[9];   /* the module's own name pointers                       */
     /* rare Hypno in Snore War (s1_rare.c): this round only */
-    u32 rare_mask;   /* bit i = seat i is Hypno                              */
-    u32 rare_tree;   /* Hypno's model tree, 0 = not loaded                   */
-    u32 rare_seat;   /* seats bound so far in the game's set-up              */
-    u32 rare_rounds; /* rounds with at least one Hypno (stats)               */
+    u32 rare_mask;    /* bit i = seat i is Hypno                              */
+    u32 rare_tree;    /* Hypno's model tree, 0 = not loaded                   */
+    u32 rare_seat;    /* seats bound so far in the game's set-up              */
+    u32 rare_decided; /* 1 = rare_mask stands for this pick (Play again keeps it) */
 } S1Vars;
 
 #define SEL_NONE 0xFFFFFFFFu

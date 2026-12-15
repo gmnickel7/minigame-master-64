@@ -30,7 +30,7 @@
  * A seat is Hypno when the host asked for it (cb->character[seat], set by
  * the select screen's test code) or on a 1 in 20 roll.  The roll uses the
  * CPU counter, not the game's random numbers, so the game plays exactly as
- * it would have.  Nothing is kept: the next round decides again.
+ * it would have.  Kept for "Play again" only: the next pick of the game decides again.
  *
  * Original code for this project.
  */
@@ -180,7 +180,9 @@ static int s1_hypno_remap(S1Model *m) {
 
 S1Model *s1_snore_load(s32 id) {
     S1Model *drowzee = func_80019D18(id);
-    u32 mask = s1_rare_roll();
+    /* Decided once per pick of the game: "Play again" on the end menu sets
+     * the game up again without a new pick and keeps the same seats. */
+    u32 mask = gS1Vars->rare_decided ? gS1Vars->rare_mask : s1_rare_roll();
 
     gS1Vars->rare_tree = 0;
     gS1Vars->rare_seat = 0;
@@ -194,7 +196,7 @@ S1Model *s1_snore_load(s32 id) {
         }
     }
     gS1Vars->rare_mask = mask;
-    gS1Vars->rare_rounds += mask != 0;
+    gS1Vars->rare_decided = 1;
     return drowzee;
 }
 
