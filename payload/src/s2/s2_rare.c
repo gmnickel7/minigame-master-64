@@ -103,21 +103,21 @@ struct rare_row {
 };
 
 static const struct rare_row rare_rows[S2_RARE_COUNT] = {
-    {7, 124, 0, "JYNX", ""},               /* on Streaming Stampede   */
-    {15, 97, 0, "HYPNO", ""},              /* on Snore War            */
-    {2, 212, 0, "SCIZOR", ""},             /* on Clear Cut Challenge  */
-    {5, 145, 0, "ZAPDOS", ""},             /* on Pichu's Power Plant  */
-    {0, 169, 0, "CROBAT", ""},             /* on Gutsy Golbat         */
-    {4, 202, 0, "WOBBUFFET", ""},          /* on Barrier Ball         */
-    {8, 251, 0, "CELEBI", ""},             /* on Tumbling Togepi      */
-    {10, 242, 0, "BLISSEY", ""},           /* on Egg Emergency        */
-    {11, 197, 196, "UMBREON", "ESPEON"},   /* on Eager Eevee          */
-    {12, 119, 0, "SEAKING", ""},           /* on Magikarp's Splash    */
-    {13, 36, 0, "CLEFABLE", ""},           /* on Clefairy Says        */
-    {14, 20, 0, "RATICATE", ""},           /* on Run, Rattata, Run    */
-    {16, 26, 101, "RAICHU", "ELECTRODE"},  /* on Thundering Dynamo    */
-    {19, 76, 0, "GOLEM", ""},              /* on Rock Harden          */
-    {20, 28, 0, "SANDSLASH", ""},          /* on Dig! Dig! Dig!       */
+    {7, 124, 0, "JYNX", ""},              /* on Streaming Stampede   */
+    {15, 97, 0, "HYPNO", ""},             /* on Snore War            */
+    {2, 212, 0, "SCIZOR", ""},            /* on Clear Cut Challenge  */
+    {5, 145, 0, "ZAPDOS", ""},            /* on Pichu's Power Plant  */
+    {0, 169, 0, "CROBAT", ""},            /* on Gutsy Golbat         */
+    {4, 202, 0, "WOBBUFFET", ""},         /* on Barrier Ball         */
+    {8, 251, 0, "CELEBI", ""},            /* on Tumbling Togepi      */
+    {10, 242, 0, "BLISSEY", ""},          /* on Egg Emergency        */
+    {11, 197, 196, "UMBREON", "ESPEON"},  /* on Eager Eevee          */
+    {12, 119, 0, "SEAKING", ""},          /* on Magikarp's Splash    */
+    {13, 36, 0, "CLEFABLE", ""},          /* on Clefairy Says        */
+    {14, 20, 0, "RATICATE", ""},          /* on Run, Rattata, Run    */
+    {16, 26, 101, "RAICHU", "ELECTRODE"}, /* on Thundering Dynamo    */
+    {19, 76, 0, "GOLEM", ""},             /* on Rock Harden          */
+    {20, 28, 0, "SANDSLASH", ""},         /* on Dig! Dig! Dig!       */
 };
 
 /* Engine and menu facts (Stadium 2 USA; docs/findings/rare.md). */

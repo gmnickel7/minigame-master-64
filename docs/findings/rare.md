@@ -39,7 +39,8 @@ Shared code is in `payload/src/s2/s2_rare.c`, Jynx in
    `s2_rare_take(index)` and a roll of its own).
 4. Pick hook slots after the last one taken in `payload/src/s2/entry.S`
    (taken: +0x130..+0x150 Jynx and the override, +0x160 Scizor,
-   +0x168..+0x190 Zapdos) and keep big model data in `RARE_ARENA`
+   +0x168..+0x190 Zapdos, +0x198..+0x1B8 the shared swap,
+   `rare_more.md`) and keep big model data in `RARE_ARENA`
    only while its game runs, or in the game's own pool when it has room
    (`rare_pichu.md`).
 
@@ -55,6 +56,19 @@ or C-Left for player 1, 2, 3 or 4.
 | Hypno | Snore War | Snore War |
 | Scizor | Clear Cut Challenge | Clear Cut Challenge |
 | Zapdos | Pichu's Power Plant | Pichu's Power Plant |
+| Crobat | Gutsy Golbat | Gutsy Golbat |
+| Wobbuffet | Barrier Ball | Barrier Ball |
+| Celebi | Tumbling Togepi | Tumbling Togepi |
+| Blissey | Egg Emergency | Egg Emergency |
+| Umbreon or Espeon | Eager Eevee | Eager Eevee |
+| Seaking | Magikarp's Splash | Magikarp's Splash |
+| Clefable | Clefairy Says | Clefairy Says |
+| Raticate | Run, Rattata, Run | Run, Rattata, Run |
+| Raichu or Electrode | Thundering Dynamo | Thundering Dynamo |
+| Golem | Rock Harden | Rock Harden |
+| Sandslash | Dig! Dig! Dig! | Dig! Dig! Dig! |
+
+The eleven added later are described in `rare_more.md`.
 
 - Only the order of new presses counts. Buttons may be held for any number
   of frames and may overlap; any other new press starts over.

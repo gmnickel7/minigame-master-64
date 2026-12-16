@@ -66,27 +66,27 @@ extern u32 s2_pichu_block[2];
 /* One Pokemon that can stand in for a game's own. */
 struct swap_kind {
     u8 species;
-    s8 point;     /* attachment point to keep first (keep_one_point), -1: all */
-    u8 model_kb;  /* room for the unpacked model file */
-    u8 portrait;  /* size on the instruction screen, percent of the game's */
-    u16 scale;    /* 8.8: the model's own scale in place of its 0.1 */
-    s16 lift;     /* added to the height of the model's root in every animation */
-    u8 anims;     /* body animations of the game's own model */
+    s8 point;         /* attachment point to keep first (keep_one_point), -1: all */
+    u8 model_kb;      /* room for the unpacked model file */
+    u8 portrait;      /* size on the instruction screen, percent of the game's */
+    u16 scale;        /* 8.8: the model's own scale in place of its 0.1 */
+    s16 lift;         /* added to the height of the model's root in every animation */
+    u8 anims;         /* body animations of the game's own model */
     const u8 *frames; /* per animation: length of the game's own, + 0x80 if it repeats */
-    const u8 *map;  /* per animation of the game: file, first frame, length (0: the game's) */
-    const s8 *pose; /* per animation: turn x, y, z (1/256 of a full turn), lift; or 0 */
+    const u8 *map;    /* per animation of the game: file, first frame, length (0: the game's) */
+    const s8 *pose;   /* per animation: turn x, y, z (1/256 of a full turn), lift; or 0 */
     char name[4][NAME_SIZE];
 };
 
 struct swap_game {
-    u32 rom;      /* the module's cartridge address: names the launcher's call */
-    u32 names;    /* link address of the instruction screen's four name pointers */
-    u32 objs;     /* link address and size of the players' own display objects, or 0 */
+    u32 rom;   /* the module's cartridge address: names the launcher's call */
+    u32 names; /* link address of the instruction screen's four name pointers */
+    u32 objs;  /* link address and size of the players' own display objects, or 0 */
     u16 obj_size;
-    u8 rare;      /* S2_RARE_* */
+    u8 rare; /* S2_RARE_* */
     u8 kinds;
-    u8 sites;     /* 2: the game has two models per player (kind 0, kind 1) */
-    u8 own_kb;    /* the pool must have this much left beside the block */
+    u8 sites;  /* 2: the game has two models per player (kind 0, kind 1) */
+    u8 own_kb; /* the pool must have this much left beside the block */
     struct swap_kind kind[KINDS_MAX];
 };
 
@@ -437,7 +437,8 @@ s32 s2_swap_run(s32 a0, s32 a1, s32 a2, s32 a3, s32 a4) {
             mask = s2_rare_roll(game->rare);
             for (p = 0; p < 4; p++) {
                 s2_swap_kind[p] =
-                    (mask >> p) & 1 ? 1 + (game->sites == 1 && game->kinds > 1 && ((coin >> p) & 1)) : 0;
+                    (mask >> p) & 1 ? 1 + (game->sites == 1 && game->kinds > 1 && ((coin >> p) & 1))
+                                    : 0;
             }
         }
     }

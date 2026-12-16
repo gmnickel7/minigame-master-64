@@ -41,7 +41,9 @@ class Constants(unittest.TestCase):
             for seat in range(4):
                 hits[seat] += mask >> seat & 1
         for seat in range(4):
-            self.assertAlmostEqual(hits[seat] / n, 1 / rare.CONSTANTS["S1_RARE_ODDS"], delta=0.003, msg=seat)
+            self.assertAlmostEqual(
+                hits[seat] / n, 1 / rare.CONSTANTS["S1_RARE_ODDS"], delta=0.003, msg=seat
+            )
 
 
 class Tables(unittest.TestCase):

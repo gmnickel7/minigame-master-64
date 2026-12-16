@@ -75,11 +75,11 @@
 #define S2_RARE_SCIZOR      2 /* Clear Cut Challenge */
 #define S2_RARE_ZAPDOS      3 /* Pichu's Power Plant: Zapdos for Pichu */
 /* s2_swap.c */
-#define S2_RARE_CROBAT      4  /* Gutsy Golbat */
-#define S2_RARE_WOBBUFFET   5  /* Barrier Ball */
-#define S2_RARE_CELEBI      6  /* Tumbling Togepi */
-#define S2_RARE_BLISSEY     7  /* Egg Emergency */
-#define S2_RARE_EEVEE       8  /* Eager Eevee: Umbreon or Espeon */
+#define S2_RARE_CROBAT      4 /* Gutsy Golbat */
+#define S2_RARE_WOBBUFFET   5 /* Barrier Ball */
+#define S2_RARE_CELEBI      6 /* Tumbling Togepi */
+#define S2_RARE_BLISSEY     7 /* Egg Emergency */
+#define S2_RARE_EEVEE       8 /* Eager Eevee: Umbreon or Espeon */
 /* Stadium 1 games: the host passes the override on (s2_host.c) */
 #define S2_RARE_SEAKING     9  /* Magikarp's Splash */
 #define S2_RARE_CLEFABLE    10 /* Clefairy Says */

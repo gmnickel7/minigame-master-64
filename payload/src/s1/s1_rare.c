@@ -293,10 +293,10 @@ void *s1_snore_gfx(s32 size) {
  * size is set with the model's top joint scale.
  */
 typedef struct S1Swap {
-    u8 game;     /* the game's player model                  */
-    u8 species;  /* the rare Pokemon's battle model          */
-    u16 scale;   /* size, 1000 = as the battle model is      */
-    u32 size : 31; /* unpacked model file, bytes             */
+    u8 game;        /* the game's player model                  */
+    u8 species;     /* the rare Pokemon's battle model          */
+    u16 scale;      /* size, 1000 = as the battle model is      */
+    u32 size : 31;  /* unpacked model file, bytes             */
     u32 motion : 1; /* 1 = the game's animations move the body (Magikarp's jump): keep that */
 } S1Swap;
 
@@ -350,7 +350,7 @@ static void **s1_swap_anims(void **game, u32 n, const S1Anim *from, S1AnimChanne
 /* The position channels of the top joint and the hips (sideways, up,
  * front-to-back each). */
 
-#define ROOT_LAST  5
+#define ROOT_LAST 5
 
 /* Give `a` (a copy of the idle) the hip movement of the game's animation
  * `g`: the hip channels read the game's own values, every other position

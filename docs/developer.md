@@ -30,6 +30,10 @@ been one game.
   select screen.
 - **Rare Zapdos:** in Pichu's Power Plant each player is Zapdos instead of
   Pichu one time in fifteen (looks and name only, the game plays the same). See `findings/rare_pichu.md`.
+- **Eleven more rare Pokemon:** Crobat, Wobbuffet, Celebi (one time in
+  fifteen), Blissey, Umbreon or Espeon, Seaking, Clefable, Raticate, Raichu or
+  Electrode, Golem and Sandslash, one time in ten each in their games (looks
+  and names only). See `findings/rare_more.md`.
 - **Power-on:** the ROM boots to the mini-game menu right after the N64 logo,
   with no intro and no title screen. Switching between the two games never
   shows a logo or intro.
