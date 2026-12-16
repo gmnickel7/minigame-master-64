@@ -51,10 +51,10 @@ or C-Left for player 1, 2, 3 or 4.
 
 | Pokemon | Game it appears in | Cursor on |
 | ------- | ------------------ | --------- |
-| Jynx | Streaming Stampede | Eager Eevee |
-| Hypno | Snore War | Furret's Frolic |
-| Scizor | Clear Cut Challenge | Gutsy Golbat |
-| Zapdos | Pichu's Power Plant | Rock Harden |
+| Jynx | Streaming Stampede | Streaming Stampede |
+| Hypno | Snore War | Snore War |
+| Scizor | Clear Cut Challenge | Clear Cut Challenge |
+| Zapdos | Pichu's Power Plant | Pichu's Power Plant |
 
 - Only the order of new presses counts. Buttons may be held for any number
   of frames and may overlap; any other new press starts over.

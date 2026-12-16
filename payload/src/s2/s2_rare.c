@@ -21,7 +21,20 @@ u8 s2_rare_odds[S2_RARE_COUNT] = {
     S2_RARE_ODDS,        /* S2_RARE_HYPNO (Stadium 1 rolls its own seats)  */
     S2_RARE_ODDS,        /* S2_RARE_SCIZOR                                 */
     S2_RARE_ODDS_ZAPDOS, /* S2_RARE_ZAPDOS (s2_pichu.c)                */
+    S2_RARE_ODDS,        /* S2_RARE_CROBAT (s2_swap.c)                     */
+    S2_RARE_ODDS,        /* S2_RARE_WOBBUFFET                              */
+    S2_RARE_ODDS_CELEBI, /* S2_RARE_CELEBI                                 */
+    S2_RARE_ODDS,        /* S2_RARE_BLISSEY                                */
+    S2_RARE_ODDS,        /* S2_RARE_EEVEE                                  */
+    S2_RARE_ODDS,        /* S2_RARE_SEAKING (Stadium 1 rolls from here on) */
+    S2_RARE_ODDS,        /* S2_RARE_CLEFABLE                               */
+    S2_RARE_ODDS,        /* S2_RARE_RATICATE                               */
+    S2_RARE_ODDS,        /* S2_RARE_DYNAMO                                 */
+    S2_RARE_ODDS,        /* S2_RARE_GOLEM                                  */
+    S2_RARE_ODDS,        /* S2_RARE_SANDSLASH                              */
 };
+/* bit p = the override asked for port p's second kind (Espeon) */
+u8 s2_rare_alt[S2_RARE_COUNT];
 
 /* A 32-bit hash of the CPU's cycle counter: differs from call to call and
  * with every button press before it.  The games' own random numbers are
@@ -39,6 +52,11 @@ static u32 rare_random(void) {
     c ^= c >> 15;
     state = c + 0x9E3779B9u;
     return c;
+}
+
+/* Four coin flips, one per port. */
+u8 s2_rare_coins(void) {
+    return (u8)(rare_random() >> 9);
 }
 
 u8 s2_rare_take(s32 which) {
@@ -79,14 +97,27 @@ u8 s2_rare_roll(s32 which) {
 struct rare_row {
     u8 cursor;  /* game id under the select cursor */
     u8 species; /* national number, for the cry    */
-    char name[7];
+    u8 second;  /* the game's second rare Pokemon, or 0 */
+    char name[10];
+    char name2[10];
 };
 
 static const struct rare_row rare_rows[S2_RARE_COUNT] = {
-    {11, 124, "JYNX"},   /* on Eager Eevee     */
-    {3, 97, "HYPNO"},    /* on Furret's Frolic */
-    {0, 212, "SCIZOR"},  /* on Gutsy Golbat    */
-    {19, 145, "ZAPDOS"}, /* on Rock Harden     */
+    {7, 124, 0, "JYNX", ""},               /* on Streaming Stampede   */
+    {15, 97, 0, "HYPNO", ""},              /* on Snore War            */
+    {2, 212, 0, "SCIZOR", ""},             /* on Clear Cut Challenge  */
+    {5, 145, 0, "ZAPDOS", ""},             /* on Pichu's Power Plant  */
+    {0, 169, 0, "CROBAT", ""},             /* on Gutsy Golbat         */
+    {4, 202, 0, "WOBBUFFET", ""},          /* on Barrier Ball         */
+    {8, 251, 0, "CELEBI", ""},             /* on Tumbling Togepi      */
+    {10, 242, 0, "BLISSEY", ""},           /* on Egg Emergency        */
+    {11, 197, 196, "UMBREON", "ESPEON"},   /* on Eager Eevee          */
+    {12, 119, 0, "SEAKING", ""},           /* on Magikarp's Splash    */
+    {13, 36, 0, "CLEFABLE", ""},           /* on Clefairy Says        */
+    {14, 20, 0, "RATICATE", ""},           /* on Run, Rattata, Run    */
+    {16, 26, 101, "RAICHU", "ELECTRODE"},  /* on Thundering Dynamo    */
+    {19, 76, 0, "GOLEM", ""},              /* on Rock Harden          */
+    {20, 28, 0, "SANDSLASH", ""},          /* on Dig! Dig! Dig!       */
 };
 
 /* Engine and menu facts (Stadium 2 USA; docs/findings/rare.md). */
@@ -124,7 +155,7 @@ extern void s2_cry_play(s32 species);   /* 0x80026068: national number 1..251   
 static u16 pad_before;
 static u8 step;      /* presses of the sequence seen so far */
 static u8 on_select; /* the select screen was up last frame */
-static u8 text_frames, text_which, text_player;
+static u8 text_frames, text_which, text_player, text_second;
 static u8 cry_wait, cry_species, cry_ours;
 
 static const u16 sequence[3] = {BTN_R, BTN_L, BTN_Z};
@@ -153,11 +184,26 @@ static void cry_end(void) {
 }
 
 static void enable(s32 which, s32 player) {
-    s2_rare_force[which] |= 1 << player;
+    const struct rare_row *row = &rare_rows[which];
+    u8 bit = (u8)(1 << player), second = 0;
+
+    if (which == S2_RARE_DYNAMO) {
+        /* which of the two a player gets is the game's choice, not ours:
+         * Pikachu's seats get Raichu, Voltorb's get Electrode */
+        second = (u8)(player & 1);
+    } else if (row->second) {
+        /* entered again for the same player: the other one */
+        if (s2_rare_force[which] & bit) {
+            s2_rare_alt[which] ^= bit;
+        }
+        second = (s2_rare_alt[which] & bit) != 0;
+    }
+    s2_rare_force[which] |= bit;
     text_which = (u8)which;
     text_player = (u8)player;
+    text_second = second;
     text_frames = TEXT_FRAMES;
-    cry_begin(rare_rows[which].species);
+    cry_begin(second ? row->second : row->species);
 }
 
 static void watch_pad(void) {
@@ -178,6 +224,7 @@ static void watch_pad(void) {
          * is forgotten. */
         for (which = 0; which < S2_RARE_COUNT; which++) {
             s2_rare_force[which] = 0;
+            s2_rare_alt[which] = 0;
         }
         on_select = 1;
         step = 0;
@@ -278,7 +325,7 @@ static u32 *draw_glyph(u32 *dl, s32 g, s32 x, s32 y) {
  * picture (the frame's own drawing is complete at the hook). */
 static void draw_text(void) {
     static const char tail[] = " ENABLED ";
-    const char *name = rare_rows[text_which].name;
+    const char *name = text_second ? rare_rows[text_which].name2 : rare_rows[text_which].name;
     u32 *dl = *DL_HEAD;
     s32 x = TEXT_X, n = 0, i;
     char line[32];

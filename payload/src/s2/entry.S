@@ -120,6 +120,18 @@ s2_menu_help:                         /* +0xC8 */
      lw     $t5, 8($a3)               /* displaced */
     j       s2_pichu_run             /* +0x190 hook s2_pichu_run */
      nop
+    j       s2_swap_run              /* +0x198 hooks s2_swap_run_*
+                                                (tables/s2_swap_hooks.json) */
+     nop
+    j       s2_swap_load             /* +0x1A0 hooks s2_swap_load_* */
+     nop
+    j       s2_swap_model            /* +0x1A8 hooks s2_swap_model_* */
+     nop
+    j       s2_swap_model            /* +0x1B0 hook s2_swap_model_eevee: the call is
+                                                0x8004E018(heap, id, 0, tint) */
+     move   $a2, $a3
+    j       s2_swap_anim             /* +0x1B8 hooks s2_swap_anim_* */
+     nop
 
     .text
 
