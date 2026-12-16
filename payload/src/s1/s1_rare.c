@@ -28,7 +28,7 @@
  * that the seven numbers Snore War uses name animations Hypno has.
  *
  * A seat is Hypno when the host asked for it (cb->character[seat], set by
- * the select screen's test code) or on a 1 in 20 roll.  The roll uses the
+ * the select screen's test code) or on a 1 in 10 roll.  The roll uses the
  * CPU counter, not the game's random numbers, so the game plays exactly as
  * it would have.  Kept for "Play again" only: the next pick of the game decides again.
  *

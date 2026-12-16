@@ -264,7 +264,7 @@ _Static_assert(sizeof(S1Vars) <= 0x200, "S1Vars must stay below 0x807FE800");
 
 /* Rare Hypno in Snore War (s1_rare.c). */
 #define S1_SPECIES_HYPNO   97 /* model file and species number                 */
-#define S1_RARE_ODDS       20 /* a seat is Hypno once in this many rounds      */
+#define S1_RARE_ODDS       10 /* a seat is Hypno once in this many rounds      */
 #define SNORE_ANIMS        7  /* animation numbers Snore War uses              */
 #define S1_HYPNO_BODIES    10 /* animations Hypno's model must have            */
 #define S1_HYPNO_FACES     11

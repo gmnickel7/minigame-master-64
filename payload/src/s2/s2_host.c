@@ -40,7 +40,7 @@ void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr) {
     level = (s8)ctx[CTX_COM_LEVEL];
     if (next == FOREIGN_SNORE_WAR) {
         /* Seats the select screen's test code asked to be Hypno, for this
-         * round only.  Stadium 1 makes its own 1 in 20 roll for the others
+         * round only.  Stadium 1 makes its own 1 in 10 roll for the others
          * (payload/src/s1/s1_rare.c). */
         hypno = s2_rare_take(S2_RARE_HYPNO);
     }

@@ -106,7 +106,7 @@ def header_constants(path: Path = HEADER) -> dict:
 # the packaged patcher ships built payloads, not their sources.
 CONSTANTS = {
     "S1_SPECIES_HYPNO": 97,
-    "S1_RARE_ODDS": 20,
+    "S1_RARE_ODDS": 10,
     "SNORE_ANIMS": 7,
     "S1_HYPNO_BODIES": 10,
     "S1_HYPNO_FACES": 11,

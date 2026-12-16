@@ -1,6 +1,6 @@
 # Rare Scizor in Clear Cut Challenge
 
-Each player of Clear Cut Challenge has one chance in 20 per round to be Scizor
+Each player of Clear Cut Challenge has one chance in 10 per round to be Scizor
 instead of Scyther or Pinsir. Code: `payload/src/s2/s2_scizor.c`, hook table
 `tables/s2_scizor_hooks.json`, static tests `tests/test_scizor.py`, emulator
 checks `tools/scizor_tests.py`.
@@ -57,7 +57,7 @@ the game's module is patched.
 
 - Rare players: the forced mask `s2_rare_force[S2_RARE_SCIZOR]` of the shared
   `s2_rare.c` (bit p = player p; cleared by the call) or the shared roll
-  `s2_rare_roll`, 1 in `s2_rare_odds[S2_RARE_SCIZOR]` per player (20; 0
+  `s2_rare_roll`, 1 in `s2_rare_odds[S2_RARE_SCIZOR]` per player (10; 0
   switches the roll off for tests, 1 makes every player Scizor).
 - The roll hashes the CPU counter. The game's random numbers are not read
   or advanced, so the round is the one that would have been played.

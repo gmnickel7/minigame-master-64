@@ -75,8 +75,8 @@
 #define S2_RARE_SCIZOR      2 /* Clear Cut Challenge */
 #define S2_RARE_ZAPDOS      3 /* Pichu's Power Plant: Zapdos for Pichu */
 #define S2_RARE_COUNT       4
-#define S2_RARE_ODDS        20
-#define S2_RARE_ODDS_ZAPDOS 50 /* one slot of Pichu's Power Plant in 50 */
+#define S2_RARE_ODDS        10
+#define S2_RARE_ODDS_ZAPDOS 15 /* one slot of Pichu's Power Plant in 15 */
 
 #ifndef _ASM
 

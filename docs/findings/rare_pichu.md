@@ -1,6 +1,6 @@
 # Rare Zapdos in Pichu's Power Plant
 
-One time in fifty a player of Pichu's Power Plant is Zapdos instead of Pichu,
+One time in fifteen a player of Pichu's Power Plant is Zapdos instead of Pichu,
 for that round and its "Play again" rounds. Only
 the model, its animations and the name on the instruction screen change.
 Code: `payload/src/s2/s2_pichu.c`, hooks `tables/s2_pichu_hooks.json`. The
@@ -52,7 +52,7 @@ ROM 0x299920, linked at 0x86600000). (E) marks what was seen in the emulator.
 - `s2_pichu_setup` (launcher, 0x80072BD8, the call that hands the players
   their records in the Pichu case): after the original, decides who is rare.
   `s2_rare_roll(S2_RARE_ZAPDOS)` gives the select screen's override, or
-  else 1 in 50 for each player. (The code keeps a table per kind of rare
+  else 1 in 15 for each player. (The code keeps a table per kind of rare
   Pokemon, `KINDS`; Raikou was tried in the same way and dropped.)
 - `s2_pichu_run` (0x80072BF8, the launcher's call of the game): runs the
   game, then forgets the block of this round.

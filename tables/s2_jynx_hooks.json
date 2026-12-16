@@ -1,5 +1,5 @@
 {
- "note": "Stadium 2 (USA) Streaming Stampede, module 0x869 (ROM 0x2CD3B0, linked at 0x86900000): a player is Jynx instead of Cleffa or Igglybuff one time in twenty (payload/src/s2/s2_jynx.c). The targets are slots of the Stadium 2 payload's fixed jump table (payload/src/s2/entry.S). See docs/findings/rare.md.",
+ "note": "Stadium 2 (USA) Streaming Stampede, module 0x869 (ROM 0x2CD3B0, linked at 0x86900000): a player is Jynx instead of Cleffa or Igglybuff one time in ten (payload/src/s2/s2_jynx.c). The targets are slots of the Stadium 2 payload's fixed jump table (payload/src/s2/entry.S). See docs/findings/rare.md.",
  "rom": "s2",
  "hooks": [
   {

@@ -134,12 +134,12 @@ class Files(unittest.TestCase):
 
 
 class Odds(unittest.TestCase):
-    def test_ships_with_one_in_fifty_and_nothing_forced(self):
+    def test_ships_with_one_in_fifteen_and_nothing_forced(self):
         _need_compiler()
         blob = s2_payload.build()
         at = blob.symbols["s2_rare_odds"] - s2_payload.S2_PAYLOAD_BASE
-        # Jynx, Hypno, Scizor one in 20; Zapdos one in 50 (S2_RARE_* order)
-        self.assertEqual(blob.data[at : at + 4], bytes([20, 20, 20, 50]))
+        # Jynx, Hypno, Scizor one in 10; Zapdos one in 15 (S2_RARE_* order)
+        self.assertEqual(blob.data[at : at + 4], bytes([10, 10, 10, 15]))
         at = blob.symbols["s2_rare_force"] - s2_payload.S2_PAYLOAD_BASE
         self.assertTrue(at + 4 > len(blob.data) or blob.data[at : at + 4] == bytes(4))
 

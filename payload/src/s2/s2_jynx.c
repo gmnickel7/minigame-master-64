@@ -1,6 +1,6 @@
 /*
  * Streaming Stampede (module 0x869): a player is Jynx instead of Cleffa or
- * Igglybuff, one time in twenty.  Original code for this project;
+ * Igglybuff, one time in ten.  Original code for this project;
  * docs/findings/rare.md has the evidence.
  *
  * The game loads one model file per player (file archive 12: 0x72/0xBA

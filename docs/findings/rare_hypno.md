@@ -12,7 +12,7 @@ Scizor work shares `s2_rare.c` and has its own notes.
 ## What the player sees
 
 - In Snore War each of the four seats (players and COM alike) is Hypno
-  instead of Drowzee one time in twenty, decided when the game is picked.
+  instead of Drowzee one time in ten, decided when the game is picked.
   Only the model and its animations differ: the rules, the pendulum, the
   timing and the COM play are untouched. **(E)**
 - On the Stadium 2 select screen, with the cursor on **Furret's Frolic**,
@@ -60,7 +60,7 @@ the user's ROM does not hold the model the payload expects.
 - **Memory:** one Hypno model is shared by every Hypno seat; with it loaded
   the main pool still has about 1 MB free. **(E)**
 - **The roll** hashes the CPU counter, not the game's random numbers, so a
-  round plays out exactly as it would have. 5.0 % per seat over 400,000
+  round plays out exactly as it would have. 10.0 % per seat over 400,000
   simulated values. **(S)**
 
 ## The override (Stadium 2 menu fragment, module 0x87E)
