@@ -187,11 +187,9 @@ static void enable(s32 which, s32 player) {
     const struct rare_row *row = &rare_rows[which];
     u8 bit = (u8)(1 << player), second = 0;
 
-    if (which == S2_RARE_DYNAMO) {
-        /* which of the two a player gets is the game's choice, not ours:
-         * Pikachu's seats get Raichu, Voltorb's get Electrode */
-        second = (u8)(player & 1);
-    } else if (row->second) {
+    if (row->second && which != S2_RARE_DYNAMO) {
+        /* (Thundering Dynamo: which of the two a player gets is the game's
+         * choice, not ours: Pikachu's seats get Raichu, Voltorb's Electrode) */
         /* entered again for the same player: the other one */
         if (s2_rare_force[which] & bit) {
             s2_rare_alt[which] ^= bit;
@@ -325,7 +323,9 @@ static u32 *draw_glyph(u32 *dl, s32 g, s32 x, s32 y) {
  * picture (the frame's own drawing is complete at the hook). */
 static void draw_text(void) {
     static const char tail[] = " ENABLED ";
-    const char *name = text_second ? rare_rows[text_which].name2 : rare_rows[text_which].name;
+    const char *name = text_which == S2_RARE_DYNAMO ? "RAICHU OR ELECTRODE"
+                       : text_second                ? rare_rows[text_which].name2
+                                                    : rare_rows[text_which].name;
     u32 *dl = *DL_HEAD;
     s32 x = TEXT_X, n = 0, i;
     char line[32];

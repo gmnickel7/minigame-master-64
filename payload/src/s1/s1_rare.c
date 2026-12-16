@@ -93,6 +93,8 @@ extern void func_80017464(void *obj, s32 frame); /* body animation: go to a fram
 extern void func_80017804(void *obj, s32 frame); /* face animation: go to a frame */
 extern s16 func_80010500(s16 *packed, s32 index, s32 bits);
 extern void *func_80005F5C(s32 size);
+extern void *main_pool_alloc(u32 size, s32 side);
+extern u32 main_pool_get_available(void);
 
 /* Snore War's module (0x864) as loaded: its four player records, each with a
  * model object inside.  The module is relocated when it is loaded, so its
@@ -123,7 +125,7 @@ static u32 s1_rare_roll(void) {
         c *= 0x2C1B3C6Du;
         c ^= c >> 12;
         c += 0x9E3779B9u;
-        if (cb->magic == CB_MAGIC && cb->character[i] == S1_SPECIES_HYPNO) {
+        if (cb->magic == CB_MAGIC && cb->character[i] != 0) {
             cb->character[i] = 0; /* asked for: this round only */
             mask |= 1u << i;
         } else if ((c >> 8) % S1_RARE_ODDS == 0) {
@@ -267,4 +269,225 @@ void *s1_snore_gfx(s32 size) {
         }
     }
     return func_80005F5C(size);
+}
+
+/*
+ * Six more games: Magikarp's Splash (Seaking), Clefairy Says (Clefable),
+ * Run, Rattata, Run (Raticate), Thundering Dynamo (Raichu for Pikachu,
+ * Electrode for Voltorb), Rock Harden (Golem) and Dig! Dig! Dig!
+ * (Sandslash).  Each game loads its players' mini-game model and gives its
+ * tree to the player objects; two calls go through here:
+ *
+ *   s1_swap_load   the load of a player model: decide the rare seats (once
+ *                  per pick, as for Hypno) and, if any, load the rare
+ *                  Pokemon's battle model next to it;
+ *   s1_swap_bind   the call that gives a player object its tree: a rare seat
+ *                  gets the rare Pokemon's tree.
+ *
+ * The game then plays its own animation numbers on that tree.  The battle
+ * model's tables are rewritten once, in RAM, so that each number the game
+ * uses names a copy of the rare Pokemon's idle animation that carries the
+ * game's own length, loop point and kind: everything the game times on
+ * animations runs exactly as before.  A frame past the idle's own end shows
+ * its last pose (the engine holds the last value of every channel).  The
+ * size is set with the model's top joint scale.
+ */
+typedef struct S1Swap {
+    u8 game;     /* the game's player model                  */
+    u8 species;  /* the rare Pokemon's battle model          */
+    u16 scale;   /* size, 1000 = as the battle model is      */
+    u32 size : 31; /* unpacked model file, bytes             */
+    u32 motion : 1; /* 1 = the game's animations move the body (Magikarp's jump): keep that */
+} S1Swap;
+
+static const S1Swap s1_swap[S1_SWAP_KINDS] = {
+    {0xAD, 119, 550, 0x1D7D0, 1}, /* Magikarp -> Seaking    */
+    {0xB1, 36, 600, 0x1F3B0, 0},  /* Clefairy -> Clefable   */
+    {0xAF, 20, 350, 0x1B510, 0},  /* Rattata -> Raticate    */
+    {0xC5, 26, 800, 0x3A1C0, 0},  /* Pikachu -> Raichu      */
+    {0xC6, 101, 800, 0x19500, 0}, /* Voltorb -> Electrode   */
+    {0x9B, 76, 420, 0x2D3D0, 0},  /* Metapod -> Golem       */
+    {0x9E, 76, 420, 0x2D3D0, 0},  /* Kakuna -> Golem        */
+    {0xA1, 28, 600, 0x334F0, 1},  /* Sandshrew -> Sandslash */
+};
+
+static void s1_copy16(void *to, const void *from, u32 bytes) {
+    volatile u16 *d = to; /* volatile: no memcpy call */
+    const u16 *f = from;
+    u32 i;
+
+    for (i = 0; i < bytes / 2; i++) {
+        d[i] = f[i];
+    }
+}
+
+/* Copies of animation `from` with the length, loop point and kind of each of
+ * the game's `n` animations (`game`); channels shared, or `chan` if given. */
+static void **s1_swap_anims(void **game, u32 n, const S1Anim *from, S1AnimChannel *chan) {
+    S1Anim *a = main_pool_alloc(n * (sizeof(S1Anim) + sizeof(void *)), 0);
+    void **table;
+    u32 i;
+
+    if (a == 0) {
+        return 0;
+    }
+    table = (void **)(a + n);
+    for (i = 0; i < n; i++) {
+        const S1Anim *g = game[i];
+
+        s1_copy16(&a[i], from, sizeof(S1Anim));
+        a[i].type = g->type & 3;
+        a[i].loop_frame = g->loop_frame;
+        a[i].frames = g->frames;
+        if (chan != 0) {
+            a[i].channel = chan;
+        }
+        table[i] = &a[i];
+    }
+    return table;
+}
+
+/* The position channels of the top joint and the hips (sideways, up,
+ * front-to-back each). */
+
+#define ROOT_LAST  5
+
+/* Give `a` (a copy of the idle) the hip movement of the game's animation
+ * `g`: the hip channels read the game's own values, every other position
+ * channel keeps the idle's first value.  0 if there is no room. */
+static int s1_swap_motion(S1Anim *a, const S1Anim *g) {
+    S1AnimChannel *chan;
+    u32 c;
+
+    if (a->channels <= ROOT_LAST || g->channels <= ROOT_LAST) {
+        return 1;
+    }
+    chan = main_pool_alloc(a->channels * sizeof(S1AnimChannel), 0);
+    if (chan == 0) {
+        return 0;
+    }
+    s1_copy16(chan, a->channel, a->channels * sizeof(S1AnimChannel));
+    for (c = 0; c < a->channels; c++) {
+        if (c <= ROOT_LAST) {
+            chan[c].moves = g->channel[c].moves;
+            chan[c].move_at = g->channel[c].move_at;
+        } else if (chan[c].moves > 1) {
+            chan[c].move_at = func_80010500(a->move, chan[c].move_at, 12);
+            chan[c].moves = 1;
+        }
+    }
+    a->channel = chan;
+    a->move = g->move;
+    return 1;
+}
+
+/* Fit a freshly loaded battle model to the game model `g`. */
+static int s1_swap_fit(S1Model *m, const S1Model *g, u32 scale, u32 motion) {
+    const S1Anim *idle;
+    S1AnimChannel *chan = 0;
+    void **body, **face = 0;
+    u32 k;
+
+    if (m->trees < 1 || m->bodies < 1 || g->bodies < 1) {
+        return 0;
+    }
+    idle = m->body[0];
+    if (scale != 1000 && idle->channels >= 3) {
+        chan = main_pool_alloc(idle->channels * sizeof(S1AnimChannel), 0);
+        if (chan == 0) {
+            return 0;
+        }
+        s1_copy16(chan, idle->channel, idle->channels * sizeof(S1AnimChannel));
+        for (k = 0; k < 3; k++) {
+            chan[k].scales = 1;
+            chan[k].scale_at = (s16)scale;
+        }
+    }
+    body = s1_swap_anims(g->body, g->bodies, idle, chan);
+    if (body == 0) {
+        return 0;
+    }
+    for (k = 0; motion && k < g->bodies; k++) {
+        if (!s1_swap_motion(body[k], g->body[k])) {
+            return 0;
+        }
+    }
+    if (g->faces != 0) {
+        if (m->faces < 1) {
+            return 0;
+        }
+        face = s1_swap_anims(g->face, g->faces, m->face[0], 0);
+        if (face == 0) {
+            return 0;
+        }
+    }
+    m->body = body;
+    m->bodies = g->bodies;
+    m->face = face;
+    m->faces = g->faces;
+    return 1;
+}
+
+S1Model *s1_swap_load(s32 id) {
+    S1Model *g = func_80019D18(id);
+    volatile S1Vars *v = gS1Vars;
+    const S1Swap *w = 0;
+    u32 i, n;
+
+    if (v->swap_binds >= 4 || v->swap_n > 4) {
+        v->swap_binds = 0; /* a new set-up (or "Play again") */
+        v->swap_n = 0;
+    }
+    for (i = 0; i < S1_SWAP_KINDS; i++) {
+        if (s1_swap[i].game == id) {
+            w = &s1_swap[i];
+        }
+    }
+    if (g == 0 || w == 0 || v->swap_n >= 4) {
+        return g;
+    }
+    if (!v->rare_decided) {
+        v->rare_mask = s1_rare_roll();
+        v->rare_decided = 1;
+    }
+    if (v->rare_mask == 0) {
+        return g;
+    }
+    n = v->swap_n;
+    for (i = 0; i < n; i++) {
+        if (v->swap_species[i] == w->species) { /* Golem for both of Rock Harden's */
+            v->swap_from[n] = (u32)g->tree[0];
+            v->swap_to[n] = v->swap_to[i];
+            v->swap_species[n] = w->species;
+            v->swap_n = n + 1;
+            return g;
+        }
+    }
+    if (main_pool_get_available() >= (u32)w->size + S1_SWAP_RESERVE) {
+        S1Model *m = func_80019D18(w->species);
+
+        if (m != 0 && s1_swap_fit(m, g, w->scale, w->motion)) {
+            v->swap_from[n] = (u32)g->tree[0];
+            v->swap_to[n] = (u32)m->tree[0];
+            v->swap_species[n] = w->species;
+            v->swap_n = n + 1;
+        }
+    }
+    return g;
+}
+
+void s1_swap_bind(void *obj, s32 arg1, s32 id, void *tree) {
+    volatile S1Vars *v = gS1Vars;
+    u32 seat = v->swap_binds++;
+    u32 i;
+
+    if (seat < 4 && (v->rare_mask >> seat & 1)) {
+        for (i = 0; i < v->swap_n && i < 4; i++) {
+            if (v->swap_from[i] == (u32)tree) {
+                tree = (void *)v->swap_to[i];
+                break;
+            }
+        }
+    }
+    func_8001BC34(obj, arg1, id, tree);
 }

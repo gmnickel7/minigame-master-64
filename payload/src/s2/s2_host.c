@@ -10,6 +10,10 @@
  * Magikarp's Splash, Clefairy Says, Run Rattata Run, Snore War, Thundering
  * Dynamo, Sushi-Go-Round, Ekans' Hoop Hurl, Rock Harden, Dig! Dig! Dig! */
 static const u8 s1_case[FOREIGN_COUNT] = {1, 2, 3, 5, 6, 9, 13, 15, 16};
+/* Each Stadium 1 game's rare Pokemon (s2_rare.c index), 0xFF = none. */
+static const u8 s1_rare[FOREIGN_COUNT] = {S2_RARE_SEAKING, S2_RARE_CLEFABLE, S2_RARE_RATICATE, S2_RARE_HYPNO,
+                                          S2_RARE_DYNAMO,  0xFF,             0xFF,             S2_RARE_GOLEM,
+                                          S2_RARE_SANDSLASH};
 
 /* The other engine has used the console in between.  The switcher puts the
  * hardware registers back; these two are libultra's own ideas about the
@@ -31,18 +35,18 @@ void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr) {
     int champion = ctx[CTX_MODE] == 1;
     s8 level;
     int i, humans = 0;
-    u8 hypno = 0;
+    u8 rare = 0;
     s32 rc;
 
     if (next < FOREIGN_FIRST || next >= FOREIGN_FIRST + FOREIGN_COUNT) {
         return; /* original behaviour: do nothing */
     }
     level = (s8)ctx[CTX_COM_LEVEL];
-    if (next == FOREIGN_SNORE_WAR) {
-        /* Seats the select screen's test code asked to be Hypno, for this
-         * round only.  Stadium 1 makes its own 1 in 10 roll for the others
-         * (payload/src/s1/s1_rare.c). */
-        hypno = s2_rare_take(S2_RARE_HYPNO);
+    if (s1_rare[next - FOREIGN_FIRST] != 0xFF) {
+        /* Seats the select screen's test code asked to be the game's rare
+         * Pokemon, for this round only.  Stadium 1 makes its own roll for
+         * the others (payload/src/s1/s1_rare.c). */
+        rare = s2_rare_take(s1_rare[next - FOREIGN_FIRST]);
     }
 
     /* Request. */
@@ -56,7 +60,7 @@ void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr) {
 
         humans += human;
         cb->port[i] = human ? CB_PORT_HUMAN : CB_PORT_CPU;
-        cb->character[i] = (hypno >> i & 1) ? S2_SPECIES_HYPNO : 0;
+        cb->character[i] = (rare >> i & 1) ? S2_SPECIES_HYPNO : 0; /* any non-zero: asked for */
         cb->placing[i] = 0;
         cb->score[i] = 0;
         cb->winner[i] = 0;

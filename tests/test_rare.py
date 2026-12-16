@@ -116,14 +116,26 @@ class SelectOverride(unittest.TestCase):
 
     def test_one_row_per_rare_pokemon(self):
         src = (ROOT / "payload" / "src" / "s2" / "s2_rare.c").read_text()
-        rows = re.findall(r'\{(\d+), (\d+), "([A-Z]+)"\}', src)
+        rows = re.findall(r'\{(\d+), (\d+), (\d+), "([A-Z]+)", "([A-Z]*)"\}', src)
+        # each cheat sits on its own game's square
         self.assertEqual(
             rows,
             [
-                ("11", "124", "JYNX"),
-                ("3", "97", "HYPNO"),
-                ("0", "212", "SCIZOR"),
-                ("19", "145", "ZAPDOS"),
+                ("7", "124", "0", "JYNX", ""),
+                ("15", "97", "0", "HYPNO", ""),
+                ("2", "212", "0", "SCIZOR", ""),
+                ("5", "145", "0", "ZAPDOS", ""),
+                ("0", "169", "0", "CROBAT", ""),
+                ("4", "202", "0", "WOBBUFFET", ""),
+                ("8", "251", "0", "CELEBI", ""),
+                ("10", "242", "0", "BLISSEY", ""),
+                ("11", "197", "196", "UMBREON", "ESPEON"),
+                ("12", "119", "0", "SEAKING", ""),
+                ("13", "36", "0", "CLEFABLE", ""),
+                ("14", "20", "0", "RATICATE", ""),
+                ("16", "26", "101", "RAICHU", "ELECTRODE"),
+                ("19", "76", "0", "GOLEM", ""),
+                ("20", "28", "0", "SANDSLASH", ""),
             ],
         )
         letters = len(re.findall(r"/\* [A-Z1-4] \*/", src))
