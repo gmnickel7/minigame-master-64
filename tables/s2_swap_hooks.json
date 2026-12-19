@@ -194,6 +194,448 @@
     "jal 0x807F51A8"
    ],
    "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_1",
+   "what": "Egg Emergency (module 0x868 + 0x2148): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B3688",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_2",
+   "what": "Egg Emergency (module 0x868 + 0x21A8): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B36E8",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_3",
+   "what": "Egg Emergency (module 0x868 + 0x21EC): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B372C",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_4",
+   "what": "Egg Emergency (module 0x868 + 0x2230): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B3770",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_5",
+   "what": "Egg Emergency (module 0x868 + 0x2280): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B37C0",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_6",
+   "what": "Egg Emergency (module 0x868 + 0x22E4): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B3824",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_7",
+   "what": "Egg Emergency (module 0x868 + 0x2348): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B3888",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_8",
+   "what": "Egg Emergency (module 0x868 + 0x238C): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B38CC",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_9",
+   "what": "Egg Emergency (module 0x868 + 0x23D0): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B3910",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_10",
+   "what": "Egg Emergency (module 0x868 + 0x2420): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B3960",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_11",
+   "what": "Egg Emergency (module 0x868 + 0x2480): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B39C0",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_12",
+   "what": "Egg Emergency (module 0x868 + 0x24E4): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B3A24",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_13",
+   "what": "Egg Emergency (module 0x868 + 0x2528): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B3A68",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_14",
+   "what": "Egg Emergency (module 0x868 + 0x2568): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B3AA8",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_15",
+   "what": "Egg Emergency (module 0x868 + 0x25B8): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B3AF8",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_16",
+   "what": "Egg Emergency (module 0x868 + 0x2668): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B3BA8",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_17",
+   "what": "Egg Emergency (module 0x868 + 0x2684): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B3BC4",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_18",
+   "what": "Egg Emergency (module 0x868 + 0x26A0): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B3BE0",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_19",
+   "what": "Egg Emergency (module 0x868 + 0x26C4): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B3C04",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_20",
+   "what": "Egg Emergency (module 0x868 + 0x2CC4): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B4204",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_21",
+   "what": "Egg Emergency (module 0x868 + 0x4784): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B5CC4",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_22",
+   "what": "Egg Emergency (module 0x868 + 0x4820): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B5D60",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_23",
+   "what": "Egg Emergency (module 0x868 + 0x4D14): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B6254",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_24",
+   "what": "Egg Emergency (module 0x868 + 0x4D30): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B6270",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_25",
+   "what": "Egg Emergency (module 0x868 + 0x4D94): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B62D4",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_26",
+   "what": "Egg Emergency (module 0x868 + 0x5BB4): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B70F4",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_27",
+   "what": "Egg Emergency (module 0x868 + 0x6268): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B77A8",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_28",
+   "what": "Egg Emergency (module 0x868 + 0x6290): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B77D0",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_29",
+   "what": "Egg Emergency (module 0x868 + 0x62A8): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B77E8",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_30",
+   "what": "Egg Emergency (module 0x868 + 0x62C0): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B7800",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_31",
+   "what": "Egg Emergency (module 0x868 + 0x6544): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B7A84",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_32",
+   "what": "Egg Emergency (module 0x868 + 0x6D84): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B82C4",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_33",
+   "what": "Egg Emergency (module 0x868 + 0x6E30): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B8370",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_swap_anim_egg_34",
+   "what": "Egg Emergency (module 0x868 + 0x71CC): a start of a body animation, func_8003F210(object, n), goes through payload slot +0x1B8, which places and turns an object that shows a rare Pokemon to suit the animation and then makes the original call",
+   "confirmed": "E: docs/findings/rare_more.md",
+   "rom_offset": "0x2B870C",
+   "expect": [
+    "0x0C00FC84"
+   ],
+   "replace": [
+    "jal 0x807F51B8"
+   ],
+   "enabled": true
   }
  ]
 }

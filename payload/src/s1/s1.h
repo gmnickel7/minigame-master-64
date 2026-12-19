@@ -287,9 +287,9 @@ _Static_assert(sizeof(S1Vars) <= 0x200, "S1Vars must stay below 0x807FE800");
 /* Hypno's head is at Drowzee's height at this size. */
 #define S1_HYPNO_SCALE     0.8f
 
-/* Rare Pokemon in six more games (s1_rare.c): each game model's stand-in. */
-#define S1_SWAP_KINDS   5
-#define S1_MAP_MAX      7 /* animation numbers a game uses, at most */
+/* Rare Pokemon in three more games (s1_rare.c): each game model's stand-in. */
+#define S1_SWAP_KINDS      5
+#define S1_MAP_MAX         7 /* animation numbers a game uses, at most */
 /* The Pokemon's battle animation for each of the game's numbers, and sizes
  * (1000 = as in battles). */
 #define S1_MAP_RAICHU      0, 3, 3, 3, 4, 7, 7
@@ -300,7 +300,7 @@ _Static_assert(sizeof(S1Vars) <= 0x200, "S1Vars must stay below 0x807FE800");
 #define S1_SCALE_ELECTRODE 800
 #define S1_SCALE_GOLEM     420
 #define S1_SCALE_SANDSLASH 600
-#define S1_SWAP_RESERVE 0x20000 /* pool left for the rest of the game's set-up */
+#define S1_SWAP_RESERVE    0x20000 /* pool left for the rest of the game's set-up */
 
 /* s1_wtb.c */
 extern const u8 s1_cases_w[9];

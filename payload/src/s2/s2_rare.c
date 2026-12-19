@@ -90,17 +90,17 @@ struct rare_row {
 };
 
 static const struct rare_row rare_rows[S2_RARE_COUNT] = {
-    {7, 124, "JYNX"},              /* on Streaming Stampede   */
-    {15, 97, "HYPNO"},             /* on Snore War            */
-    {2, 212, "SCIZOR"},            /* on Clear Cut Challenge  */
-    {5, 145, "ZAPDOS"},            /* on Pichu's Power Plant  */
-    {0, 169, "CROBAT"},            /* on Gutsy Golbat         */
-    {4, 202, "WOBBUFFET"},         /* on Barrier Ball         */
-    {8, 251, "CELEBI"},            /* on Tumbling Togepi      */
-    {10, 242, "BLISSEY"},          /* on Egg Emergency        */
-    {16, 26, "RAICHU"}, /* on Thundering Dynamo    */
-    {19, 76, "GOLEM"},             /* on Rock Harden          */
-    {20, 28, "SANDSLASH"},         /* on Dig! Dig! Dig!       */
+    {7, 124, "JYNX"},      /* on Streaming Stampede   */
+    {15, 97, "HYPNO"},     /* on Snore War            */
+    {2, 212, "SCIZOR"},    /* on Clear Cut Challenge  */
+    {5, 145, "ZAPDOS"},    /* on Pichu's Power Plant  */
+    {0, 169, "CROBAT"},    /* on Gutsy Golbat         */
+    {4, 202, "WOBBUFFET"}, /* on Barrier Ball         */
+    {8, 251, "CELEBI"},    /* on Tumbling Togepi      */
+    {10, 242, "BLISSEY"},  /* on Egg Emergency        */
+    {16, 26, "RAICHU"},    /* on Thundering Dynamo    */
+    {19, 76, "GOLEM"},     /* on Rock Harden          */
+    {20, 28, "SANDSLASH"}, /* on Dig! Dig! Dig!       */
 };
 
 /* Engine and menu facts (Stadium 2 USA; docs/findings/rare.md). */
@@ -296,7 +296,8 @@ static u32 *draw_glyph(u32 *dl, s32 g, s32 x, s32 y) {
 static void draw_text(void) {
     static const char tail[] = " ENABLED ";
     /* (Thundering Dynamo: the game picks which seats are Voltorb) */
-    const char *name = text_which == S2_RARE_DYNAMO ? "RAICHU OR ELECTRODE" : rare_rows[text_which].name;
+    const char *name =
+        text_which == S2_RARE_DYNAMO ? "RAICHU OR ELECTRODE" : rare_rows[text_which].name;
     u32 *dl = *DL_HEAD;
     s32 x = TEXT_X, n = 0, i;
     char line[32];

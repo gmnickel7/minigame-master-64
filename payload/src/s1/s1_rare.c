@@ -290,11 +290,11 @@ void *s1_snore_gfx(s32 size) {
  * joint scale channels.
  */
 typedef struct S1Swap {
-    u8 game;        /* the game's player model                  */
-    u8 species;     /* the rare Pokemon's battle model          */
-    u16 scale;      /* size, 1000 = as the battle model is      */
-    u32 size;       /* unpacked model file, bytes               */
-    const u8 *map;  /* per animation number of the game: the Pokemon's */
+    u8 game;       /* the game's player model                  */
+    u8 species;    /* the rare Pokemon's battle model          */
+    u16 scale;     /* size, 1000 = as the battle model is      */
+    u32 size;      /* unpacked model file, bytes               */
+    const u8 *map; /* per animation number of the game: the Pokemon's */
 } S1Swap;
 
 /* Game animation numbers (from the games' calls, emulator):
@@ -307,11 +307,11 @@ static const u8 s1_map_golem[S1_MAP_MAX] = {S1_MAP_GOLEM};
 static const u8 s1_map_sandslash[S1_MAP_MAX] = {S1_MAP_SANDSLASH};
 
 static const S1Swap s1_swap[S1_SWAP_KINDS] = {
-    {0xC5, 26, S1_SCALE_RAICHU, 0x3A1C0, s1_map_raichu},          /* Pikachu -> Raichu      */
-    {0xC6, 101, S1_SCALE_ELECTRODE, 0x19500, s1_map_electrode},   /* Voltorb -> Electrode   */
-    {0x9B, 76, S1_SCALE_GOLEM, 0x2D3D0, s1_map_golem},            /* Metapod -> Golem       */
-    {0x9E, 76, S1_SCALE_GOLEM, 0x2D3D0, s1_map_golem},            /* Kakuna -> Golem        */
-    {0xA1, 28, S1_SCALE_SANDSLASH, 0x334F0, s1_map_sandslash},    /* Sandshrew -> Sandslash */
+    {0xC5, 26, S1_SCALE_RAICHU, 0x3A1C0, s1_map_raichu},        /* Pikachu -> Raichu      */
+    {0xC6, 101, S1_SCALE_ELECTRODE, 0x19500, s1_map_electrode}, /* Voltorb -> Electrode   */
+    {0x9B, 76, S1_SCALE_GOLEM, 0x2D3D0, s1_map_golem},          /* Metapod -> Golem       */
+    {0x9E, 76, S1_SCALE_GOLEM, 0x2D3D0, s1_map_golem},          /* Kakuna -> Golem        */
+    {0xA1, 28, S1_SCALE_SANDSLASH, 0x334F0, s1_map_sandslash},  /* Sandshrew -> Sandslash */
 };
 
 /* Fit a freshly loaded battle model to the game model `g`. */

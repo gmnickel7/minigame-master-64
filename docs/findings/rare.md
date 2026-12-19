@@ -60,10 +60,6 @@ or C-Left for player 1, 2, 3 or 4.
 | Wobbuffet | Barrier Ball | Barrier Ball |
 | Celebi | Tumbling Togepi | Tumbling Togepi |
 | Blissey | Egg Emergency | Egg Emergency |
-| Umbreon or Espeon | Eager Eevee | Eager Eevee |
-| Seaking | Magikarp's Splash | Magikarp's Splash |
-| Clefable | Clefairy Says | Clefairy Says |
-| Raticate | Run, Rattata, Run | Run, Rattata, Run |
 | Raichu or Electrode | Thundering Dynamo | Thundering Dynamo |
 | Golem | Rock Harden | Rock Harden |
 | Sandslash | Dig! Dig! Dig! | Dig! Dig! Dig! |
