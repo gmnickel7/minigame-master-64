@@ -146,54 +146,12 @@
       "expect": ["0x0C0017D7", "0x24040080"],
       "replace": ["jal s1_snore_gfx", "keep"]
     },
-    {
-      "name": "s1_swap_magikarp_load",
-      "what": "Magikarp's Splash set-up (module 0x860): the load of the Magikarp player model goes through s1_swap_load, which also decides the rare seats this round and loads Seaking's battle model for them (payload/src/s1/s1_rare.c)",
-      "confirmed": "R: disassembly; E: model loads and tree binds traced in the emulator, forced seats",
-      "rom_offset": "0x122ed8",
-      "expect": ["0x0C006746", "0x240400AD"],
-      "replace": ["jal s1_swap_load", "keep"]
-    },
-    {
-      "name": "s1_swap_magikarp_bind",
-      "what": "Magikarp's Splash set-up: the call that gives each player object its tree goes through s1_swap_bind, which gives a rare seat Seaking's tree",
-      "confirmed": "R: disassembly; E: model loads and tree binds traced in the emulator, forced seats",
-      "rom_offset": "0x122f54",
-      "expect": ["0x0C006F0D", "0x8D070000"],
-      "replace": ["jal s1_swap_bind", "keep"]
-    },
-    {
-      "name": "s1_swap_clefairy_load",
-      "what": "Clefairy Says set-up (module 0x861): the load of the Clefairy player model goes through s1_swap_load, which also decides the rare seats this round and loads Clefable's battle model for them (payload/src/s1/s1_rare.c)",
-      "confirmed": "R: disassembly; E: model loads and tree binds traced in the emulator, forced seats",
-      "rom_offset": "0x12b81c",
-      "expect": ["0x0C006746", "0x240400B1"],
-      "replace": ["jal s1_swap_load", "keep"]
-    },
-    {
-      "name": "s1_swap_clefairy_bind",
-      "what": "Clefairy Says set-up: the call that gives each player object its tree goes through s1_swap_bind, which gives a rare seat Clefable's tree",
-      "confirmed": "R: disassembly; E: model loads and tree binds traced in the emulator, forced seats",
-      "rom_offset": "0x12b8cc",
-      "expect": ["0x0C006F0D", "0x8D070000"],
-      "replace": ["jal s1_swap_bind", "keep"]
-    },
-    {
-      "name": "s1_swap_rattata_load",
-      "what": "Run, Rattata, Run set-up (module 0x862): the load of the Rattata player model goes through s1_swap_load, which also decides the rare seats this round and loads Raticate's battle model for them (payload/src/s1/s1_rare.c)",
-      "confirmed": "R: disassembly; E: model loads and tree binds traced in the emulator, forced seats",
-      "rom_offset": "0x1310f0",
-      "expect": ["0x0C006746", "0xE6040028"],
-      "replace": ["jal s1_swap_load", "keep"]
-    },
-    {
-      "name": "s1_swap_rattata_bind",
-      "what": "Run, Rattata, Run set-up: the call that gives each player object its tree goes through s1_swap_bind, which gives a rare seat Raticate's tree",
-      "confirmed": "R: disassembly; E: model loads and tree binds traced in the emulator, forced seats",
-      "rom_offset": "0x131160",
-      "expect": ["0x0C006F0D", "0x8D070000"],
-      "replace": ["jal s1_swap_bind", "keep"]
-    },
+
+
+
+
+
+
     {
       "name": "s1_swap_dynamo_load",
       "what": "Thundering Dynamo set-up (module 0x865): the load of the Pikachu/Voltorb player model goes through s1_swap_load, which also decides the rare seats this round and loads Raichu/Electrode's battle model for them (payload/src/s1/s1_rare.c)",

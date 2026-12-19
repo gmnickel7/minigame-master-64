@@ -3,8 +3,8 @@
  "rom": "s1_v10",
  "generated_by": "tools/trace_merge.py",
  "totals": {
-  "extents": 38,
-  "bytes": 7158064,
+  "extents": 35,
+  "bytes": 6978672,
   "bytes_read_in_traces": 4380418,
   "scenarios": 109,
   "units_read": 77,
@@ -240,14 +240,6 @@
    ]
   },
   {
-   "start": "0xabc950",
-   "end": "0xacbda0",
-   "size": 62544,
-   "why": [
-    "pokemon_models[19] (added by hand: Raticate's model, loaded by the rare Raticate in Run, Rattata, Run, payload/src/s1/s1_rare.c; no trace reads it)"
-   ]
-  },
-  {
    "start": "0xb481b0",
    "end": "0xb6d510",
    "size": 152416,
@@ -261,14 +253,6 @@
    "size": 148656,
    "why": [
     "pokemon_models[27] (added by hand: Sandslash's model, loaded by the rare Sandslash in Dig! Dig! Dig!, payload/src/s1/s1_rare.c; no trace reads it)"
-   ]
-  },
-  {
-   "start": "0xc1a780",
-   "end": "0xc29d00",
-   "size": 62848,
-   "why": [
-    "pokemon_models[35] (added by hand: Clefable's model, loaded by the rare Clefable in Clefairy Says, payload/src/s1/s1_rare.c; no trace reads it)"
    ]
   },
   {
@@ -293,14 +277,6 @@
    "size": 38048,
    "why": [
     "pokemon_models[100] (added by hand: Electrode's model, loaded by the rare Electrode in Thundering Dynamo, payload/src/s1/s1_rare.c; no trace reads it)"
-   ]
-  },
-  {
-   "start": "0x11effd0",
-   "end": "0x11fd2c0",
-   "size": 54000,
-   "why": [
-    "pokemon_models[118] (added by hand: Seaking's model, loaded by the rare Seaking in Magikarp's Splash, payload/src/s1/s1_rare.c; no trace reads it)"
    ]
   },
   {

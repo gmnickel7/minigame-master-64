@@ -258,6 +258,7 @@ typedef struct S1Vars {
     u32 swap_from[4]; /* a game model's tree ...                              */
     u32 swap_to[4];   /* ... and the rare Pokemon's tree that replaces it     */
     u8 swap_species[4];
+    u8 swap_view; /* tests: battle animation + 1 for every number, 0 = the tables */
 } S1Vars;
 
 #define SEL_NONE 0xFFFFFFFFu
@@ -287,7 +288,18 @@ _Static_assert(sizeof(S1Vars) <= 0x200, "S1Vars must stay below 0x807FE800");
 #define S1_HYPNO_SCALE     0.8f
 
 /* Rare Pokemon in six more games (s1_rare.c): each game model's stand-in. */
-#define S1_SWAP_KINDS   8
+#define S1_SWAP_KINDS   5
+#define S1_MAP_MAX      7 /* animation numbers a game uses, at most */
+/* The Pokemon's battle animation for each of the game's numbers, and sizes
+ * (1000 = as in battles). */
+#define S1_MAP_RAICHU      0, 3, 3, 3, 4, 7, 7
+#define S1_MAP_ELECTRODE   0, 3, 3, 3, 2, 7, 7
+#define S1_MAP_GOLEM       0, 2, 8, 7, 3
+#define S1_MAP_SANDSLASH   0, 3, 3, 3, 4
+#define S1_SCALE_RAICHU    800
+#define S1_SCALE_ELECTRODE 800
+#define S1_SCALE_GOLEM     420
+#define S1_SCALE_SANDSLASH 600
 #define S1_SWAP_RESERVE 0x20000 /* pool left for the rest of the game's set-up */
 
 /* s1_wtb.c */

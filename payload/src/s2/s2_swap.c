@@ -1,7 +1,7 @@
 /*
  * Rare Pokemon in five more Stadium 2 mini-games: now and then a player of
  * Gutsy Golbat is Crobat, of Barrier Ball Wobbuffet, of Tumbling Togepi
- * Celebi, of Egg Emergency Blissey and of Eager Eevee Umbreon or Espeon.
+ * Celebi and of Egg Emergency Blissey.
  * Original code for this project; docs/findings/rare_more.md has the
  * evidence.
  *
@@ -417,8 +417,7 @@ static void forget(void) {
 
 /* Hook s2_swap_run_*: the launcher's call that loads and runs one of these
  * games' modules.  Who is rare is decided here: the select screen's
- * override, else one chance in s2_rare_odds[] per player; a game with two
- * kinds flips a coin for each rare player.  When the game returns its pool
+ * override, else one chance in s2_rare_odds[] per player.  When the game returns its pool
  * is given back, and with it the block. */
 s32 s2_swap_run(s32 a0, s32 a1, s32 a2, s32 a3, s32 a4) {
     s32 ret;
@@ -427,18 +426,12 @@ s32 s2_swap_run(s32 a0, s32 a1, s32 a2, s32 a3, s32 a4) {
     forget();
     for (i = 0; i < SWAP_GAMES; i++) {
         if (s2_swap_games[i].rom == (u32)a1) {
-            u8 forced, alt, mask, coin;
+            u8 mask;
 
             game = &s2_swap_games[i];
-            forced = s2_rare_force[game->rare];
-            alt = s2_rare_alt[game->rare];
-            s2_rare_alt[game->rare] = 0;
-            coin = (u8)((s2_rare_coins() & ~forced) | (alt & forced));
             mask = s2_rare_roll(game->rare);
             for (p = 0; p < 4; p++) {
-                s2_swap_kind[p] =
-                    (mask >> p) & 1 ? 1 + (game->sites == 1 && game->kinds > 1 && ((coin >> p) & 1))
-                                    : 0;
+                s2_swap_kind[p] = (mask >> p) & 1;
             }
         }
     }

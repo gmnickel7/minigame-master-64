@@ -1,5 +1,5 @@
 {
- "note": "Stadium 2 (USA): rare Pokemon in Gutsy Golbat (Crobat), Barrier Ball (Wobbuffet), Tumbling Togepi (Celebi), Egg Emergency (Blissey) and Eager Eevee (Umbreon, Espeon); payload/src/s2/s2_swap.c. The targets are slots of the Stadium 2 payload's fixed jump table (payload/src/s2/entry.S). See docs/findings/rare_more.md.",
+ "note": "Stadium 2 (USA): rare Pokemon in Gutsy Golbat (Crobat), Barrier Ball (Wobbuffet), Tumbling Togepi (Celebi) and Egg Emergency (Blissey); payload/src/s2/s2_swap.c. The targets are slots of the Stadium 2 payload's fixed jump table (payload/src/s2/entry.S). See docs/findings/rare_more.md.",
  "rom": "s2",
  "segments": {
   "boot": {
@@ -56,20 +56,6 @@
    "what": "launcher loop, Egg Emergency's case: the call func_80064CE8(module, ROM start, ROM end, 0, ctx), which loads and runs the game's module, goes through payload slot +0x198. The payload decides which players are a rare Pokemon in this run, runs the original and, when the game has returned and its pool is given back, forgets the block it loaded",
    "confirmed": "E: docs/findings/rare_more.md",
    "vaddr": "0x80072C94",
-   "segment": "boot",
-   "expect": [
-    "0x0C01933A"
-   ],
-   "replace": [
-    "jal 0x807F5198"
-   ],
-   "enabled": true
-  },
-  {
-   "name": "s2_swap_run_eevee",
-   "what": "launcher loop, Eager Eevee's case: the call func_80064CE8(module, ROM start, ROM end, 0, ctx), which loads and runs the game's module, goes through payload slot +0x198. The payload decides which players are a rare Pokemon in this run, runs the original and, when the game has returned and its pool is given back, forgets the block it loaded",
-   "confirmed": "E: docs/findings/rare_more.md",
-   "vaddr": "0x80072FF8",
    "segment": "boot",
    "expect": [
     "0x0C01933A"
@@ -206,32 +192,6 @@
    ],
    "replace": [
     "jal 0x807F51A8"
-   ],
-   "enabled": true
-  },
-  {
-   "name": "s2_swap_load_eevee",
-   "what": "Eager Eevee (module 0x86B + 0x10D8): the player set-up loop's call that loads a player's model file, func_8004DDF4(id), goes through payload slot +0x1A0; for a player who is a rare Pokemon in this run the payload gives the Pokemon's own model instead. The word has an R_MIPS_26 entry, and the loader leaves targets below 0x81000000 unchanged",
-   "confirmed": "E: docs/findings/rare_more.md",
-   "rom_offset": "0x2F4028",
-   "expect": [
-    "0x0C01377D"
-   ],
-   "replace": [
-    "jal 0x807F51A0"
-   ],
-   "enabled": true
-  },
-  {
-   "name": "s2_swap_model_eevee",
-   "what": "Eager Eevee (module 0x86B + 0x1124): the player set-up loop's call that builds a player's object, func_8004E018(heap, id, 0, tint), goes through payload slot +0x1B0; for a player who is a rare Pokemon in this run the payload builds the object from the Pokemon's model",
-   "confirmed": "E: docs/findings/rare_more.md",
-   "rom_offset": "0x2F4074",
-   "expect": [
-    "0x0C013806"
-   ],
-   "replace": [
-    "jal 0x807F51B0"
    ],
    "enabled": true
   }

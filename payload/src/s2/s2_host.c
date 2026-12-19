@@ -12,7 +12,7 @@
 static const u8 s1_case[FOREIGN_COUNT] = {1, 2, 3, 5, 6, 9, 13, 15, 16};
 /* Each Stadium 1 game's rare Pokemon (s2_rare.c index), 0xFF = none. */
 static const u8 s1_rare[FOREIGN_COUNT] = {
-    S2_RARE_SEAKING, S2_RARE_CLEFABLE, S2_RARE_RATICATE, S2_RARE_HYPNO, S2_RARE_DYNAMO, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFF, S2_RARE_HYPNO, S2_RARE_DYNAMO, 0xFF, 0xFF,
     S2_RARE_GOLEM,   S2_RARE_SANDSLASH};
 
 /* The other engine has used the console in between.  The switcher puts the

@@ -79,15 +79,11 @@
 #define S2_RARE_WOBBUFFET   5 /* Barrier Ball */
 #define S2_RARE_CELEBI      6 /* Tumbling Togepi */
 #define S2_RARE_BLISSEY     7 /* Egg Emergency */
-#define S2_RARE_EEVEE       8 /* Eager Eevee: Umbreon or Espeon */
 /* Stadium 1 games: the host passes the override on (s2_host.c) */
-#define S2_RARE_SEAKING     9  /* Magikarp's Splash */
-#define S2_RARE_CLEFABLE    10 /* Clefairy Says */
-#define S2_RARE_RATICATE    11 /* Run, Rattata, Run */
-#define S2_RARE_DYNAMO      12 /* Thundering Dynamo: Raichu for Pikachu, Electrode for Voltorb */
-#define S2_RARE_GOLEM       13 /* Rock Harden */
-#define S2_RARE_SANDSLASH   14 /* Dig! Dig! Dig! */
-#define S2_RARE_COUNT       15
+#define S2_RARE_DYNAMO      8  /* Thundering Dynamo: Raichu for Pikachu, Electrode for Voltorb */
+#define S2_RARE_GOLEM       9  /* Rock Harden */
+#define S2_RARE_SANDSLASH   10 /* Dig! Dig! Dig! */
+#define S2_RARE_COUNT       11
 #define S2_RARE_ODDS        10
 #define S2_RARE_ODDS_CELEBI 15 /* one slot of Tumbling Togepi in 15 */
 #define S2_RARE_ODDS_ZAPDOS 15 /* one slot of Pichu's Power Plant in 15 */
@@ -125,8 +121,6 @@ extern void s2_sound_play(u32 id); /* the engine's play-sound wrapper (0x80027EE
 /* Rare Pokemon (s2_rare.c). */
 u8 s2_rare_take(s32 which);
 u8 s2_rare_roll(s32 which);
-u8 s2_rare_coins(void);
-extern u8 s2_rare_alt[];
 void s2_pichu_done(void);
 extern u8 s2_rare_odds[];
 extern u8 s2_rare_force[];
