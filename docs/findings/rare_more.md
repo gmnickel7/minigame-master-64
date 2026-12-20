@@ -46,16 +46,27 @@ which its code reads, is untouched. Crobat, Wobbuffet and Celebi use it;
 Crobat at four times (the game drives Golbat's flap near 60 a second, so this
 is about twice as fast as Golbat).
 
-Blissey (`motion` in the table): every joint holds her idle pose, and her
-hips move as Chansey's hips plus Chansey's body joint (channels 3-5 and 6-8)
-do in the same animation, measured from Chansey's resting animation 1 and
-scaled by the two models' tree scales. That carries Chansey's sideways lean
-on button presses and the hop on a catch. Chansey's turns are not copied:
-copied onto Blissey's hips they spun her (E). Size 0x168 and a small lift put
-her pouch at the height where the game registers a catch (E).
+Blissey (`track` in the table): Chansey's own animation numbers can't be
+copied onto Blissey. Chansey's hip joint is built turned on its side
+(resting turn 90, -53, 90 degrees), so her numbers turn Blissey about the
+wrong axes; that made Blissey spin and jump (E). Instead every joint holds
+Blissey's idle pose, and her hips follow a track generated with the table
+(`hips_track`), timed on Chansey's animations as recorded frame by frame
+with L and R pressed (E):
 
-Hooks: `tables/s2_swap_hooks.json`. Slots: entry.S +0x198..+0x1B8 (+0x1B0
-spare).
+- holding a side (animations 1-3): Blissey's own idle sway (file 0, its
+  47 frames run by the clock), at 0.6 of its size, at that side's place;
+- moving between sides (4-9, 8 frames): she slides 140 units across, turns
+  toward the side and leans into it, eased, as Chansey turns and slides;
+- a catch (10-12, 10 frames): a small hop and a lean back at that side;
+- hit by a Voltorb (13): a wobble that dies down; the end (14, 15): the idle
+  sway.
+
+Size 0x168 and a lift of 120 put her pouch near the height where the game
+registers a catch (E: the egg meets her chest, a little above the pouch).
+
+Hooks: `tables/s2_swap_hooks.json`. Slots: entry.S +0x198..+0x1A8 (+0x1B0
+and +0x1B8 spare).
 
 ## Stadium 1 games: one swap for three games
 
@@ -97,7 +108,7 @@ four player objects (`func_8001BC34`) in its set-up. Both calls go through
 | ----- | ------ |
 | Each of the seven with all four players forced, play | loads, plays, no CPU exception (E) |
 | Rock Harden: rocks land on Golem; unhardened Golem flinches | yes (E) |
-| Egg Emergency: Blissey leans and hops like Chansey; catches at her pouch | yes, within a few pixels (E) |
+| Egg Emergency: Blissey and Chansey side by side, same L/R presses | same turns and slides at the same frames, no jumps (E) |
 | Unit tests (`tests/`) | pass |
 
 Not checked: Project64, a console.

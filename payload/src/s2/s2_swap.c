@@ -44,12 +44,6 @@
 #define COPY_SIZE  (ANIM_HEADER + 8)
 #define ROOT_FIRST 3 /* the hips: x, y, z */
 #define ROOT_LAST  5
-#ifndef BODY_ROT_MASK
-#define BODY_ROT_MASK 0x00 /* bit c: the body joint's (channel c + 3) turn is added too */
-#endif
-#ifndef SWAP_ROT_MASK
-#define SWAP_ROT_MASK 0x00 /* bit c: channel c's turn follows the game's model too */
-#endif
 
 #define FILE_SPECIES_MODELS 6    /* member n = species n's model */
 #define FILE_SPECIES_ANIMS  7    /* member n = species n's body animations */
@@ -66,7 +60,6 @@ extern void *s2_arena_alloc(void *arena, u32 size, s32 align);
 extern accessor_fn s2_archive_member_load_to(void *arena, void *archive, u32 index);
 extern void s2_rom_read(void *dest, u32 rom_start, u32 rom_end, s32 unused);
 extern u32 s2_file_rom(s32 n);
-extern s32 s2_anim_start(u8 *obj, s32 index);
 extern void *s2_resolve_fragment_ptr(void *p);
 extern void *main_pool_alloc(u32 size, s32 side);
 extern u32 main_pool_get_available(void);
@@ -80,25 +73,21 @@ struct swap_kind {
     u8 species;
     s8 point;    /* attachment point to keep first (keep_one_point), -1: all */
     u8 model_kb; /* room for the unpacked model file */
-    u8 portrait; /* size on the instruction screen, percent of the game's */
     u16 scale;   /* 8.8: the model's own scale in place of its 0.1 */
     s16 lift;    /* added to the height of the model's root in every animation */
     u8 anims;    /* body animations of the game's own model */
-    u8 speed;  /* the whole animation by the clock, this many times the engine's 30 frames a second;
-                  0: by the game */
-    u8 motion; /* 1: the hips move as the game's own model's do (rest: animation 1) */
+    u8 speed; /* the whole animation by the clock, this many times the engine's 30 frames a second;
+                 0: by the game */
     const u8 *frames; /* per animation: length of the game's own, + 0x80 if it repeats */
     const u8 *map;    /* per animation of the game: file, first frame, length (0: the game's) */
-    const s8 *pose;   /* per animation: turn x, y, z (1/256 of a full turn), lift; or 0 */
+    const s16 *track; /* the hips' moves over each animation's frames (hips_track); or 0 */
     char name[4][NAME_SIZE];
 };
 
 struct swap_game {
     u32 rom;   /* the module's cartridge address: names the launcher's call */
     u32 names; /* link address of the instruction screen's four name pointers */
-    u32 objs;  /* link address and size of the players' own display objects, or 0 */
-    u16 obj_size;
-    u8 rare; /* S2_RARE_* */
+    u8 rare;   /* S2_RARE_* */
     u8 kinds;
     u8 sites;  /* 2: the game has two models per player (kind 0, kind 1) */
     u8 own_kb; /* the pool must have this much left beside the block */
@@ -122,20 +111,12 @@ struct kind_files {
     u8 *anim[FILES_MAX];
 };
 static struct kind_files files[KINDS_MAX] __attribute__((aligned(16)));
-static s32 own_id;                   /* the game's own model file */
 static const struct swap_game *game; /* the game the launcher is running, or 0 */
 static void *block;
 static u8 *block_end;
 static u8 loaded;  /* bit k = kind k's files are ready */
 static u8 load_n;  /* calls of the load hook in this run */
 static u8 model_n; /* calls of the model hook in this run */
-#define FITTED_MAX 12
-static struct fitted { /* objects moved to suit their model */
-    u8 *obj;
-    float y, scale; /* as written here last */
-    float base;     /* where the game put it */
-} fitted[FITTED_MAX];
-static u8 fitted_n;
 
 static s32 in_block(const void *p) {
     return block && (u8 *)p >= (u8 *)block && (u8 *)p < block_end && ((u32)p & 3) == 0;
@@ -208,8 +189,8 @@ static u32 find_files(s32 k) {
         }
         total += round16(size) + 16;
     }
-    if (kind->motion) {
-        total += kind->anims * 0xA00;
+    if (kind->track) {
+        total += kind->anims * 0x500;
     }
     return total + 0x200;
 }
@@ -310,41 +291,34 @@ static u32 first_value(const u8 *h, u32 c, u32 which) {
     return get12(*(u8 **)(h + 0x10 + 4 * which), at);
 }
 
-/* Channel c of animation header h at frame f (held at its last value). */
-static u32 value_at(const u8 *h, u32 c, u32 which, u32 f) {
-    const u8 *ch = *(u8 **)(h + 0xC) + 10 * c;
-
-    if (ch[which] <= 1) {
-        return first_value(h, c, which);
-    }
-    if (f >= ch[which]) {
-        f = ch[which] - 1u;
-    }
-    return get12(*(u8 **)(h + 0x10 + 4 * which), *(u16 *)(ch + 4 + 2 * which) + f);
-}
-
-/* The copy `copy` (of the game's animation `g`) on the Pokemon: every joint
- * holds the pose of its idle `idle` at frame 0, the hips move and turn as
- * the game's own model's do, measured from the game's resting animation
- * `rest` and fitted to the size (`ratio`). */
-static s32 motion(u8 *copy, const u8 *idle, const u8 *g, const u8 *rest, float ratio) {
-    u32 n = *(u16 *)(idle + 8), c, f, w, nr = 0, nm = 0;
+/* The copy `copy` gets its own channels: every joint holds the pose of the
+ * Pokemon's idle `idle` at frame 0, and the hips (channels 3-5) turn and
+ * move by the track `t` over the game's frames.  A track gives, for each hip
+ * channel and for its turn and then its position: a count, then that many
+ * values added to the idle's (one value: held).  A track longer than the
+ * game's animation runs by the clock, whole (`track_frames`).  Returns where
+ * the next animation's track starts, or 0 if the block is full. */
+static u32 track_frames;
+static const s16 *hips_track(u8 *copy, const u8 *idle, const s16 *t) {
+    u32 n = *(u16 *)(idle + 8), c, w, f, nv = 0;
+    const s16 *p = t;
     u8 *chan, *rot, *move;
-    const u8 *gch = *(u8 **)(g + 0xC);
 
-    if (n <= ROOT_LAST || *(u16 *)(g + 8) <= ROOT_LAST + 3 || *(u16 *)(rest + 8) <= ROOT_LAST + 3) {
-        return 0;
+    for (c = ROOT_FIRST; c <= ROOT_LAST; c++) {
+        for (w = 1; w < 3; w++) {
+            nv += (u32)*p;
+            p += *p + 1;
+        }
     }
-    for (c = ROOT_FIRST; c <= ROOT_LAST + 3; c++) {
-        nr += gch[10 * c + 1];
-        nm += gch[10 * c + 2];
+    if (n <= ROOT_LAST) {
+        return p;
     }
-    chan = s2_arena_alloc(block, 10 * n + (nr + nm) * 2 + 8, 4);
+    chan = s2_arena_alloc(block, 10 * n + nv * 4 + 8, 4);
     if (!chan) {
         return 0;
     }
     rot = chan + 10 * n;
-    move = rot + nr * 2 + 4;
+    move = rot + nv * 2 + 4;
     for (c = 0; c < n; c++) {
         u8 *ch = chan + 10 * c;
 
@@ -354,48 +328,30 @@ static s32 motion(u8 *copy, const u8 *idle, const u8 *g, const u8 *rest, float r
         }
         ch[3] = (*(u8 **)(idle + 0xC))[10 * c + 3];
     }
-    nr = 0;
-    nm = 0;
+    nv = 0;
+    track_frames = 1;
     for (c = ROOT_FIRST; c <= ROOT_LAST; c++) {
         u8 *ch = chan + 10 * c;
 
         for (w = 1; w < 3; w++) {
-            u32 use = w == 2 ? 3 : ((SWAP_ROT_MASK >> c) & 1) | (((BODY_ROT_MASK >> c) & 1) << 1);
-            u32 cnt = 0, j;
-            u8 *dst = w == 1 ? rot : move;
-            u32 *k = w == 1 ? &nr : &nm;
-            s32 base = w == 1 ? (s32)first_value(idle, c, 1) : sext12(first_value(idle, c, 2));
+            u32 cnt = (u32)*t++;
 
-            for (j = 0; j < 2; j++) {
-                if (((use >> j) & 1) && gch[10 * (c + 3 * j) + w] > cnt) {
-                    cnt = gch[10 * (c + 3 * j) + w];
-                }
+            if (cnt > track_frames) {
+                track_frames = cnt;
             }
-            if (cnt < 1) {
-                continue;
-            }
-            for (f = 0; f < cnt; f++) {
-                s32 d = 0;
+            s32 base = sext12(first_value(idle, c, w));
 
-                for (j = 0; j < 2; j++) {
-                    if ((use >> j) & 1) {
-                        u32 cj = c + 3 * j;
-                        s32 v = sext12(value_at(g, cj, w, f)) - sext12(first_value(rest, cj, w));
-
-                        d += w == 1 ? v : (s32)((float)v * ratio);
-                    }
+            if (cnt == 1) {
+                *(u16 *)(ch + 4 + 2 * w) = (u16)((base + *t) & 0xFFF);
+            } else {
+                for (f = 0; f < cnt; f++) {
+                    put12(w == 1 ? rot : move, nv + f, (u32)(base + t[f]));
                 }
-                if (cnt == 1) {
-                    *(u16 *)(ch + 4 + 2 * w) = (u16)((base + d) & 0xFFF);
-                } else {
-                    put12(dst, *k + f, (u32)(base + d));
-                }
-            }
-            if (cnt > 1) {
                 ch[w] = (u8)cnt;
-                *(u16 *)(ch + 4 + 2 * w) = (u16)*k;
-                *k += cnt;
+                *(u16 *)(ch + 4 + 2 * w) = (u16)nv;
+                nv += cnt;
             }
+            t += cnt;
         }
     }
     *(u16 *)(copy + 8) = (u16)n;
@@ -403,7 +359,7 @@ static s32 motion(u8 *copy, const u8 *idle, const u8 *g, const u8 *rest, float r
     *(u8 **)(copy + 0x10) = *(u8 **)(idle + 0x10);
     *(u8 **)(copy + 0x14) = rot;
     *(u8 **)(copy + 0x18) = move;
-    return 1;
+    return t;
 }
 
 /* Kind k's model and animations into the block, and its tables in the
@@ -415,8 +371,7 @@ static s32 load_files(s32 k) {
     u8 *hdr;
     u32 *trees, *faces, *tree, *body, *face;
     u32 i, anims = kind->anims, scale;
-    u32 **own_body = 0;
-    float ratio = 1.0f;
+    const s16 *track = kind->track;
 
     f->model_dir[6] = 0;
     acc = s2_archive_member_load_to(block, f->model_dir, 0);
@@ -453,21 +408,6 @@ static s32 load_files(s32 k) {
         return 0;
     }
     scale = (u32)kind->scale << 8;
-    if (kind->motion) {
-        /* the game's own model, for the way its hips move */
-        accessor_fn own = s2_model_file_load(own_id);
-        u8 *oh = own ? own(0, 0) : 0;
-        u32 *otree;
-
-        if (!oh || oh[4] < anims || anims < 2) {
-            return 0;
-        }
-        own_body = *(u32 ***)(oh + 12);
-        otree = (u32 *)(*(u32 **)(oh + 8))[0];
-        if (otree[6] == 0x1C000000u && otree[7]) {
-            ratio = (float)otree[7] / (float)scale;
-        }
-    }
     /* From here on the file is this Pokemon for this game: its size (a
      * node tree starts with the model's own scale, command 0x1C)... */
     tree[7] = scale;
@@ -516,9 +456,16 @@ static s32 load_files(s32 k) {
             copy[ANIM_HEADER / 2 + 2] = (u16)(total - first);
             copy[ANIM_HEADER / 2 + 3] = kind->speed;
         }
-        if (own_body &&
-            !motion((u8 *)copy, (u8 *)src, (u8 *)own_body[i], (u8 *)own_body[1], ratio)) {
-            return 0;
+        if (track) {
+            track = hips_track((u8 *)copy, (u8 *)src, track);
+            if (!track) {
+                return 0;
+            }
+            if (track_frames > len && !s2_swap_view) {
+                copy[ANIM_HEADER / 2] = ANIM_FREE;
+                copy[ANIM_HEADER / 2 + 2] = (u16)track_frames;
+                copy[ANIM_HEADER / 2 + 3] = 1;
+            }
         }
         body[i] = (u32)copy;
         face[i] = faces[0];
@@ -541,7 +488,6 @@ static void load_round(void) {
 
     block = 0;
     loaded = 0;
-    fitted_n = 0;
     for (p = 0; p < 4; p++) {
         if (s2_swap_kind[p] >= 1 && s2_swap_kind[p] <= game->kinds) {
             want |= 1 << (s2_swap_kind[p] - 1);
@@ -586,7 +532,6 @@ static void forget(void) {
     game = 0;
     block = 0;
     loaded = 0;
-    fitted_n = 0;
     load_n = 0;
     model_n = 0;
     s2_pichu_block[0] = 0;
@@ -649,7 +594,6 @@ void *s2_swap_load(s32 id) {
 
     if (game) {
         if (p == 0) { /* the first player's file: the game is loading */
-            own_id = id;
             load_round();
         }
         k = kind_of(p);
@@ -708,80 +652,4 @@ void *s2_swap_model(void *heap, s32 id, u32 tint) {
         s2_swap_count++;
     }
     return obj;
-}
-
-/* Object fields (the objects that show a model object). */
-#define OBJ_MODEL 0x0C /* the model object shown */
-#define OBJ_ROT   0x1E /* s16 x, y, z */
-#define OBJ_Y     0x28 /* float */
-#define OBJ_SCALE 0x30 /* float x, y, z */
-
-/* An object that shows a rare model gets a place and a size that suit the
- * model (see s2_pichu.c: values that are not the ones written here last
- * are the game's own, and are adjusted). */
-static void fit(u8 *obj, const struct swap_kind *kind, s32 lift) {
-    float *f = (float *)obj;
-    u8 *own = game->objs ? s2_resolve_fragment_ptr((void *)game->objs) : 0;
-    struct fitted *t = 0;
-    s32 i;
-
-    for (i = 0; i < fitted_n; i++) {
-        if (fitted[i].obj == obj) {
-            t = &fitted[i];
-        }
-    }
-    if (!t) {
-        if (fitted_n == FITTED_MAX) {
-            return;
-        }
-        t = &fitted[fitted_n++];
-        t->obj = obj;
-        t->scale = 0.0f;
-        t->y = -1.0e9f;
-    }
-    if (kind->portrait != 100 && !(own && obj >= own && obj < own + 4 * game->obj_size) &&
-        f[OBJ_SCALE / 4 + 1] != t->scale) {
-        float s = (float)kind->portrait * 0.01f;
-
-        f[OBJ_SCALE / 4] *= s;
-        f[OBJ_SCALE / 4 + 1] *= s;
-        f[OBJ_SCALE / 4 + 2] *= s;
-        t->scale = f[OBJ_SCALE / 4 + 1];
-        t->y = -1.0e9f;
-    }
-    if (lift) {
-        if (f[OBJ_Y / 4] != t->y) {
-            t->base = f[OBJ_Y / 4]; /* the game has placed it (again) */
-        }
-        f[OBJ_Y / 4] = t->base + (float)lift * f[OBJ_SCALE / 4 + 1];
-        t->y = f[OBJ_Y / 4];
-    }
-}
-
-/* Hook s2_swap_anim_*: every `jal 0x8003F210` of the modules.  An object
- * that shows a rare model is placed and turned to suit the animation. */
-s32 s2_swap_anim(u8 *obj, s32 anim) {
-    u8 *model = obj ? *(u8 **)(obj + OBJ_MODEL) : 0;
-    s32 k;
-
-    if (model && game && loaded && anim >= 0) {
-        accessor_fn acc = *(accessor_fn *)(model + 0x2C);
-
-        for (k = 0; k < game->kinds; k++) {
-            if (((loaded >> k) & 1) && acc == files[k].file) {
-                const struct swap_kind *kind = &game->kind[k];
-                const s8 *pose = kind->pose && anim < kind->anims ? kind->pose + 4 * anim : 0;
-
-                fit(obj, kind, pose ? pose[3] : 0);
-                if (pose && pose[0] != -128) {
-                    s16 *rot = (s16 *)(obj + OBJ_ROT);
-
-                    rot[0] = (s16)(pose[0] << 8);
-                    rot[1] = (s16)(pose[1] << 8);
-                    rot[2] = (s16)(pose[2] << 8);
-                }
-            }
-        }
-    }
-    return s2_anim_start(obj, anim);
 }

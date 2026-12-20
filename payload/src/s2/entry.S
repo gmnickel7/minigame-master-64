@@ -129,7 +129,7 @@ s2_menu_help:                         /* +0xC8 */
      nop
     jr      $ra                      /* +0x1B0 spare */
      nop
-    j       s2_swap_anim             /* +0x1B8 hooks s2_swap_anim_* */
+    jr      $ra                      /* +0x1B8 spare */
      nop
 
     .text
