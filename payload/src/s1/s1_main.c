@@ -150,6 +150,11 @@ static int s1_guest_setup(void) {
     K32(k, K_PATCH_MENU) = K_PATCH_MENU_NEW;
     osWritebackDCache(k + K_PATCH_CODE, K_PATCH_MENU + 4 - K_PATCH_CODE);
     osInvalICache(k + K_PATCH_CODE, K_PATCH_MENU + 4 - K_PATCH_CODE);
+    /* A Mini-Game Champion round that ties shows FACE OFF on its banner. */
+    gS1Vars->fo_kind = FO_NONE;
+    if (cb->mode == CB_MODE_MATCH && s1_ovl_load()) {
+        s1_fo_patch(k, FO_CHAMPION);
+    }
     return 1;
 }
 
@@ -310,8 +315,10 @@ static s32 s1_run_game_select(u8 *k, s32 id, u32 rom_start, u32 rom_end, s32 cod
 }
 
 /* Run Stadium 2 game `id` as a guest, with this session's players and
- * difficulty.  Returns the guest call's result. */
-__attribute__((unused)) static s32 s1_play_s2_game(u8 *k, int id) {
+ * difficulty (mode CB_MODE_WTB_MATCH), or only the quiz face-off that
+ * decides game `id` among the players in `tied` (CB_MODE_FACEOFF).  Returns
+ * the guest call's result. */
+static s32 s1_play_s2_game(u8 *k, int id, u8 guest_mode, u32 tied) {
     volatile ControlBlock *cb = gControlBlock;
     u8 mode = cb->mode, host = cb->host_engine;
     u32 humans = 0, i;
@@ -321,12 +328,12 @@ __attribute__((unused)) static s32 s1_play_s2_game(u8 *k, int id) {
     cb->host_engine = ENGINE_S1;
     cb->target_engine = ENGINE_S2;
     cb->game = (u8)id;
-    cb->native_id = (u8)id;
+    cb->native_id = (u8)(id < 12 ? id : 0);
     for (i = 0; i < 4; i++) {
         int human = K16(k, K_IS_COM + 2 * i) == 0;
         cb->port[i] = human ? CB_PORT_HUMAN : CB_PORT_CPU;
         cb->character[i] = 0;
-        cb->winner[i] = 0;
+        cb->winner[i] = (u8)(tied >> i & 1);
         cb->placing[i] = 0;
         cb->score[i] = 0;
         humans += human;
@@ -335,7 +342,7 @@ __attribute__((unused)) static s32 s1_play_s2_game(u8 *k, int id) {
     i = (u32)K16(k, K_DIFFICULTY);
     cb->difficulty = (u8)(i > CB_DIFF_TOP ? CB_DIFF_TOP : i);
     cb->num_players = (u8)humans;
-    cb->mode = 1; /* a round of a championship mode */
+    cb->mode = guest_mode;
     cb->rng_seed = 0;
     cb->native_result = 0;
     cb->status = CB_STATUS_IDLE;
@@ -367,6 +374,23 @@ __attribute__((unused)) static s32 s1_play_s2_game(u8 *k, int id) {
     return r;
 }
 
+/* A Stadium 1 game of this session ended in a tie (s1_faceoff_ovl.c held
+ * its stars back): Stadium 2 runs the face-off, and its winner gets the star
+ * through the end of game that follows a Stadium 2 game.  If the face-off
+ * could not run, every tied player keeps the star, as Stadium 1 gives it. */
+static s32 s1_wtb_faceoff(u8 *k) {
+    volatile ControlBlock *cb = gControlBlock;
+    u32 tied = gS1Vars->fo_mask, i;
+
+    gS1Vars->fo_pending = 0;
+    if (s1_play_s2_game(k, (int)gS1Vars->last_game, CB_MODE_FACEOFF, tied) != CB_STATUS_DONE) {
+        for (i = 0; i < 4; i++) {
+            cb->winner[i] = (u8)(tied >> i & 1);
+        }
+    }
+    return s1_wtb_results(k, CB_STATUS_DONE);
+}
+
 static s32 s1_wtb_selector(s32 id, u32 rom_start, u32 rom_end, s32 code, s32 last) {
     volatile ControlBlock *cb = gControlBlock;
     u8 *k = kids_club();
@@ -395,6 +419,10 @@ static s32 s1_wtb_selector(s32 id, u32 rom_start, u32 rom_end, s32 code, s32 las
             K16(k, K_HUMANS) = (s16)humans;
             K16(k, K_DIFFICULTY) = 1;
             K16(k, K_WIN_TARGET) = 3;
+            /* Module 0x878 has just been loaded and has not run yet. */
+            if (s1_ovl_load()) {
+                s1_fo_patch(k, FO_WTB);
+            }
         }
         s1_guRandom_seed ^= osGetCount() ^ (cb->switch_count * 0x9E3779B1u);
         code = S1_CODE_WTB_SETUP;
@@ -406,6 +434,13 @@ static s32 s1_wtb_selector(s32 id, u32 rom_start, u32 rom_end, s32 code, s32 las
     if (k == 0) {
         cb->return_reason = CB_EXIT_ERROR;
         return 0;
+    }
+    if (gS1Vars->fo_pending) {
+        code = s1_wtb_faceoff(k);
+        if (code == S1_CODE_TOP_MENU) {
+            cb->return_reason = CB_EXIT_QUIT;
+            return 0;
+        }
     }
 
     for (;;) {
@@ -439,7 +474,7 @@ static s32 s1_wtb_selector(s32 id, u32 rom_start, u32 rom_end, s32 code, s32 las
         }
         code = s1_wtb_results(k, CB_STATUS_DONE);
 #else
-        code = s1_wtb_results(k, s1_play_s2_game(k, g));
+        code = s1_wtb_results(k, s1_play_s2_game(k, g, CB_MODE_WTB_MATCH, 0));
 #endif
         if (code == S1_CODE_TOP_MENU) {
             cb->return_reason = CB_EXIT_QUIT;

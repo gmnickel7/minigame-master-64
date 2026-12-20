@@ -44,12 +44,22 @@
 #define NEXT_RESULTS       254
 #define NEXT_EXIT          255
 #define NEXT_WHOS_THE_BEST 191 /* menu-ui hand-off: WHO'S THE BEST? picked  */
+#define NEXT_FACEOFF       193 /* guest: only a quiz face-off (s2_faceoff.c) */
 #define S2_NATIVE_GAMES    12
 #define FOREIGN_FIRST      12 /* 12..20 = Stadium 1 games, see s2_host.c   */
 #define FOREIGN_SNORE_WAR  (FOREIGN_FIRST + 3)
 #define S2_SPECIES_HYPNO   97 /* cb->character value: this seat is Hypno   */
 #define FOREIGN_COUNT      9
 
+/* The quiz (module 0x8AB) reads its set-up from QuizInfo: u16 mode (4 Quiz
+ * for All, 6 single player, 8 tie-break), u8 +2 difficulty 1..3, u8 +0xE
+ * players (bits 0..3 humans, 4..7 COMs), u8 +0xF the tie-break's winner,
+ * u8 +0x14 the game the tie-break decides. */
+#define QUIZ_INFO_ADDR      0x8012B3E8
+#define QUIZ_MODE_ALL       4
+#define QUIZ_MODE_TIE       8
+#define QI_LEVEL            2
+#define QI_WINNER           0xF
 /* Tie-break quiz header: text bank 57, entry 617 + game id. */
 #define S2_QUIZ_TITLE_BANK  57
 #define S2_QUIZ_TITLE_FIRST 617
@@ -59,10 +69,6 @@
 #define GAME_RET_FREE_PLAY_DONE 0
 #define GAME_RET_QUIT           1
 #define GAME_RET_CHAMPION_DONE  2
-
-/* cb->mode values used between the two engine payloads. */
-#define CB_MODE_FREE_PLAY 0 /* a single game picked from a select screen */
-#define CB_MODE_MATCH     1 /* a round of a championship mode            */
 
 /* cb->mode with role CB_ROLE_MODE_ENTRY and target Stadium 1: the value of
  * Stadium 1's own Kids Club mode variable (D_8780FA2A) to start in. */
@@ -102,6 +108,13 @@ extern s32 s2_last_ret;
 extern u32 s2_capture_count;
 extern u8 s2_won[4];
 extern u8 s2_foreign_active;
+extern u8 s2_guest_faceoff; /* s2_faceoff.c: FACEOFF_* for this guest boot */
+extern u8 s2_tiebreak_gen1; /* 1 while a face-off reads the Gen 1 questions */
+#define FACEOFF_NONE      0
+#define FACEOFF_AFTER_TIE 1 /* CB_MODE_WTB_MATCH */
+#define FACEOFF_ONLY      2 /* CB_MODE_FACEOFF   */
+void s2_guest_post_game(s32 ret, s32 *next);
+void s2_guest_faceoff_only(u8 *ctx, s32 *next);
 
 /* Engine functions (addresses from tables/s2_usa_symbols.ld). */
 extern void s2_minigame_launcher(s32 arg);

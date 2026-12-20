@@ -121,6 +121,21 @@ static inline unsigned int cb_four_humans_level(void) {
     c ^= c >> 12;
     return CB_DIFF_NORMAL + (c >> 8) % 3;
 }
+
+/* A quiz face-off in either championship mode asks its questions at a
+ * random difficulty: Stadium 2's quiz levels 1 Easy, 2 Normal, 3 Hard,
+ * equally likely (the same hash, with other constants). */
+static inline unsigned int cb_faceoff_level(void) {
+    unsigned int c;
+
+    __asm__ volatile("mfc0 %0, $9" : "=r"(c));
+    c ^= c >> 16;
+    c *= 0x7FEB352Du;
+    c ^= c >> 15;
+    c *= 0x846CA68Bu;
+    c ^= c >> 16;
+    return 1 + c % 3;
+}
 #endif
 
 /* return_menu (with role CB_ROLE_HOST_BOOT) */
@@ -133,6 +148,18 @@ static inline unsigned int cb_four_humans_level(void) {
 #define CB_EXIT_BACK  0 /* the player backed out of the mode's set-up */
 #define CB_EXIT_QUIT  1 /* the player chose Quit after a game         */
 #define CB_EXIT_ERROR 2 /* the mode could not run                     */
+
+/* cb->mode of a guest call (CB_ROLE_GUEST_CALL). */
+#define CB_MODE_FREE_PLAY 0 /* a single game picked from a select screen */
+#define CB_MODE_MATCH     1 /* a round of a championship mode            */
+/* cb->mode of a guest call to Stadium 2 made by Stadium 1's "Who's the
+ * best?".  Both run a quiz face-off with the Gen 1 questions at a random
+ * difficulty when the round ends in a tie (several winners, or none). */
+#define CB_MODE_WTB_MATCH 2 /* a Stadium 2 game, then the face-off if it ties */
+#define CB_MODE_FACEOFF                                                                            \
+    3 /* no game: only the face-off among the players set                                          \
+         in cb->winner[] (none set = everybody); cb->game                                          \
+         names the game it decides (0..20)             */
 
 /* cb->mode with role CB_ROLE_MODE_ENTRY and target Stadium 1 */
 #define CB_S1_MODE_PICK_A_GAME   0 /* Kids Club, its own first menu        */

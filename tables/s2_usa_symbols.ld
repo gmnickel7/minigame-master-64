@@ -154,3 +154,4 @@ PROVIDE(s2_cry_start = 0x80025F84);    /* (buffer of 0x8400 bytes): set the Poke
 PROVIDE(s2_cry_stop = 0x8002602C);     /* take it down again */
 PROVIDE(s2_cry_channel = 0x800251F8);  /* (0) after s2_cry_start, (1) after s2_cry_stop, as the quiz module does */
 PROVIDE(s2_cry_play = 0x80026068);     /* (national number 1..251): play that Pokemon's cry */
+PROVIDE(s2_tiebreak_info = 0x80072264);  /* (ctx, QuizInfo, winners) -> the tie-break quiz's set-up: mode 8, level, players, game */

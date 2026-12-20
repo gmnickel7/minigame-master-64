@@ -21,8 +21,17 @@ The blob the Stadium 1 payload loads (to S1_ART_RAM) is
     0x00000 + 0x2000 * id   Stadium 2 game id (0..11) in Stadium 1's frame
     0x18000                 "MMWT", u32 count (12)
     0x18008 + 32 * id       game name, NUL-padded, Stadium 1 font characters
-    0x18200                 the select screen's code (payload/src/s1/s1_grid_ovl.c,
-                            linked to run at S1_OVL_RAM), first word "MMWG"
+    0x181F0                 "MMFO", u32 offset of the FACE OFF pictures
+    0x18200                 the overlay's code (payload/src/s1/*_ovl.c: the
+                            select screen and the quiz face-off banner),
+                            linked to run at S1_OVL_RAM, first word "MMWG"
+    FACE OFF pictures       after the code, 16-aligned: Stadium 2's red end cap
+                            (sprite bank 444 #0, 20 x 38 RGBA32), then its
+                            "FACE OFF" on blue (bank 445 #0, 180 x 24 RGBA16),
+                            rows in plain order (Stadium 1 loads them with
+                            LoadBlock); s1_faceoff_ovl.c draws the band
+                            cap + stretched inner column + mirrored cap with
+                            the words over it, as Stadium 2's banner looks
 
 The code rides with the art because the Stadium 1 payload's resident span
 (8 KiB) is too small for it and it only runs while the select screen runs,
@@ -36,7 +45,7 @@ from __future__ import annotations
 
 import struct
 
-from . import art_names, sprites_select
+from . import art_names, sprites, sprites_select
 
 S2_GAMES = 12
 TILE = 64
@@ -54,6 +63,14 @@ ART_SIZE = NAMES_OFFSET + 8 + S2_GAMES * NAME_SIZE
 S1_ART_RAM = 0x807A0000
 S1_OVL_RAM = S1_ART_RAM + OVL_OFFSET
 S1_ART_RAM_LIMIT = 0x807BE000  # S1_GRID_RAM
+
+# Stadium 2's FACE OFF banner (the shared mini-game library's result banner
+# after a tied Champion round, seen in the emulator): sprite bank, index,
+# size, format.
+FACEOFF_CAP = (444, 0, 20, 38, sprites.FMT_RGBA32)
+FACEOFF_TEXT = (445, 0, 180, 24, sprites.FMT_RGBA16)
+FACEOFF_MAGIC = b"MMFO"
+FACEOFF_PTR = 0x181F0
 
 # Characters Stadium 1's font prints in its own game names.
 NAME_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 '-!,.")
@@ -136,6 +153,33 @@ def s1_names_for_s2(s2: bytes) -> list[bytes]:
     return out
 
 
+def _sprite_plain(s2: bytes, spec) -> bytes:
+    """A sprite's pixels with Stadium 2's odd-row word swap undone."""
+    bank_index, index, w, h, fmt = spec
+    bank = sprites.load_bank(s2, bank_index)
+    sps = sprites.parse_bank(bank)
+    if index >= len(sps) or (sps[index].width, sps[index].height, sps[index].fmt) != (w, h, fmt):
+        raise S1ArtError("Stadium 2 sprite %d/%d is not the FACE OFF picture" % (bank_index, index))
+    sp = sps[index]
+    px = 4 if fmt == sprites.FMT_RGBA32 else 2
+    # odd rows are stored with pairs of pixels swapped (checked against the
+    # pictures for both sizes: 2 for the RGBA32 cap and the RGBA16 words)
+    out = bytearray()
+    for y in range(h):
+        row = [
+            bank[sp.offset + (y * w + x) * px : sp.offset + (y * w + x + 1) * px] for x in range(w)
+        ]
+        if y & 1:
+            sprites._unswap(row, 2)
+        out += b"".join(row)
+    return bytes(out)
+
+
+def faceoff_art(s2: bytes) -> bytes:
+    """Stadium 2's FACE OFF pictures for Stadium 1's result banner."""
+    return _sprite_plain(s2, FACEOFF_CAP) + _sprite_plain(s2, FACEOFF_TEXT)
+
+
 def build_select_art(s1: bytes, s2: bytes, code: bytes = b"") -> bytes:
     """The blob described in the module docstring; `code` is the select
     screen's code (payload.load_overlay("s1")), empty for the art alone."""
@@ -153,7 +197,12 @@ def build_select_art(s1: bytes, s2: bytes, code: bytes = b"") -> bytes:
     if code:
         if code[:4] != OVL_MAGIC:
             raise S1ArtError("select screen code does not start with its magic")
+        out += bytes(FACEOFF_PTR - len(out))
+        out += FACEOFF_MAGIC + bytes(4)  # offset filled in below
         out += bytes(OVL_OFFSET - len(out)) + code
+        out += bytes(-len(out) % 16)
+        struct.pack_into(">I", out, FACEOFF_PTR + 4, len(out))
+        out += faceoff_art(s2)
     if S1_ART_RAM + len(out) > S1_ART_RAM_LIMIT:
         raise S1ArtError("select art does not fit its RAM region")
     return bytes(out + bytes(-len(out) % 16))

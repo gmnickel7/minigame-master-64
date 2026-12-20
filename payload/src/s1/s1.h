@@ -259,7 +259,15 @@ typedef struct S1Vars {
     u32 swap_to[4];   /* ... and the rare Pokemon's tree that replaces it     */
     u8 swap_species[4];
     u8 swap_view; /* tests: battle animation + 1 for every number, 0 = the tables */
+    /* quiz face-offs (s1_faceoff_ovl.c) */
+    u8 fo_kind;    /* FO_*: what a tied round's banner does in this boot      */
+    u8 fo_pending; /* Who's the best?: the last round tied, its face-off is due */
+    u8 fo_mask;    /* ... among these players (bit i = port i; 0 = everybody) */
 } S1Vars;
+
+#define FO_NONE     0 /* free play: Stadium 1's own banner                    */
+#define FO_CHAMPION 1 /* a Mini-Game Champion round: FACE OFF under the banner */
+#define FO_WTB      2 /* Who's the best?: FACE OFF, and the face-off is held   */
 
 #define SEL_NONE 0xFFFFFFFFu
 
@@ -316,6 +324,9 @@ void s1_grid_step(void);
 void s1_hand(u8 *hand);
 s32 s1_panel_draw(s32 arg0, void *node);
 s32 s1_wtb_results(u8 *k, s32 status);
+int s1_ovl_load(void);
+/* s1_faceoff_ovl.c (the overlay) */
+void s1_fo_patch(u8 *k, u32 kind);
 extern volatile u32 s1_cfg_art_rom;
 extern volatile u32 s1_cfg_art_size;
 #define gS1Vars ((volatile S1Vars *)S1_VARS_ADDR)

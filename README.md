@@ -29,7 +29,12 @@ Windows patcher. Jump to [Make the ROM](#make-the-rom).
 
     ![The Mini-Game Champion token board](docs/images/game-champion-board.png)
 
-  Both draw their mini-games from all 21.
+  Both draw their mini-games from all 21. A round that ends in a **tie** (or with
+  no winner) shows **FACE OFF** on its win screen, whichever game it was, and the
+  tied players settle it with a quiz face-off, as Stadium 2's Champion always
+  has. Champion's face-offs ask Stadium 2's own questions; Who's the best? asks
+  the Gen 1 questions, and only the face-off's winner gets the star. Face-off
+  questions come at a random difficulty.
 
 - **Quiz for All** is Stadium 2's multi-player quiz, with a choice of the original
   questions or a new set about the 151 Gen 1 Pokémon.

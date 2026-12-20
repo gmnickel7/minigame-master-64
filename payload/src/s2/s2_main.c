@@ -57,6 +57,12 @@ void s2_payload_init(void) {
     }
     s2_guest_game = cb->native_id;
     s2_guest_mode = (cb->mode == CB_MODE_FREE_PLAY) ? 0 : 1;
+    s2_guest_faceoff = cb->mode == CB_MODE_WTB_MATCH ? FACEOFF_AFTER_TIE
+                       : cb->mode == CB_MODE_FACEOFF ? FACEOFF_ONLY
+                                                     : FACEOFF_NONE;
+    if (s2_guest_faceoff == FACEOFF_ONLY) {
+        s2_guest_game = NEXT_FACEOFF; /* the launcher's first `next` */
+    }
     s2_guest_level = cb->difficulty > CB_DIFF_TOP ? CB_DIFF_TOP : cb->difficulty;
     s2_guest_mask = mask;
     s2_last_ret = -1;

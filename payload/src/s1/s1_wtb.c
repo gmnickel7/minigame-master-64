@@ -91,22 +91,28 @@ static void load_art(void) {
     gS1Vars->art_ok = K32(S1_ART_RAM | 0x20000000, S1_ART_NAMES) == S1_ART_MAGIC;
 }
 
-/* Called with the select module loaded, before it runs (s1_main.c): read
- * the art blob with the grid's code and let the grid prepare the module.
+/* Read the art blob with the overlay's code; 1 if it can be called.
  * Without the blob (or with a blob that does not match this payload) the
- * module runs as it is, with Stadium 1's nine games. */
-void s1_sel_prepare(u8 *k, u8 *f, s32 code, s32 picker_is_com) {
-    gS1Vars->sel_patched = 0;
+ * select module runs as it is, with Stadium 1's nine games, and a tied
+ * round shows Stadium 1's own banner. */
+int s1_ovl_load(void) {
     load_art();
     if (!art_ready()) {
-        return;
+        return 0;
     }
     osInvalICache(overlay_start, overlay_end - overlay_start);
     if (s1_ovl_head[0] != S1_OVL_MAGIC || s1_ovl_head[1] != (u32)s1_grid_prepare) {
         gS1Vars->art_ok = 0;
-        return;
+        return 0;
     }
-    s1_grid_prepare(k, f, code, picker_is_com);
+    return 1;
+}
+
+void s1_sel_prepare(u8 *k, u8 *f, s32 code, s32 picker_is_com) {
+    gS1Vars->sel_patched = 0;
+    if (s1_ovl_load()) {
+        s1_grid_prepare(k, f, code, picker_is_com);
+    }
 }
 
 /* ---- the end-of-game sequence after a Stadium 2 game -------------------- */
@@ -155,6 +161,7 @@ s32 s1_wtb_results(u8 *k, s32 status) {
     volatile ControlBlock *cb = gControlBlock;
     void *stage;
     s32 i, code;
+    u8 fo = gS1Vars->fo_kind;
 
     if (status == CB_STATUS_ABORTED) {
         return S1_CODE_WTB_SETUP; /* a game left from its pause menu ends the session */
@@ -162,6 +169,7 @@ s32 s1_wtb_results(u8 *k, s32 status) {
     if (status != CB_STATUS_DONE) {
         return S1_CODE_NEXT_GAME; /* nothing was played: pick again */
     }
+    gS1Vars->fo_kind = FO_NONE; /* the round is decided: one banner, no face-off */
     pool_push(TAG_mini);
     asset_load(3, KIDS_CLUB_GAME_UI_ROM, KIDS_CLUB_GAME_UI_ROM_END, 0);
     pool_push(TAG_MINI);
@@ -192,6 +200,7 @@ s32 s1_wtb_results(u8 *k, s32 status) {
     pool_pop(TAG_MINI);
     pool_pop(TAG_mini);
     code = ((s32 (*)(void))(k + K_FUNC_EXIT_CODE))();
+    gS1Vars->fo_kind = fo;
     gS1Vars->results_runs++;
     gS1Vars->results_code = code;
     return code;

@@ -235,6 +235,12 @@ These follow the project plan's defaults and can be changed:
   question set: Stadium 2's own (the default) or a Gen 1 set. The Champion
   tie-break quiz keeps Stadium 2's questions. The single-player quiz is not
   offered (see `findings/quiz.md`).
+- **Face-offs:** every tied (or winnerless) round in either championship is
+  settled by Stadium 2's tie-break quiz at a random difficulty (1..3, not the
+  COM level). Champion asks Stadium 2's questions; Who's the best? asks the
+  Gen 1 set. A Stadium 1 game's result banner gets Stadium 2's FACE OFF band
+  (pictures copied from the user's Stadium 2 ROM by `builder/art_s1.py`). See
+  `findings/quiz.md`, "Face-offs".
 - **Game order:** Stadium 2's twelve in their original order, then Stadium 1's
   nine in theirs: Magikarp's Splash, Clefairy Says, Run Rattata Run, Snore War,
   Thundering Dynamo, Sushi-Go-Round, Ekans' Hoop Hurl, Rock Harden, Dig! Dig!

@@ -127,7 +127,8 @@ s2_menu_help:                         /* +0xC8 */
      nop
     j       s2_swap_model            /* +0x1A8 hooks s2_swap_model_* */
      nop
-    jr      $ra                      /* +0x1B0 spare */
+    j       s2_tiebreak_setup        /* +0x1B0 hook s2_tiebreak_setup
+                                                (tables/s2_quiz_hooks.json) */
      nop
     j       s2_swap_anim             /* +0x1B8 hooks s2_swap_anim_* */
      nop
@@ -259,11 +260,8 @@ s2_post_game_hook:
     lui     $a3, %hi(gMiniCtx)                 /* displaced */
     j       s2_minigame_post_game + 8
      addiu  $a3, $a3, %lo(gMiniCtx)            /* displaced */
-1:  lui     $t0, %hi(s2_last_ret)
-    sw      $a0, %lo(s2_last_ret)($t0)
-    li      $t1, NEXT_EXIT
-    jr      $ra
-     sw     $t1, 0($a1)
+1:  j       s2_guest_post_game         /* (ret, &next): s2_faceoff.c */
+     nop
 
 /* ------------------------------------------------------------------------
  * Hook "s2_award_guard": replaces `jal func_800723C4` inside func_800723FC
@@ -308,7 +306,14 @@ s2_host_dispatch:
      move   $a0, $s2
     j       0x800729E4
      nop
-1:  li      $at, NEXT_WHOS_THE_BEST
+1:  li      $at, NEXT_FACEOFF
+    bne     $t7, $at, 3f
+     move   $a0, $s2
+    jal     s2_guest_faceoff_only      /* (ctx, &next): s2_faceoff.c */
+     move   $a1, $s3
+    j       0x8007300C
+     nop
+3:  li      $at, NEXT_WHOS_THE_BEST
     bne     $t7, $at, 2f
      move   $a0, $s2
     jal     s2_host_whos_the_best      /* (ctx, &next); returns only on failure */
@@ -372,14 +377,17 @@ s2_capture_hook:
 #define QUIZ_MODE_ALL 4
     .globl s2_quiz_file
 s2_quiz_file:
-    lui     $t0, %hi(QUIZ_INFO)
+    lui     $t0, %hi(s2_tiebreak_gen1)
+    lbu     $t1, %lo(s2_tiebreak_gen1)($t0)
+    bnez    $t1, 2f                     /* a "Who's the best?" face-off */
+     lui    $t0, %hi(QUIZ_INFO)
     lhu     $t1, %lo(QUIZ_INFO)($t0)
     li      $t2, QUIZ_MODE_ALL
     bne     $t1, $t2, 1f
      lui    $t0, %hi(s2_quiz_bank)
     lbu     $t1, %lo(s2_quiz_bank)($t0)
     beqz    $t1, 1f
-     lui    $t0, %hi(s2_quiz_gen1_rom)
+2:   lui    $t0, %hi(s2_quiz_gen1_rom)
     lw      $t1, %lo(s2_quiz_gen1_rom)($t0)
     beqz    $t1, 1f
      nop

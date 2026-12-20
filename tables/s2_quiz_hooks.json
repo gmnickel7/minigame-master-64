@@ -1,5 +1,5 @@
 {
- "note": "Stadium 2 (USA) quiz module 0x8AB (ROM 0x225180, linked at 0x8AB00000): Quiz for All reads the Gen 1 question file that the builder stores (builder/quiz.py); the Champion tie-break quiz keeps Stadium 2's own. The target is a slot of the Stadium 2 payload's fixed jump table (payload/src/s2/entry.S). See docs/findings/quiz.md.",
+ "note": "Stadium 2 (USA) quiz module 0x8AB (ROM 0x225180, linked at 0x8AB00000): Quiz for All reads the Gen 1 question file that the builder stores (builder/quiz.py); the Champion tie-break quiz keeps Stadium 2's own, and every face-off gets a random difficulty. The target is a slot of the Stadium 2 payload's fixed jump table (payload/src/s2/entry.S). See docs/findings/quiz.md.",
  "rom": "s2",
  "hooks": [
   {
@@ -12,6 +12,20 @@
    ],
    "replace": [
     "jal 0x807F50C0"
+   ],
+   "enabled": true
+  },
+  {
+   "name": "s2_tiebreak_setup",
+   "what": "func_800723FC + 0xBC (0x800724B8): the Champion post-game's call of the tie-break quiz set-up, func_80072264(ctx, &QuizInfo, winners), goes through payload slot +0x1B0 (s2_tiebreak_setup, s2_faceoff.c), which runs it and then picks the quiz difficulty at random (QuizInfo +2 = 1..3) instead of the COM level. The face-off in a guest round of Who's the best? calls the same function",
+   "confirmed": "",
+   "vaddr": "0x800724B8",
+   "segment": "boot",
+   "expect": [
+    "0x0C01C899"
+   ],
+   "replace": [
+    "jal 0x807F51B0"
    ],
    "enabled": true
   }

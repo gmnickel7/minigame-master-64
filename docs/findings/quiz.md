@@ -100,8 +100,9 @@ payload slot +0xC0. The asm in `entry.S` swaps the arguments for
 - `s2_quiz_bank` is 1 (GEN 1 QUIZ was picked).
 - The builder has stored a Gen 1 file.
 
-Everything else, including the Champion tie-break quiz, reads Stadium 2's own
-file.
+The hook also takes the Gen 1 file while `s2_tiebreak_gen1` is set (a Who's
+the best? face-off, below). Everything else, including the Champion tie-break
+quiz, reads Stadium 2's own file.
 
 - **Emulator check:** a breakpoint on the payload entry records mode 4, the
   chosen difficulty and the original arguments 0x47D310/0x48B920.
@@ -177,3 +178,51 @@ pair for payload variable `s2_quiz_gen1_rom`.
   - the rebuilt bank 424 (13 sprites; the new labels at 10 and 12);
   - the help strings;
   - the relocation rules for every patched fragment word.
+
+## Face-offs
+
+Mini-Game Champion's post-game (func_800723FC) counts the winner flags
+(ctx+0x21A6+0x18i bit 7). Any count but 1 calls func_80072264(ctx,
+&QuizInfo, count) at 0x800724B8: mode 8, +2 difficulty = COM level + 1 (2 when
+all four are flagged), +0xE player mask (bits 0-3 humans, 4-7 COMs), +0x14 the
+game id for the title. Then it loads UI library 0x8AC and module 0x8AB. The
+winner's port is QuizInfo+0xF.
+
+- **Random difficulty:** hook `s2_tiebreak_setup` (slot +0x1B0) runs the
+  engine's set-up, then writes `cb_faceoff_level()` (1..3 from the CPU count)
+  to +2. Every face-off goes through it.
+- **Champion, Stadium 1 game:** the result comes back in `cb->winner`, and
+  the post-game's own count starts the quiz. The Stadium 1 side only draws
+  FACE OFF (below).
+- **Who's the best?, Stadium 2 game** (`CB_MODE_WTB_MATCH`): the guest's
+  post-game hook (`s2_guest_post_game`) runs the face-off itself when the
+  game ended with a count other than 1, with `s2_tiebreak_gen1` set, and
+  reports only the face-off winner. The context's game byte is set to the
+  game played first, so the title names it.
+- **Who's the best?, Stadium 1 game** (`CB_MODE_FACEOFF`): Stadium 1 calls
+  Stadium 2 with no game; the launcher dispatches `NEXT_FACEOFF` (193) and
+  `s2_guest_faceoff_only` runs the quiz among `cb->winner[]` (all four after
+  a draw). Stadium 1 then gives the winner the star (`s1_wtb_results`).
+
+### FACE OFF on Stadium 1's banner
+
+Stadium 2's band is sprite bank 444 #0 (20x38 RGBA32 red end cap) and bank
+445 #0 (180x24 RGBA16 "FACE OFF" on blue). Odd rows are stored with pairs of
+pixels swapped, for both sizes. `builder/art_s1.py` writes them unswapped
+after the select-screen code in the art blob ("MMFO" + offset at 0x181F0).
+
+Kids Club module 0x878 draws its result banner with func_87804320(timer,
+won 1P..4P), called at module +0x5B08. `s1_faceoff_ovl.c` points that jal at
+`s1_fo_banner`, which calls the original and then draws the band below the
+badges (cap, stretched inner column, mirrored cap, then the words in 8-row
+LoadTile strips; a LoadBlock of 180-pixel rows scrambles odd lines). In Who's
+the best? it also replaces the stars-board cue at +0x53D4 (A on the banner):
+the stars the game gave are taken back, the overlay goes to state 6 (done),
+and the selector runs the face-off next.
+
+- **Emulator checks (results forced at the star call or the capture):**
+  Champion, Thundering Dynamo with a second winner: FACE OFF band, quiz with
+  the two tied COMs, Stadium 2's file 0x47D310. Who's the best?,
+  Thundering Dynamo tie and draw: band, quiz read the Gen 1 file, the star
+  went only to the face-off winner. Who's the best?, Stadium 2 game with a
+  tied capture: Stadium 2's own FACE OFF, Gen 1 quiz, one winner reported.
