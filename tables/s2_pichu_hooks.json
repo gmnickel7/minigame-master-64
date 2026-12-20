@@ -1,5 +1,5 @@
 {
- "note": "Stadium 2 (USA) Pichu's Power Plant, module 0x866 (ROM 0x299920, linked at 0x86600000): a player is Zapdos instead of Pichu one time in fifty (payload/src/s2/s2_pichu.c). The targets are slots of the Stadium 2 payload's fixed jump table (payload/src/s2/entry.S). See docs/findings/rare_pichu.md.",
+ "note": "Stadium 2 (USA) Pichu's Power Plant, module 0x866 (ROM 0x299920, linked at 0x86600000): a player is Zapdos instead of Pichu one time in fifteen (payload/src/s2/s2_pichu.c). The targets are slots of the Stadium 2 payload's fixed jump table (payload/src/s2/entry.S). See docs/findings/rare_pichu.md.",
  "rom": "s2",
  "segments": {
   "boot": {

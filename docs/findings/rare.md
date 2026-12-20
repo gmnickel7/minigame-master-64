@@ -1,6 +1,6 @@
 # Rare Pokemon: Jynx in Streaming Stampede, and the select-screen override
 
-One time in twenty, a player of Streaming Stampede (the counting game) is
+One time in ten, a player of Streaming Stampede (the counting game) is
 Jynx instead of Cleffa or Igglybuff. Only the model, its animations and its
 name on the instruction screen change; the game plays the same. This file
 records what the hooks rely on and how each fact was checked. "Emulator"
@@ -15,11 +15,11 @@ Shared code is in `payload/src/s2/s2_rare.c`, Jynx in
 
 - `s2_rare_roll(which)` gives the slots that are rare in the round that
   starts now: every slot named by the override, and each other slot with a
-  chance of 1 in `s2_rare_odds[which]` (20 for each Stadium 2 rare Pokemon;
+  chance of 1 in `s2_rare_odds[which]` (10 for each Stadium 2 rare Pokemon, 15 for Zapdos;
   Hypno's seats are rolled by the Stadium 1 payload, `S1_RARE_ODDS`). The
   random number is a hash of the CPU's cycle counter, so the games' own
   random numbers are untouched and a round plays out as it would have. A
-  simulation of the hash gives 5.0% per slot.
+  simulation of the hash gives 10.0% per slot.
 - `s2_rare_force[which]` is the override: bit p makes slot p rare in the
   next load of that Pokemon's game. Taking it clears it.
 - The roll happens when the game loads its player models. "Play again" in
@@ -39,7 +39,8 @@ Shared code is in `payload/src/s2/s2_rare.c`, Jynx in
    `s2_rare_take(index)` and a roll of its own).
 4. Pick hook slots after the last one taken in `payload/src/s2/entry.S`
    (taken: +0x130..+0x150 Jynx and the override, +0x160 Scizor,
-   +0x168..+0x190 Zapdos) and keep big model data in `RARE_ARENA`
+   +0x168..+0x190 Zapdos, +0x198..+0x1B8 the shared swap,
+   `rare_more.md`) and keep big model data in `RARE_ARENA`
    only while its game runs, or in the game's own pool when it has room
    (`rare_pichu.md`).
 
@@ -51,10 +52,19 @@ or C-Left for player 1, 2, 3 or 4.
 
 | Pokemon | Game it appears in | Cursor on |
 | ------- | ------------------ | --------- |
-| Jynx | Streaming Stampede | Eager Eevee |
-| Hypno | Snore War | Furret's Frolic |
-| Scizor | Clear Cut Challenge | Gutsy Golbat |
-| Zapdos | Pichu's Power Plant | Rock Harden |
+| Jynx | Streaming Stampede | Streaming Stampede |
+| Hypno | Snore War | Snore War |
+| Scizor | Clear Cut Challenge | Clear Cut Challenge |
+| Zapdos | Pichu's Power Plant | Pichu's Power Plant |
+| Crobat | Gutsy Golbat | Gutsy Golbat |
+| Wobbuffet | Barrier Ball | Barrier Ball |
+| Celebi | Tumbling Togepi | Tumbling Togepi |
+| Blissey | Egg Emergency | Egg Emergency |
+| Raichu or Electrode | Thundering Dynamo | Thundering Dynamo |
+| Golem | Rock Harden | Rock Harden |
+| Sandslash | Dig! Dig! Dig! | Dig! Dig! Dig! |
+
+The eleven added later are described in `rare_more.md`.
 
 - Only the order of new presses counts. Buttons may be held for any number
   of frames and may overlap; any other new press starts over.

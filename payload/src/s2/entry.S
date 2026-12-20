@@ -120,6 +120,17 @@ s2_menu_help:                         /* +0xC8 */
      lw     $t5, 8($a3)               /* displaced */
     j       s2_pichu_run             /* +0x190 hook s2_pichu_run */
      nop
+    j       s2_swap_run              /* +0x198 hooks s2_swap_run_*
+                                                (tables/s2_swap_hooks.json) */
+     nop
+    j       s2_swap_load             /* +0x1A0 hooks s2_swap_load_* */
+     nop
+    j       s2_swap_model            /* +0x1A8 hooks s2_swap_model_* */
+     nop
+    jr      $ra                      /* +0x1B0 spare */
+     nop
+    j       s2_swap_anim             /* +0x1B8 hooks s2_swap_anim_* */
+     nop
 
     .text
 
@@ -391,6 +402,7 @@ s2_quiz_file_read:
  * ---------------------------------------------------------------------- */
 #define PICHU_ANIM_HEADER 0x1C
 #define PICHU_ANIM_MARK   0x524B
+#define CYCLES_PER_FRAME  1562500 /* the CPU counter's rate, 46.875 MHz, over 30 (the engine's animation rate) */
     .globl s2_pichu_frame
 s2_pichu_frame:
     lui     $t0, %hi(s2_pichu_block)
@@ -404,9 +416,42 @@ s2_pichu_frame:
     beqz    $t4, 1f
      li     $t3, PICHU_ANIM_MARK
     lhu     $t1, PICHU_ANIM_HEADER($t2)
+    beq     $t1, $t3, 2f
+     addiu  $t3, $t3, 1               /* SWAP_ANIM_FREE: s2_swap.c's free-running copies */
     bne     $t1, $t3, 1f
      nop
-    lhu     $t1, PICHU_ANIM_HEADER + 2($t2)
+    /* The frame drawn follows the CPU's cycle counter, not the game's: the
+     * Pokemon's whole animation, `speed` times as fast, whatever the game
+     * starts and restarts.  {first, total, speed} follow the mark. */
+    addiu   $sp, $sp, -16
+    sw      $t6, 0($sp)
+    sw      $t7, 4($sp)
+    sw      $t8, 8($sp)
+    sw      $t9, 12($sp)
+    lhu     $t6, PICHU_ANIM_HEADER + 4($t2)   /* total */
+    lhu     $t7, PICHU_ANIM_HEADER + 6($t2)   /* speed */
+    li      $t9, CYCLES_PER_FRAME
+    divu    $zero, $t9, $t7
+    mflo    $t9                               /* cycles per frame drawn */
+    mfc0    $t8, $9
+    divu    $zero, $t8, $t9
+    mflo    $t8                               /* frames */
+    mfhi    $t4                               /* cycles into this one */
+    divu    $zero, $t8, $t6
+    mfhi    $t8                               /* frame % total */
+    srl     $t4, $t4, 5                       /* (both under 2^16 so the shift fits) */
+    sll     $t4, $t4, 16
+    srl     $t9, $t9, 5
+    divu    $zero, $t4, $t9
+    mflo    $t4                               /* fraction, 1/65536 */
+    sll     $t8, $t8, 16
+    addu    $t5, $t8, $t4
+    lw      $t6, 0($sp)
+    lw      $t7, 4($sp)
+    lw      $t8, 8($sp)
+    lw      $t9, 12($sp)
+    addiu   $sp, $sp, 16
+2:  lhu     $t1, PICHU_ANIM_HEADER + 2($t2)
     sll     $t1, $t1, 16
     addu    $t5, $t5, $t1
 1:  jr      $ra

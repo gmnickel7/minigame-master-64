@@ -41,7 +41,9 @@ class Constants(unittest.TestCase):
             for seat in range(4):
                 hits[seat] += mask >> seat & 1
         for seat in range(4):
-            self.assertAlmostEqual(hits[seat] / n, 1 / 20, delta=0.003, msg=seat)
+            self.assertAlmostEqual(
+                hits[seat] / n, 1 / rare.CONSTANTS["S1_RARE_ODDS"], delta=0.003, msg=seat
+            )
 
 
 class Tables(unittest.TestCase):
@@ -117,13 +119,21 @@ class SelectOverride(unittest.TestCase):
     def test_one_row_per_rare_pokemon(self):
         src = (ROOT / "payload" / "src" / "s2" / "s2_rare.c").read_text()
         rows = re.findall(r'\{(\d+), (\d+), "([A-Z]+)"\}', src)
+        # each cheat sits on its own game's square
         self.assertEqual(
             rows,
             [
-                ("11", "124", "JYNX"),
-                ("3", "97", "HYPNO"),
-                ("0", "212", "SCIZOR"),
-                ("19", "145", "ZAPDOS"),
+                ("7", "124", "JYNX"),
+                ("15", "97", "HYPNO"),
+                ("2", "212", "SCIZOR"),
+                ("5", "145", "ZAPDOS"),
+                ("0", "169", "CROBAT"),
+                ("4", "202", "WOBBUFFET"),
+                ("8", "251", "CELEBI"),
+                ("10", "242", "BLISSEY"),
+                ("16", "26", "RAICHU"),
+                ("19", "76", "GOLEM"),
+                ("20", "28", "SANDSLASH"),
             ],
         )
         letters = len(re.findall(r"/\* [A-Z1-4] \*/", src))

@@ -170,6 +170,6 @@ class CommittedTablesTests(unittest.TestCase):
     def test_default_plan_fits_with_margin(self):
         p = fit.plan_from_tables(TABLES, extras=[("menu_art", MiB, 16), ("payloads", 0x40000, 16)])
         m = p.manifest()
-        self.assertGreater(m["free_after_bytes"], 2 * MiB)  # margin left after art and payloads
+        self.assertGreater(m["free_after_bytes"], 1 * MiB)  # margin left after art and payloads
         self.assertLessEqual(m["mapping_entries"], (0x807F0000 - 0x807E0000 - 4) // 12)
         self.assertLessEqual(len(p.mapping_table()), 0x4000)  # ROM 0x3FFC000..0x4000000

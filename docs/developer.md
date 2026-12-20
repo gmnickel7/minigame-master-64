@@ -28,11 +28,15 @@ been one game.
   then runs at Very Hard). Very Hard and Hyper are available from the first
   boot.
 - **Rare Hypno:** in Snore War each seat is Hypno instead of Drowzee one time
-  in twenty (looks only, the game plays the same). See
+  in ten (looks only, the game plays the same). See
   `findings/rare_hypno.md`, which also gives the test code for the
   select screen.
 - **Rare Zapdos:** in Pichu's Power Plant each player is Zapdos instead of
-  Pichu one time in fifty (looks and name only, the game plays the same). See `findings/rare_pichu.md`.
+  Pichu one time in fifteen (looks and name only, the game plays the same). See `findings/rare_pichu.md`.
+- **Seven more rare Pokemon:** Crobat, Wobbuffet, Celebi (one time in
+  fifteen), Blissey, Raichu or Electrode, Golem and Sandslash, one time in
+  ten each in their games (looks
+  and names only). See `findings/rare_more.md`.
 - **Power-on:** the ROM boots to the mini-game menu right after the N64 logo,
   with no intro and no title screen. Switching between the two games never
   shows a logo or intro.
@@ -236,7 +240,7 @@ These follow the project plan's defaults and can be changed:
   Thundering Dynamo, Sushi-Go-Round, Ekans' Hoop Hurl, Rock Harden, Dig! Dig!
   Dig!
 - **Rare Jynx:** in Streaming Stampede each player is Jynx instead of Cleffa
-  or Igglybuff one time in twenty (looks and name only, the game plays the
+  or Igglybuff one time in ten (looks and name only, the game plays the
   same). See `findings/rare.md`, which also gives the test code for the
   select screen.
 - **Internal ROM name:** `MINIGAME MASTER 64`.

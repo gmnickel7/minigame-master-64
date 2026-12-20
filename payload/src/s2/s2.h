@@ -74,9 +74,19 @@
 #define S2_RARE_HYPNO       1 /* Snore War (Stadium 1): the host passes the override on */
 #define S2_RARE_SCIZOR      2 /* Clear Cut Challenge */
 #define S2_RARE_ZAPDOS      3 /* Pichu's Power Plant: Zapdos for Pichu */
-#define S2_RARE_COUNT       4
-#define S2_RARE_ODDS        20
-#define S2_RARE_ODDS_ZAPDOS 50 /* one slot of Pichu's Power Plant in 50 */
+/* s2_swap.c */
+#define S2_RARE_CROBAT      4 /* Gutsy Golbat */
+#define S2_RARE_WOBBUFFET   5 /* Barrier Ball */
+#define S2_RARE_CELEBI      6 /* Tumbling Togepi */
+#define S2_RARE_BLISSEY     7 /* Egg Emergency */
+/* Stadium 1 games: the host passes the override on (s2_host.c) */
+#define S2_RARE_DYNAMO      8  /* Thundering Dynamo: Raichu for Pikachu, Electrode for Voltorb */
+#define S2_RARE_GOLEM       9  /* Rock Harden */
+#define S2_RARE_SANDSLASH   10 /* Dig! Dig! Dig! */
+#define S2_RARE_COUNT       11
+#define S2_RARE_ODDS        10
+#define S2_RARE_ODDS_CELEBI 15 /* one slot of Tumbling Togepi in 15 */
+#define S2_RARE_ODDS_ZAPDOS 15 /* one slot of Pichu's Power Plant in 15 */
 
 #ifndef _ASM
 

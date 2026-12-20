@@ -1,6 +1,6 @@
 """Rare Scizor in Clear Cut Challenge (payload/src/s2/s2_scizor.c), without an
 emulator: the hook's original word is in the user's ROM, the hook reaches the
-payload function, and the odds the payload ships with are 1 in 20.
+payload function, and the odds the payload ships with are 1 in 10.
 
 The emulator checks are tools/scizor_tests.py.
 """
@@ -38,13 +38,13 @@ class ScizorTests(unittest.TestCase):
         target = (slot & 0xF0000000) | ((jump & 0x03FFFFFF) << 2)
         self.assertEqual(target, blob.symbols["s2_scizor_setup"])
 
-    def test_ships_with_one_in_twenty_and_nothing_forced(self):
+    def test_ships_with_one_in_ten_and_nothing_forced(self):
         _need_compiler()
         blob = s2_payload.build()
 
         at = blob.symbols["s2_rare_odds"] - s2_payload.S2_PAYLOAD_BASE
-        # one in 20 for each of Jynx, Hypno and Scizor (S2_RARE_* order)
-        self.assertEqual(blob.data[at : at + 3], bytes([20, 20, 20]))
+        # one in 10 for each of Jynx, Hypno and Scizor (S2_RARE_* order)
+        self.assertEqual(blob.data[at : at + 3], bytes([10, 10, 10]))
         # .bss is not in the blob or is zero there
         at = blob.symbols["s2_rare_force"] - s2_payload.S2_PAYLOAD_BASE
         self.assertTrue(at + 3 > len(blob.data) or blob.data[at : at + 3] == bytes(3))

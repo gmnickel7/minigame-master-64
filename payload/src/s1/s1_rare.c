@@ -28,7 +28,7 @@
  * that the seven numbers Snore War uses name animations Hypno has.
  *
  * A seat is Hypno when the host asked for it (cb->character[seat], set by
- * the select screen's test code) or on a 1 in 20 roll.  The roll uses the
+ * the select screen's test code) or on a 1 in 10 roll.  The roll uses the
  * CPU counter, not the game's random numbers, so the game plays exactly as
  * it would have.  Kept for "Play again" only: the next pick of the game decides again.
  *
@@ -93,6 +93,8 @@ extern void func_80017464(void *obj, s32 frame); /* body animation: go to a fram
 extern void func_80017804(void *obj, s32 frame); /* face animation: go to a frame */
 extern s16 func_80010500(s16 *packed, s32 index, s32 bits);
 extern void *func_80005F5C(s32 size);
+extern void *main_pool_alloc(u32 size, s32 side);
+extern u32 main_pool_get_available(void);
 
 /* Snore War's module (0x864) as loaded: its four player records, each with a
  * model object inside.  The module is relocated when it is loaded, so its
@@ -123,7 +125,7 @@ static u32 s1_rare_roll(void) {
         c *= 0x2C1B3C6Du;
         c ^= c >> 12;
         c += 0x9E3779B9u;
-        if (cb->magic == CB_MAGIC && cb->character[i] == S1_SPECIES_HYPNO) {
+        if (cb->magic == CB_MAGIC && cb->character[i] != 0) {
             cb->character[i] = 0; /* asked for: this round only */
             mask |= 1u << i;
         } else if ((c >> 8) % S1_RARE_ODDS == 0) {
@@ -267,4 +269,145 @@ void *s1_snore_gfx(s32 size) {
         }
     }
     return func_80005F5C(size);
+}
+
+/*
+ * Three more games: Thundering Dynamo (Raichu for Pikachu, Electrode for
+ * Voltorb), Rock Harden (Golem for Metapod and Kakuna) and Dig! Dig! Dig!
+ * (Sandslash for Sandshrew).  Each game loads its players' mini-game model
+ * and gives its tree to the player objects; two calls go through here:
+ *
+ *   s1_swap_load   the load of a player model: decide the rare seats (once
+ *                  per pick, as for Hypno) and, if any, load the rare
+ *                  Pokemon's battle model next to it;
+ *   s1_swap_bind   the call that gives a player object its tree: a rare seat
+ *                  gets the rare Pokemon's tree.
+ *
+ * The game then plays its own animation numbers on that tree.  The battle
+ * model's table is rewritten once, in RAM, so that each number the game
+ * uses names one of the rare Pokemon's own animations (a table per game),
+ * played whole at its own length.  The size is set with the model's top
+ * joint scale channels.
+ */
+typedef struct S1Swap {
+    u8 game;       /* the game's player model                  */
+    u8 species;    /* the rare Pokemon's battle model          */
+    u16 scale;     /* size, 1000 = as the battle model is      */
+    u32 size;      /* unpacked model file, bytes               */
+    const u8 *map; /* per animation number of the game: the Pokemon's */
+} S1Swap;
+
+/* Game animation numbers (from the games' calls, emulator):
+ * Thundering Dynamo 0 idle, 1-3 charge, 4 win, 5-6 lose;
+ * Rock Harden 0 idle, 1 harden, 2 hit by a rock, 3 lose, 4 win;
+ * Dig! Dig! Dig! 0 idle, 1 start, 2 dig, 3 dig, 4 win. */
+static const u8 s1_map_raichu[S1_MAP_MAX] = {S1_MAP_RAICHU};
+static const u8 s1_map_electrode[S1_MAP_MAX] = {S1_MAP_ELECTRODE};
+static const u8 s1_map_golem[S1_MAP_MAX] = {S1_MAP_GOLEM};
+static const u8 s1_map_sandslash[S1_MAP_MAX] = {S1_MAP_SANDSLASH};
+
+static const S1Swap s1_swap[S1_SWAP_KINDS] = {
+    {0xC5, 26, S1_SCALE_RAICHU, 0x3A1C0, s1_map_raichu},        /* Pikachu -> Raichu      */
+    {0xC6, 101, S1_SCALE_ELECTRODE, 0x19500, s1_map_electrode}, /* Voltorb -> Electrode   */
+    {0x9B, 76, S1_SCALE_GOLEM, 0x2D3D0, s1_map_golem},          /* Metapod -> Golem       */
+    {0x9E, 76, S1_SCALE_GOLEM, 0x2D3D0, s1_map_golem},          /* Kakuna -> Golem        */
+    {0xA1, 28, S1_SCALE_SANDSLASH, 0x334F0, s1_map_sandslash},  /* Sandshrew -> Sandslash */
+};
+
+/* Fit a freshly loaded battle model to the game model `g`. */
+static int s1_swap_fit(S1Model *m, const S1Model *g, const S1Swap *w) {
+    void **body, **face;
+    u32 i, k, n = g->bodies, nf = g->faces;
+
+    if (m->trees < 1 || m->bodies < 1 || n < 1 || (nf != 0 && m->faces < 1)) {
+        return 0;
+    }
+    body = main_pool_alloc((n + nf) * sizeof(void *), 0);
+    if (body == 0) {
+        return 0;
+    }
+    face = body + n;
+    for (i = 0; i < n; i++) {
+        u32 j = gS1Vars->swap_view ? gS1Vars->swap_view - 1u : i < S1_MAP_MAX ? w->map[i] : 0;
+        S1Anim *a = m->body[j < m->bodies ? j : 0];
+
+        body[i] = a;
+        s1_hypno_stay(a); /* battle moves leap at the foe: keep the hips over the seat */
+        for (k = 0; k < 3 && k < a->channels; k++) {
+            a->channel[k].scales = 1;
+            a->channel[k].scale_at = (s16)w->scale;
+        }
+    }
+    for (i = 0; i < nf; i++) {
+        face[i] = m->face[0];
+    }
+    m->body = body;
+    m->bodies = n;
+    m->face = face;
+    m->faces = nf;
+    return 1;
+}
+
+S1Model *s1_swap_load(s32 id) {
+    S1Model *g = func_80019D18(id);
+    volatile S1Vars *v = gS1Vars;
+    const S1Swap *w = 0;
+    u32 i, n;
+
+    if (v->swap_binds >= 4 || v->swap_n > 4) {
+        v->swap_binds = 0; /* a new set-up (or "Play again") */
+        v->swap_n = 0;
+    }
+    for (i = 0; i < S1_SWAP_KINDS; i++) {
+        if (s1_swap[i].game == id) {
+            w = &s1_swap[i];
+        }
+    }
+    if (g == 0 || w == 0 || v->swap_n >= 4) {
+        return g;
+    }
+    if (!v->rare_decided) {
+        v->rare_mask = s1_rare_roll();
+        v->rare_decided = 1;
+    }
+    if (v->rare_mask == 0) {
+        return g;
+    }
+    n = v->swap_n;
+    for (i = 0; i < n; i++) {
+        if (v->swap_species[i] == w->species) { /* Golem for both of Rock Harden's */
+            v->swap_from[n] = (u32)g->tree[0];
+            v->swap_to[n] = v->swap_to[i];
+            v->swap_species[n] = w->species;
+            v->swap_n = n + 1;
+            return g;
+        }
+    }
+    if (main_pool_get_available() >= (u32)w->size + S1_SWAP_RESERVE) {
+        S1Model *m = func_80019D18(w->species);
+
+        if (m != 0 && s1_swap_fit(m, g, w)) {
+            v->swap_from[n] = (u32)g->tree[0];
+            v->swap_to[n] = (u32)m->tree[0];
+            v->swap_species[n] = w->species;
+            v->swap_n = n + 1;
+        }
+    }
+    return g;
+}
+
+void s1_swap_bind(void *obj, s32 arg1, s32 id, void *tree) {
+    volatile S1Vars *v = gS1Vars;
+    u32 seat = v->swap_binds++;
+    u32 i;
+
+    if (seat < 4 && (v->rare_mask >> seat & 1)) {
+        for (i = 0; i < v->swap_n && i < 4; i++) {
+            if (v->swap_from[i] == (u32)tree) {
+                tree = (void *)v->swap_to[i];
+                break;
+            }
+        }
+    }
+    func_8001BC34(obj, arg1, id, tree);
 }

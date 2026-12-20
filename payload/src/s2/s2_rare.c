@@ -21,6 +21,13 @@ u8 s2_rare_odds[S2_RARE_COUNT] = {
     S2_RARE_ODDS,        /* S2_RARE_HYPNO (Stadium 1 rolls its own seats)  */
     S2_RARE_ODDS,        /* S2_RARE_SCIZOR                                 */
     S2_RARE_ODDS_ZAPDOS, /* S2_RARE_ZAPDOS (s2_pichu.c)                */
+    S2_RARE_ODDS,        /* S2_RARE_CROBAT (s2_swap.c)                     */
+    S2_RARE_ODDS,        /* S2_RARE_WOBBUFFET                              */
+    S2_RARE_ODDS_CELEBI, /* S2_RARE_CELEBI                                 */
+    S2_RARE_ODDS,        /* S2_RARE_BLISSEY                                */
+    S2_RARE_ODDS,        /* S2_RARE_DYNAMO (Stadium 1 rolls from here on)  */
+    S2_RARE_ODDS,        /* S2_RARE_GOLEM                                  */
+    S2_RARE_ODDS,        /* S2_RARE_SANDSLASH                              */
 };
 
 /* A 32-bit hash of the CPU's cycle counter: differs from call to call and
@@ -79,14 +86,21 @@ u8 s2_rare_roll(s32 which) {
 struct rare_row {
     u8 cursor;  /* game id under the select cursor */
     u8 species; /* national number, for the cry    */
-    char name[7];
+    char name[10];
 };
 
 static const struct rare_row rare_rows[S2_RARE_COUNT] = {
-    {11, 124, "JYNX"},   /* on Eager Eevee     */
-    {3, 97, "HYPNO"},    /* on Furret's Frolic */
-    {0, 212, "SCIZOR"},  /* on Gutsy Golbat    */
-    {19, 145, "ZAPDOS"}, /* on Rock Harden     */
+    {7, 124, "JYNX"},      /* on Streaming Stampede   */
+    {15, 97, "HYPNO"},     /* on Snore War            */
+    {2, 212, "SCIZOR"},    /* on Clear Cut Challenge  */
+    {5, 145, "ZAPDOS"},    /* on Pichu's Power Plant  */
+    {0, 169, "CROBAT"},    /* on Gutsy Golbat         */
+    {4, 202, "WOBBUFFET"}, /* on Barrier Ball         */
+    {8, 251, "CELEBI"},    /* on Tumbling Togepi      */
+    {10, 242, "BLISSEY"},  /* on Egg Emergency        */
+    {16, 26, "RAICHU"},    /* on Thundering Dynamo    */
+    {19, 76, "GOLEM"},     /* on Rock Harden          */
+    {20, 28, "SANDSLASH"}, /* on Dig! Dig! Dig!       */
 };
 
 /* Engine and menu facts (Stadium 2 USA; docs/findings/rare.md). */
@@ -153,11 +167,14 @@ static void cry_end(void) {
 }
 
 static void enable(s32 which, s32 player) {
-    s2_rare_force[which] |= 1 << player;
+    const struct rare_row *row = &rare_rows[which];
+    u8 bit = (u8)(1 << player);
+
+    s2_rare_force[which] |= bit;
     text_which = (u8)which;
     text_player = (u8)player;
     text_frames = TEXT_FRAMES;
-    cry_begin(rare_rows[which].species);
+    cry_begin(row->species);
 }
 
 static void watch_pad(void) {
@@ -278,7 +295,9 @@ static u32 *draw_glyph(u32 *dl, s32 g, s32 x, s32 y) {
  * picture (the frame's own drawing is complete at the hook). */
 static void draw_text(void) {
     static const char tail[] = " ENABLED ";
-    const char *name = rare_rows[text_which].name;
+    /* (Thundering Dynamo: the game picks which seats are Voltorb) */
+    const char *name =
+        text_which == S2_RARE_DYNAMO ? "RAICHU OR ELECTRODE" : rare_rows[text_which].name;
     u32 *dl = *DL_HEAD;
     s32 x = TEXT_X, n = 0, i;
     char line[32];

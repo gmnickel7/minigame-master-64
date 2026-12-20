@@ -1,6 +1,6 @@
 /*
  * Pichu's Power Plant (module 0x866): a player is Zapdos instead of Pichu,
- * one time in fifty.  Original code for this project;
+ * one time in fifteen.  Original code for this project;
  * docs/findings/rare_pichu.md has the evidence.
  *
  * The game gives every player one of two mini-game models, by the species
@@ -439,7 +439,7 @@ void s2_pichu_setup(u8 *ctx, u32 mask) {
     s32 p;
 
     s2_minigame_set_humans(ctx, mask);
-    zapdos = s2_rare_roll(S2_RARE_ZAPDOS); /* the override, else 1 in 50 each */
+    zapdos = s2_rare_roll(S2_RARE_ZAPDOS); /* the override, else 1 in 15 each */
     for (p = 0; p < 4; p++) {
         s2_pichu_kind[p] = (zapdos >> p) & 1;
     }
