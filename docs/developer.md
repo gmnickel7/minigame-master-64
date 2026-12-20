@@ -22,8 +22,11 @@ been one game.
 - **CPU difficulty:** each mode keeps its own game's difficulty screen. Stadium
   2's is Easy / Normal / Hard / Very Hard, and Stadium 1's Who's the best? is
   Easy / Normal / Hard / Hyper. The level carries over by position when a game
-  from the other title runs (Very Hard maps to Hyper). Very Hard and Hyper are
-  available from the first boot.
+  from the other title runs, except that Very Hard plays a Stadium 1 game at
+  Stadium 1's Hard (`s2_host_run_foreign`): Stadium 1's computer players are on
+  Hyper only when Hyper is picked in Who's the best? (where a Stadium 2 game
+  then runs at Very Hard). Very Hard and Hyper are available from the first
+  boot.
 - **Rare Hypno:** in Snore War each seat is Hypno instead of Drowzee one time
   in twenty (looks only, the game plays the same). See
   `findings/rare_hypno.md`, which also gives the test code for the

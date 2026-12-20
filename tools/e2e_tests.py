@@ -74,6 +74,7 @@ DISPATCH = 0x8007299C  # launcher loop: `next` (sp+92) about to be dispatched
 G_FRAGMENTS_S1 = 0x800A58F0  # Stadium 1 gFragments[]: {vaddr, size}
 F2_S1 = 0x68  # Stadium 1 Kids Club module 0x878 slot
 K_DIFFICULTY = 0xFA38
+
 K_MODE = 0xFA2A
 S1_VARS = 0x807FE600
 S1_UNMAPPED = S1_VARS + 8  # release builds count unmapped reads here
@@ -96,6 +97,12 @@ STATUS = {0: "IDLE", 1: "REQUESTED", 2: "RUNNING", 3: "DONE", 4: "ABORTED", 0x80
 # within the column; left/right wrap within the row (the computer picker still
 # steps through the ids in order: its walk needs that).
 GRID_COLS, GRID_ROWS, GRID_GAMES = 7, 3, 21
+
+
+def s1_level(level: int) -> int:
+    """Kids Club difficulty a Stadium 1 game gets from Stadium 2's COM level:
+    the same index, except Very Hard (3), which plays at Stadium 1's Hard (2)."""
+    return min(level, 2)
 
 
 def grid_neighbours(k: int) -> dict:
@@ -833,7 +840,8 @@ def _s1_round(s: Session, w: Watch, slot: int, cur: int, level: int, n: int):
         "request: Stadium 1 launcher case %d (got target %d case %d)"
         % (S1_CASES[slot], cb["target"], cb["native"]),
     )
-    s.check(cb["diff"] == level, "request difficulty %d (%s)" % (cb["diff"], LEVELS[level]))
+    want = s1_level(level)
+    s.check(cb["diff"] == want, "request difficulty %d (%s)" % (cb["diff"], LEVELS[want]))
     s.check(cb["ports"] == [1, 2, 2, 2], "ports human, COM, COM, COM (%s)" % cb["ports"])
     # Stadium 1 boots and shows the instruction screen
     emu.run_frames(240)
@@ -859,9 +867,9 @@ def _s1_round(s: Session, w: Watch, slot: int, cur: int, level: int, n: int):
         s.shot(tag + "_stuck")
         return
     s.check(
-        ret.get("s1_difficulty") == level,
+        ret.get("s1_difficulty") == want,
         "Stadium 1 played it at Kids Club difficulty %s (%s)"
-        % (ret.get("s1_difficulty"), ["Easy", "Normal", "Hard", "Hyper"][level]),
+        % (ret.get("s1_difficulty"), ["Easy", "Normal", "Hard", "Hyper"][want]),
     )
     s.check(
         ret["cb"]["status"] == 3,
@@ -1720,7 +1728,7 @@ def test_champion(args) -> int:
             )
             if ret is not None:
                 s.check(
-                    ret.get("s1_difficulty") == args.level,
+                    ret.get("s1_difficulty") == s1_level(args.level),
                     "Stadium 1 difficulty %s" % ret.get("s1_difficulty"),
                 )
         s.log(
@@ -2036,7 +2044,7 @@ def test_champ_full(args) -> int:
             )
             if ret is not None:
                 s.check(
-                    ret.get("s1_difficulty") == args.level,
+                    ret.get("s1_difficulty") == s1_level(args.level),
                     "round %d: Stadium 1 difficulty %s" % (len(rounds), ret.get("s1_difficulty")),
                 )
         s.log(

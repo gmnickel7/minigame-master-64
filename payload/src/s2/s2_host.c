@@ -61,9 +61,11 @@ void s2_host_run_foreign(s32 next, u8 *ctx, s32 *next_ptr) {
         cb->score[i] = 0;
         cb->winner[i] = 0;
     }
-    /* Stadium 2's COM level is already the shared index: 0 Easy, 1 Normal,
-     * 2 Hard, 3 Very Hard (-> Stadium 1 Hyper). */
-    cb->difficulty = level < 0 ? CB_DIFF_EASY : level > CB_DIFF_TOP ? CB_DIFF_TOP : level;
+    /* Stadium 2's COM level is the shared index: 0 Easy, 1 Normal, 2 Hard,
+     * 3 Very Hard.  Very Hard plays a Stadium 1 game at Stadium 1's Hard:
+     * its computer players are only on Hyper when Hyper is picked on
+     * Stadium 1's own COM level screen ("Who's the best?"). */
+    cb->difficulty = level < 0 ? CB_DIFF_EASY : level > CB_DIFF_HARD ? CB_DIFF_HARD : level;
     cb->num_players = humans;
     cb->mode = champion ? CB_MODE_MATCH : CB_MODE_FREE_PLAY;
     cb->rng_seed = 0;

@@ -534,7 +534,8 @@ CONF = {
     ),
     "s2_very_hard_unlocked": (
         "E: with a blank save the COM level screen shows Very Hard, Hard, Normal, Easy; each "
-        "gives ctx+0x2181 = 3, 2, 1, 0 and the same cb->difficulty (s2_tests.py level)"
+        "gives ctx+0x2181 = 3, 2, 1, 0 and the same cb->difficulty, except that a Stadium 1 game "
+        "gets 2 (Hard) for Very Hard (s2_tests.py level)"
     ),
 }
 _P = (

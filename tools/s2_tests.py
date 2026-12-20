@@ -456,7 +456,7 @@ def _judge_host(res, champion, call, winners, status) -> bool:
     ok = (
         req["role"] == 1
         and req["native_id"] == [1, 2, 3, 5, 6, 9, 13, 15, 16][res["foreign"] - 12]
-        and req["difficulty"] == before["level"]
+        and req["difficulty"] == min(before["level"], 2)  # Very Hard -> S1 Hard
         and req["mode"] == int(champion)
         and req["port"] == [1 if before["mask"] >> i & 1 else 2 for i in range(4)]
     )
@@ -609,7 +609,8 @@ def run_level(
     level screen (buttons top to bottom: Very Hard, Hard, Normal, Easy; the
     cursor starts on Normal), then the game the menu returns is replaced by a
     Stadium 1 id.  Passes when ctx+0x2181 == level and the guest request
-    carries difficulty == level."""
+    carries difficulty == level, except Very Hard, which a Stadium 1 game
+    plays at Hard."""
     import harness as H
 
     out = Path(outdir)
@@ -660,7 +661,9 @@ def run_level(
         if r == "frames":
             emu.cont(600)
     req = res.get("request")
-    res["pass"] = bool(req and res["ctx_at_call"]["level"] == level and req["difficulty"] == level)
+    res["pass"] = bool(
+        req and res["ctx_at_call"]["level"] == level and req["difficulty"] == min(level, 2)
+    )
     rom_path.unlink(missing_ok=True)
     return res
 

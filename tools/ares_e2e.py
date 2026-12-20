@@ -14,7 +14,7 @@ TEST:
     boot      power-on -> Stadium 2 mini-game menu, switcher installed, 8 MB
     s1_round  PLAY A MINI-GAME, Normal, a Stadium 1 game on the one select
               screen: Stadium 2 parks, Stadium 1 cold-boots into it (Kids Club
-              difficulty = level), DONE, Stadium 2 resumes on the select screen
+              difficulty = level, Very Hard -> Hard), DONE, Stadium 2 resumes on the select screen
     reset     the console's RESET during menu / guest game: back to the menu
 """
 
@@ -278,10 +278,11 @@ def s1_round(t: T, slot: int, level: int) -> bool:
     ):
         t.log("  cb %s pc %08X" % (t.cb(), t.emu.pc))
         return False
+    want = min(level, 2)  # Very Hard plays a Stadium 1 game at Stadium 1's Hard
     t.check(
-        req["target"] == 1 and req["native"] == E.S1_CASES[slot] and req["diff"] == level,
+        req["target"] == 1 and req["native"] == E.S1_CASES[slot] and req["diff"] == want,
         "request: Stadium 1 case %d difficulty %d (got %d, %d)"
-        % (E.S1_CASES[slot], level, req["native"], req["diff"]),
+        % (E.S1_CASES[slot], want, req["native"], req["diff"]),
     )
     t.emu.run_frames(240)
     k = t.emu.read32(E.G_FRAGMENTS_S1 + E.F2_S1 * 8)
@@ -290,7 +291,7 @@ def s1_round(t: T, slot: int, level: int) -> bool:
         if 0x80000000 <= k < 0x80400000
         else None
     )
-    t.check(diff == level, "Stadium 1 Kids Club difficulty %s (= level %d)" % (diff, level))
+    t.check(diff == want, "Stadium 1 Kids Club difficulty %s (want %d)" % (diff, want))
     t.emu.press(H.START, after=60)
     done = None
     for _i in range(12000 // 40):

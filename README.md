@@ -36,6 +36,11 @@ Windows patcher. Jump to [Make the ROM](#make-the-rom).
 
   ![Choosing the Stadium 2 quiz or the Gen 1 quiz](docs/images/game-quiz-sets.png)
 
+**Computer players** use the level picked on the mode's own COM level screen. On
+Stadium 2's **Very Hard**, Stadium 1's mini-games keep their computer players at
+Stadium 1's **Hard**, not Hyper. They only play at **Hyper** when you pick Hyper on
+Stadium 1's own screen in Who's the best?
+
 It needs an **Expansion Pak** (without one it says so instead of crashing), and it
 works on emulators without changing any settings. It has not yet been tried on a
 real console.
