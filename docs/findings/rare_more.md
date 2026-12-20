@@ -54,16 +54,19 @@ Blissey's idle pose, and her hips follow a track generated with the table
 (`hips_track`), timed on Chansey's animations as recorded frame by frame
 with L and R pressed (E):
 
-- holding a side (animations 1-3): Blissey's own idle sway (file 0, its
-  47 frames run by the clock), at 0.6 of its size, at that side's place;
+- holding a side (animations 1-3): Blissey's whole idle (file 0, all
+  joints, its 47 frames run by the clock), at that side's place;
 - moving between sides (4-9, 8 frames): she slides 140 units across, turns
   toward the side and leans into it, eased, as Chansey turns and slides;
 - a catch (10-12, 10 frames): a small hop and a lean back at that side;
 - hit by a Voltorb (13): a wobble that dies down; the end (14, 15): the idle
   sway.
 
-Size 0x168 and a lift of 120 put her pouch near the height where the game
-registers a catch (E: the egg meets her chest, a little above the pouch).
+Size 0x168, no lift: her feet stand on the ledge, here and on the
+instruction screen. The game registers a catch at the height of Chansey's
+hands, not her pouch, and the egg meets Blissey at the same height (E).
+Outside the holds every joint but the hips holds the idle's first frame, so
+the arms can jump a little when a side change starts.
 
 Hooks: `tables/s2_swap_hooks.json`. Slots: entry.S +0x198..+0x1A8 (+0x1B0
 and +0x1B8 spare).

@@ -189,8 +189,8 @@ static u32 find_files(s32 k) {
         }
         total += round16(size) + 16;
     }
-    if (kind->track) {
-        total += kind->anims * 0x500;
+    if (kind->track) { /* channels of every copy; the held ones copy the idle's arrays */
+        total += kind->anims * 0x500 + 4 * round16(f->anim_dir[5]);
     }
     return total + 0x200;
 }
@@ -291,65 +291,93 @@ static u32 first_value(const u8 *h, u32 c, u32 which) {
     return get12(*(u8 **)(h + 0x10 + 4 * which), at);
 }
 
-/* The copy `copy` gets its own channels: every joint holds the pose of the
- * Pokemon's idle `idle` at frame 0, and the hips (channels 3-5) turn and
- * move by the track `t` over the game's frames.  A track gives, for each hip
- * channel and for its turn and then its position: a count, then that many
- * values added to the idle's (one value: held).  A track longer than the
- * game's animation runs by the clock, whole (`track_frames`).  Returns where
- * the next animation's track starts, or 0 if the block is full. */
+/* The copy `copy` gets its own channels.  The hips (channels 3-5) turn and
+ * move by the track `t` over the game's frames: for each hip channel, for
+ * its turn and then its position, a count, then that many values added to
+ * the idle `idle`'s first (one value: held).  A track as long as the idle
+ * runs by the clock, whole (`track_frames`), and every other joint then plays
+ * the idle along with it; otherwise every other joint holds the idle's first
+ * frame.  Returns where the next animation's track starts, or 0 if the block
+ * is full. */
 static u32 track_frames;
 static const s16 *hips_track(u8 *copy, const u8 *idle, const s16 *t) {
-    u32 n = *(u16 *)(idle + 8), c, w, f, nv = 0;
+    u32 n = *(u16 *)(idle + 8), c, w, f, nv = 0, full;
+    u32 base_n[3] = {0, 0, 0};
+    const u8 *ich = *(u8 **)(idle + 0xC);
     const s16 *p = t;
-    u8 *chan, *rot, *move;
+    u8 *chan, *arr[3];
 
+    track_frames = 1;
     for (c = ROOT_FIRST; c <= ROOT_LAST; c++) {
         for (w = 1; w < 3; w++) {
             nv += (u32)*p;
+            if ((u32)*p > track_frames) {
+                track_frames = (u32)*p;
+            }
             p += *p + 1;
         }
     }
     if (n <= ROOT_LAST) {
         return p;
     }
-    chan = s2_arena_alloc(block, 10 * n + nv * 4 + 8, 4);
+    full = track_frames > 1 && track_frames == ((const u16 *)idle)[5];
+    if (full) {
+        for (c = 0; c < n; c++) {
+            for (w = 1; w < 3; w++) {
+                const u8 *ic = ich + 10 * c;
+                u32 end = ic[w] > 1 ? *(const u16 *)(ic + 4 + 2 * w) + ic[w] : 0;
+
+                if (end > base_n[w]) {
+                    base_n[w] = end;
+                }
+            }
+        }
+    }
+    chan = s2_arena_alloc(block, 10 * n + (base_n[1] + base_n[2] + 2 * nv) * 2 + 8, 4);
     if (!chan) {
         return 0;
     }
-    rot = chan + 10 * n;
-    move = rot + nv * 2 + 4;
+    arr[1] = chan + 10 * n;
+    arr[2] = arr[1] + (base_n[1] + nv) * 2 + 4;
     for (c = 0; c < n; c++) {
         u8 *ch = chan + 10 * c;
 
+        if (full) {
+            for (w = 0; w < 10; w++) {
+                ch[w] = ich[10 * c + w];
+            }
+            continue;
+        }
         for (w = 0; w < 3; w++) {
             ch[w] = 1;
             *(u16 *)(ch + 4 + 2 * w) = (u16)first_value(idle, c, w);
         }
-        ch[3] = (*(u8 **)(idle + 0xC))[10 * c + 3];
+        ch[3] = ich[10 * c + 3];
     }
-    nv = 0;
-    track_frames = 1;
+    for (w = 1; w < 3 && full; w++) {
+        const u8 *src = *(u8 **)(idle + 0x10 + 4 * w);
+
+        for (f = 0; f < (base_n[w] * 3 + 1) / 2; f++) {
+            arr[w][f] = src[f];
+        }
+    }
     for (c = ROOT_FIRST; c <= ROOT_LAST; c++) {
         u8 *ch = chan + 10 * c;
 
         for (w = 1; w < 3; w++) {
             u32 cnt = (u32)*t++;
-
-            if (cnt > track_frames) {
-                track_frames = cnt;
-            }
             s32 base = sext12(first_value(idle, c, w));
 
             if (cnt == 1) {
+                ch[w] = 1;
                 *(u16 *)(ch + 4 + 2 * w) = (u16)((base + *t) & 0xFFF);
             } else {
                 for (f = 0; f < cnt; f++) {
-                    put12(w == 1 ? rot : move, nv + f, (u32)(base + t[f]));
+                    put12(arr[w], base_n[w] + f, (u32)(base + t[f]));
                 }
                 ch[w] = (u8)cnt;
-                *(u16 *)(ch + 4 + 2 * w) = (u16)nv;
-                nv += cnt;
+                *(u16 *)(ch + 4 + 2 * w) = (u16)base_n[w];
+                base_n[w] += cnt;
             }
             t += cnt;
         }
@@ -357,8 +385,8 @@ static const s16 *hips_track(u8 *copy, const u8 *idle, const s16 *t) {
     *(u16 *)(copy + 8) = (u16)n;
     *(u8 **)(copy + 0xC) = chan;
     *(u8 **)(copy + 0x10) = *(u8 **)(idle + 0x10);
-    *(u8 **)(copy + 0x14) = rot;
-    *(u8 **)(copy + 0x18) = move;
+    *(u8 **)(copy + 0x14) = arr[1];
+    *(u8 **)(copy + 0x18) = arr[2];
     return t;
 }
 
@@ -456,7 +484,7 @@ static s32 load_files(s32 k) {
             copy[ANIM_HEADER / 2 + 2] = (u16)(total - first);
             copy[ANIM_HEADER / 2 + 3] = kind->speed;
         }
-        if (track) {
+        if (track && !s2_swap_view) {
             track = hips_track((u8 *)copy, (u8 *)src, track);
             if (!track) {
                 return 0;
